@@ -1,15 +1,27 @@
 # Application structure
 
-The current application is a React/TypeScript client with a Vite static build. It provides a local evaluation workflow; it does not implement a trusted multi-user system.
+CoreCRM has a React/TypeScript client, a same-repository Fastify service, and an editable PostgreSQL bootstrap schema. The current interface remains a browser-local evaluation: the service serves static files and checks database connectivity; authenticated record APIs are not implemented yet.
 
-`src/app` composes navigation, feature entry points and global styles. `src/features/pipeline` owns deal validation, filtering, summaries, evaluation fixtures, storage and editing. `src/features/insights` owns the chart integration and imports the pipeline's explicit public exports. Components use typed callbacks rather than access browser persistence directly. Storage validation is at the adapter boundary; invalid data is not silently replaced.
+## Frontend
 
-Feature-local state holds drafts and filters. Visible records and totals are derived from source records. No global store or provider hierarchy is needed for this slice. Navigation uses hash links, so static hosting requires no application route rewrites. Filter/deal deep links remain future work.
+`src/app` composes navigation, features and global styles. `src/features/pipeline` owns deal validation, filtering, summaries, fixtures and editing. `src/features/relationships` owns company/contact records and editors. `src/features/workspace` owns the aggregate, reference validation, browser storage and mutation state. Domain features expose deliberate public exports; shared UI never imports feature models or persistence.
 
-ECharts loads only when opening insights and registers only required chart, component and renderer modules. Its lifecycle owns resize observation and cleanup. An equivalent table exposes exact chart values.
+Records link by ID. Renames update linked deal displays, archived records preserve links, and invalid or mismatched relationships are rejected before saving. Older browser deals remain readable as unlinked values rather than guessing identities from names. One aggregate save avoids partial updates between independent browser stores.
 
-The browser storage adapter is deliberately restricted to evaluation data. It is synchronous, capped at 500 records and does not support concurrent writers. Secure deployment will require a durable backend, identity, trusted-side validation/authorization, concurrent-update protection and operational recovery. Selecting those is separate from substituting a different storage function. No database schema or migrations have been created.
+Drafts and filters stay feature-local. Visible rows and totals are derived. Shared record lists have typed columns, stable sorting and 25-row pages. Hash navigation works on static hosting; guards preserve dirty drafts and browser history on cancellation. Filters and record IDs are not yet shareable URLs.
 
-A server-rendered application or dedicated backend may be warranted by future deployment and access requirements. The static client keeps the current install simple while those choices are evaluated; it does not establish a production capacity guarantee.
+ECharts loads only for insights and registers required modules. Resize observation and chart cleanup are contained in that feature; a table exposes exact values. Shared UI APIs are documented in [components](components.md).
 
-Shared UI lives in `src/shared/ui`: native-compatible Button/IconButton, Avatar, PageHeading, ActionCard parts and Board columns/actions. Features compose those primitives with domain formatting and callbacks. No shared UI imports a feature. See [component APIs and reuse examples](components.md).
+The browser adapter is limited to fictional evaluation data and 500 records per collection. It rejects stale-tab snapshots, but this is not an atomic multi-writer guarantee. It does not supply authentication, backups, server persistence or production authorization.
+
+## Service and database
+
+`server/src/server.ts` creates a testable Fastify app with an injected database check and optional static root. `server/src/main.ts` owns configuration, one bounded PostgreSQL pool, startup and shutdown. Health endpoints distinguish process liveness from database connectivity and hide internal errors. Unknown API routes and missing assets return 404.
+
+`server/schema.sql` creates only workspaces, companies, contacts and deals. Scoped foreign keys reject cross-workspace links; company/contact consistency is enforced when deals or contacts change. Referenced business records are protected from deletion; archive preserves relationships. Unknown amounts are nullable and known amounts use exact USD minor units. Stages match the six implemented UI values until configurable pipelines are implemented.
+
+The bootstrap is editable during pre-release development and applies only to a fresh database volume. Existing databases are not automatically changed or reset. No versioned migration history exists yet. Membership authorization, least-privilege application credentials, owner bootstrap, authenticated record writes and optimistic API concurrency are separate upcoming work; the current database role is for bootstrap/connectivity only.
+
+## Local packaging
+
+Docker Compose runs the app and PostgreSQL with the database on an internal network, generated private configuration, named data storage and a loopback-only application port. The application runs as a non-root container user. [Self-hosting](self-hosting.md) describes setup and current limits. This is an exercised local evaluation path, not a supported public production deployment or capacity guarantee.

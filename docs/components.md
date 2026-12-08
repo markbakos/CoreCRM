@@ -8,6 +8,10 @@ Reusable visual and interaction mechanics live in `src/shared/ui`. They do not i
 | `Avatar` | Person initials or organization initial, accessible name through native attributes, whitespace/empty-name handling | Profile and deal cards |
 | `PageHeading` | Page title/description with optional composed actions | Pipeline and insights |
 | `ActionCard.Root/Header/Title/Value/Metadata/Footer` | Independently composable parts of a button-backed summary card | Deal card; suitable for other openable records |
+| `EditorDialog` | Native modal lifecycle, focus restoration, discard confirmation and unload protection | Deal, contact and company editors |
+| `FormField` | Composed label/control/hint without child cloning | All record editors |
+| `DataTable<T>` | Typed columns, stable keys, native table and empty content | Contact/company lists |
+| `RecordList<T>` | Search, derived stable sorting, archive visibility and 25-row pagination | Contact/company pages |
 | `Board.Root/Column/AddItemButton` | Scrollable columns with title, count, composed summary/indicator/action and children | Pipeline board |
 
 Shared element wrappers forward native props, including ARIA attributes and refs, and accept `className`. Compose content explicitly; avoid configuration flags that hide unrelated features inside one component. `ActionCard.Root` is a button: its content must not contain nested interactive elements. Use a separate layout when independent card actions are needed.
@@ -30,3 +34,5 @@ import * as ActionCard from './shared/ui/ActionCard';
 ```
 
 `DealCard` maps deal-specific fields and actions into these parts. `PipelineBoard` owns stage grouping and USD summaries. Shared components remain independent of those domain decisions. Shared styles currently come from the application stylesheet; these components are internal app APIs, not a separately distributed package.
+
+`EditorDialog` expects its parent to unmount it after `onClose`; save handlers must call `onClose` only on confirmed success. Fields and save actions are explicit children. `FormField` accepts a native control as children; supply an explicit ARIA label or `htmlFor`/ID where additional hint text would make the accessible name ambiguous. `RecordList` accepts domain-provided search/archive/comparison functions; shared code never assumes a company, contact or deal shape.
