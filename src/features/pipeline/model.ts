@@ -55,3 +55,38 @@ export function summarizeDeals(deals: readonly Deal[]) {
       .reduce((total, deal) => total + deal.amount, 0),
   };
 }
+
+export type DealMove = {
+  id: string;
+  stage: Deal["stage"];
+  beforeId: string | null;
+};
+
+export function moveDealInList(
+  records: readonly Deal[],
+  move: DealMove,
+): Deal[] | null {
+  const source = records.find((record) => record.id === move.id);
+  if (!source || !stages.includes(move.stage) || move.beforeId === move.id)
+    return null;
+  const remaining = records.filter((record) => record.id !== move.id);
+  let destination = remaining.length;
+  if (move.beforeId !== null) {
+    destination = remaining.findIndex(
+      (record) => record.id === move.beforeId && record.stage === move.stage,
+    );
+    if (destination < 0) return null;
+  } else {
+    for (let index = remaining.length - 1; index >= 0; index--) {
+      if (remaining[index]?.stage === move.stage) {
+        destination = index + 1;
+        break;
+      }
+    }
+  }
+  return [
+    ...remaining.slice(0, destination),
+    { ...source, stage: move.stage },
+    ...remaining.slice(destination),
+  ];
+}

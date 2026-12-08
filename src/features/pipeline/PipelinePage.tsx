@@ -1,3 +1,4 @@
+import type { MutationResult } from "../../shared/lib/mutationResult";
 import { useState } from "react";
 import {
   Plus,
@@ -12,16 +13,25 @@ import { Button } from "../../shared/ui/Button";
 import { SearchField } from "../../shared/ui/SearchField";
 import { ViewSwitcher } from "../../shared/ui/ViewSwitcher";
 import { PageHeading } from "../../shared/ui/PageHeading";
-import { filterDeals, formatMoney, summarizeDeals, type Deal } from "./model";
+import {
+  filterDeals,
+  formatMoney,
+  summarizeDeals,
+  type Deal,
+  type DealMove,
+} from "./model";
 export function PipelinePage({
   deals,
   onOpen,
   onCreate,
+  onMove,
 }: {
   deals: readonly Deal[];
   onOpen: (deal: Deal) => void;
   onCreate: (stage?: Deal["stage"]) => void;
+  onMove: (move: DealMove) => MutationResult;
 }) {
+  const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState("all");
   const [view, setView] = useState<"board" | "table">("board");
@@ -30,6 +40,16 @@ export function PipelinePage({
     (deal) => showClosed || (deal.stage !== "Won" && deal.stage !== "Lost"),
   );
   const summary = summarizeDeals(deals);
+  function handleMove(move: DealMove) {
+    const title = deals.find((deal) => deal.id === move.id)?.title ?? "Deal";
+    const result = onMove(move);
+    setNotice(
+      result.ok
+        ? `${title} moved to ${move.stage}.`
+        : `Move not saved. ${title} stayed in its original position.`,
+    );
+    return result;
+  }
   return (
     <>
       <PageHeading
@@ -100,6 +120,9 @@ export function PipelinePage({
             <span className="summary-currency">USD</span>
           </span>
         </div>
+        <p className="sr-only" role="status">
+          {notice}
+        </p>
         {filtered.length === 0 ? (
           <div className="empty">
             <Search size={26} />
@@ -124,6 +147,7 @@ export function PipelinePage({
             showClosed={showClosed}
             onOpen={onOpen}
             onCreate={onCreate}
+            onMove={handleMove}
           />
         ) : (
           <div className="table-scroll">

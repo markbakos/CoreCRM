@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The initial evaluation workspace contains fictional companies, contacts and deals. Create and edit deals, change stage and owner, add next actions and notes, search/filter, switch between board and table, and inspect current deal values by stage. Create/edit, search, sort, archive and restore contacts and companies, then link them to deals. Company/contact renames appear on linked deals.
+Open the local URL printed by Vite. The initial evaluation workspace contains fictional companies, contacts and deals. Create and edit deals, drag them between stages or reorder them, change owner, add next actions and notes, search/filter, switch between board and table, and inspect current deal values by stage. Each card also has a Move control for choosing a stage and position without dragging; drag handles support Space, arrow keys and Escape. Create/edit, search, sort, archive and restore contacts and companies, then link them to deals. Company/contact renames appear on linked deals.
 
 **This is an early local evaluation, not a production CRM.** Changes are saved only in this browser's local storage. There is no authentication, shared backend, backup, invitation flow, or reminder delivery yet. Use fictional data only. Values currently support whole USD amounts. Other browser tabs are not synchronized. Stale saves are rejected when another tab has changed the workspace; use one tab for editing. Existing evaluation deals remain readable without automatic name-based linking.
 

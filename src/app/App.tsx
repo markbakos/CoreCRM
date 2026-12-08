@@ -35,6 +35,7 @@ export function App() {
     error,
     clearMutationError,
     saveDeal,
+    moveDeal,
     saveCompany,
     saveContact,
   } = useWorkspace();
@@ -189,11 +190,11 @@ export function App() {
             <section className="help-panel">
               <h2>Local demo workspace</h2>
               <p>
-                Create and edit deals, move them between stages through the deal
-                editor, and explore your pipeline. Changes stay in this browser.
-                This evaluation is not a secure team deployment: no sign-in,
-                shared database, backups, or reminders are connected. Use
-                fictional data only. Deal values currently support whole USD
+                Create and edit deals, drag cards between stages or use their
+                Move controls, and explore your pipeline. Changes stay in this
+                browser. This evaluation is not a secure team deployment: no
+                sign-in, shared database, backups, or reminders are connected.
+                Use fictional data only. Deal values currently support whole USD
                 amounts.
               </p>
             </section>
@@ -209,6 +210,7 @@ export function App() {
                 deals={deals}
                 onOpen={handleOpenDeal}
                 onCreate={handleCreate}
+                onMove={moveDeal}
               />
             ) : page === "companies" || page === "contacts" ? (
               page === "companies" ? (
