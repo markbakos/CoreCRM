@@ -1,3 +1,4 @@
+import { Building2, Users } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "../../shared/ui/Avatar";
 import { Button } from "../../shared/ui/Button";
@@ -16,6 +17,7 @@ type Props = {
   contacts: readonly Contact[];
   deals: readonly DealLink[];
   error: string | null;
+  onClearMutationError: () => void;
   onOpenDeal: (id: string) => void;
 };
 function LinkedDeals({
@@ -49,6 +51,7 @@ export function CompaniesPage({
   contacts,
   deals,
   error,
+  onClearMutationError,
   onSaveCompany,
   onOpenDeal,
 }: Props & { onSaveCompany: (company: Company) => boolean }) {
@@ -68,9 +71,10 @@ export function CompaniesPage({
     <>
       <RecordList
         title="Companies"
-        description="The organizations behind your best relationships."
+        icon={<Building2 size={18} aria-hidden="true" />}
         createLabel="New company"
-        onCreate={() =>
+        onCreate={() => {
+          onClearMutationError();
           setEditing({
             id: crypto.randomUUID(),
             name: "",
@@ -78,8 +82,8 @@ export function CompaniesPage({
             industry: "",
             notes: "",
             archivedAt: null,
-          })
-        }
+          });
+        }}
         items={companies}
         getId={(item) => item.id}
         getSearchText={(item) => `${item.name} ${item.domain} ${item.industry}`}
@@ -92,8 +96,18 @@ export function CompaniesPage({
             id: "name",
             header: "Company",
             render: (item) => (
-              <Button variant="text" onClick={() => setEditing(item)}>
-                <Avatar name={item.name} variant="organization" />
+              <Button
+                variant="text"
+                onClick={() => {
+                  onClearMutationError();
+                  setEditing(item);
+                }}
+              >
+                <Avatar
+                  name={item.name}
+                  variant="organization"
+                  aria-hidden="true"
+                />
                 {item.name}
               </Button>
             ),
@@ -134,7 +148,10 @@ export function CompaniesPage({
           relatedDeals={dealCounts.get(editing.id) ?? 0}
           error={error}
           onSave={onSaveCompany}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            onClearMutationError();
+            setEditing(null);
+          }}
         >
           <LinkedDeals
             deals={deals.filter((deal) => deal.companyId === editing.id)}
@@ -153,6 +170,7 @@ export function ContactsPage({
   contacts,
   deals,
   error,
+  onClearMutationError,
   onSaveContact,
   onOpenDeal,
 }: Props & { onSaveContact: (contact: Contact) => boolean }) {
@@ -168,9 +186,10 @@ export function ContactsPage({
     <>
       <RecordList
         title="Contacts"
-        description="People, context, and your next conversation."
+        icon={<Users size={18} aria-hidden="true" />}
         createLabel="New contact"
-        onCreate={() =>
+        onCreate={() => {
+          onClearMutationError();
           setEditing({
             id: crypto.randomUUID(),
             name: "",
@@ -180,8 +199,8 @@ export function ContactsPage({
             companyId: null,
             notes: "",
             archivedAt: null,
-          })
-        }
+          });
+        }}
         items={contacts}
         getId={(item) => item.id}
         getSearchText={(item) =>
@@ -196,8 +215,14 @@ export function ContactsPage({
             id: "name",
             header: "Contact",
             render: (item) => (
-              <Button variant="text" onClick={() => setEditing(item)}>
-                <Avatar name={item.name} />
+              <Button
+                variant="text"
+                onClick={() => {
+                  onClearMutationError();
+                  setEditing(item);
+                }}
+              >
+                <Avatar name={item.name} aria-hidden="true" />
                 {item.name}
               </Button>
             ),
@@ -235,7 +260,10 @@ export function ContactsPage({
           relatedDeals={dealCounts.get(editing.id) ?? 0}
           error={error}
           onSave={onSaveContact}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            onClearMutationError();
+            setEditing(null);
+          }}
         >
           <LinkedDeals
             deals={deals.filter((deal) => deal.contactId === editing.id)}

@@ -5,11 +5,12 @@ import {
   LayoutGrid,
   List,
   SlidersHorizontal,
-  ChevronDown,
-  ArrowUpRight,
+  Columns3,
 } from "lucide-react";
 import { PipelineBoard } from "./PipelineBoard";
 import { Button } from "../../shared/ui/Button";
+import { SearchField } from "../../shared/ui/SearchField";
+import { ViewSwitcher } from "../../shared/ui/ViewSwitcher";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { filterDeals, formatMoney, summarizeDeals, type Deal } from "./model";
 export function PipelinePage({
@@ -33,56 +34,41 @@ export function PipelinePage({
     <>
       <PageHeading
         title="Sales pipeline"
-        description="Good relationships. Clear next steps."
+        icon={<Columns3 size={18} aria-hidden="true" />}
+        count={summary.openCount}
       >
         <Button variant="primary" onClick={() => onCreate()}>
           <Plus size={16} /> New deal
         </Button>
       </PageHeading>
-      <div className="pipeline-summary">
-        <span>
-          <span className="live-dot" /> {summary.openCount} open deals
-        </span>
-        <span>
-          <strong>{formatMoney(summary.openValue)}</strong> pipeline value
-        </span>
-        <span>
-          <strong>{summary.missingAction}</strong> need a next action
-        </span>
-        <span className="summary-note">
-          All values in USD <ArrowUpRight size={13} />
-        </span>
-      </div>
       <section className="pipeline-surface" aria-label="Sales pipeline">
         <div className="pipeline-toolbar">
-          <span className="pipeline-name">
-            Main pipeline <ChevronDown size={14} />
-          </span>
+          <span className="pipeline-name">Main pipeline</span>
           <span className="divider" />
-          <div className="view-switch" aria-label="Pipeline view">
-            <Button
-              aria-pressed={view === "board"}
-              onClick={() => setView("board")}
-            >
-              <LayoutGrid size={14} /> Board
-            </Button>
-            <Button
-              aria-pressed={view === "table"}
-              onClick={() => setView("table")}
-            >
-              <List size={14} /> Table
-            </Button>
-          </div>
+          <ViewSwitcher
+            label="Pipeline view"
+            value={view}
+            onChange={setView}
+            options={[
+              {
+                value: "board",
+                label: "Board",
+                icon: <LayoutGrid size={14} aria-hidden="true" />,
+              },
+              {
+                value: "table",
+                label: "Table",
+                icon: <List size={14} aria-hidden="true" />,
+              },
+            ]}
+          />
           <div className="toolbar-end">
-            <label className="search">
-              <Search size={15} />
-              <input
-                aria-label="Search deals"
-                placeholder="Search deals…"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
+            <SearchField
+              aria-label="Search deals"
+              placeholder="Search deals…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
             <label className="owner-filter">
               <SlidersHorizontal size={14} />
               <select
@@ -106,7 +92,13 @@ export function PipelinePage({
             />{" "}
             Include won & lost
           </label>
-          <span aria-live="polite">{filtered.length} deals</span>
+          <span className="pipeline-summary">
+            <strong>{formatMoney(summary.openValue)}</strong> open value{" "}
+            <span aria-hidden="true">·</span> {summary.missingAction} without a
+            next action <span aria-hidden="true">·</span>{" "}
+            <span aria-live="polite">{filtered.length} shown</span>{" "}
+            <span className="summary-currency">USD</span>
+          </span>
         </div>
         {filtered.length === 0 ? (
           <div className="empty">
@@ -169,10 +161,6 @@ export function PipelinePage({
           </div>
         )}
       </section>
-      <p className="workspace-footnote">
-        A little context goes a long way. Open a deal to update its stage,
-        owner, or next action.
-      </p>
     </>
   );
 }

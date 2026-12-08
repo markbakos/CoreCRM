@@ -14,6 +14,7 @@ export type EditorDialogProps = Omit<
   "children" | "title" | "open" | "onClose" | "onCancel"
 > & {
   title: string;
+  context?: string;
   description?: string;
   isDirty: boolean;
   onClose: () => void;
@@ -22,6 +23,7 @@ export type EditorDialogProps = Omit<
 
 export function EditorDialog({
   title,
+  context,
   description,
   isDirty,
   onClose,
@@ -78,7 +80,10 @@ export function EditorDialog({
       }}
     >
       <header className="editor-header">
-        <h2 id={titleId}>{title}</h2>
+        <div className="editor-heading">
+          <h2 id={titleId}>{title}</h2>
+          {context && <p className="editor-context">{context}</p>}
+        </div>
         <IconButton aria-label="Close editor" onClick={handleClose}>
           <X size={20} aria-hidden="true" />
         </IconButton>
@@ -89,4 +94,35 @@ export function EditorDialog({
       </div>
     </dialog>
   );
+}
+
+export type EditorFooterProps = ComponentPropsWithoutRef<"footer"> & {
+  error?: string | null;
+};
+
+export function EditorFooter({
+  error,
+  children,
+  className = "",
+  ...props
+}: EditorFooterProps) {
+  return (
+    <footer {...props} className={`editor-footer ${className}`.trim()}>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {children}
+    </footer>
+  );
+}
+
+export type EditorContentProps = ComponentPropsWithoutRef<"div">;
+
+export function EditorContent({
+  className = "",
+  ...props
+}: EditorContentProps) {
+  return <div {...props} className={`editor-content ${className}`.trim()} />;
 }

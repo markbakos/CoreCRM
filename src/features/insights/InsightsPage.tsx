@@ -1,3 +1,4 @@
+import { ChartNoAxesCombined } from "lucide-react";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useEffect, useRef } from "react";
 import { init, use } from "echarts/core";
@@ -49,7 +50,7 @@ export default function InsightsPage({ deals }: { deals: readonly Deal[] }) {
               .filter((deal) => deal.stage === stage)
               .reduce((total, deal) => total + deal.amount, 0),
           ),
-          itemStyle: { color: "#5668d9", borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: "#4b5563", borderRadius: [4, 4, 0, 0] },
           barMaxWidth: 64,
         },
       ],
@@ -65,7 +66,7 @@ export default function InsightsPage({ deals }: { deals: readonly Deal[] }) {
     <>
       <PageHeading
         title="Pipeline insights"
-        description="A clear view of where your opportunities stand."
+        icon={<ChartNoAxesCombined size={18} aria-hidden="true" />}
       />
       <section className="insights-panel">
         <h2>Deal value by stage</h2>

@@ -14,6 +14,9 @@ export function useWorkspace() {
   const [workspace, setWorkspace] = useState(initial.workspace);
   const [error, setError] = useState(initial.error);
   const snapshot = useRef(initial.snapshot);
+  function clearMutationError() {
+    setError(initial.error);
+  }
   function commit(next: Workspace) {
     if (initial.error) return false;
     try {
@@ -38,6 +41,7 @@ export function useWorkspace() {
     companies: workspace.companies,
     contacts: workspace.contacts,
     error,
+    clearMutationError,
     saveDeal: (deal: Deal) =>
       commit({ ...workspace, deals: upsertRecord(workspace.deals, deal) }),
     saveCompany: (company: Company) =>

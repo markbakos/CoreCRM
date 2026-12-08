@@ -1,4 +1,4 @@
-import { ArrowUpRight, Circle, Clock3 } from "lucide-react";
+import { Circle, Clock3 } from "lucide-react";
 import * as ActionCard from "../../shared/ui/ActionCard";
 import { Avatar } from "../../shared/ui/Avatar";
 import { formatMoney, type Deal } from "./model";
@@ -12,9 +12,8 @@ export function DealCard({
   return (
     <ActionCard.Root onClick={() => onOpen(deal)}>
       <ActionCard.Header>
-        <Avatar name={deal.company} variant="organization" />
+        <Avatar name={deal.company} variant="organization" aria-hidden="true" />
         {deal.company}
-        <ArrowUpRight size={14} className="card-arrow" aria-hidden="true" />
       </ActionCard.Header>
       <ActionCard.Title>{deal.title}</ActionCard.Title>
       <ActionCard.Value>{formatMoney(deal.amount)}</ActionCard.Value>

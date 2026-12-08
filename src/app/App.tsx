@@ -1,3 +1,4 @@
+import { WorkspaceShell } from "../shared/ui/WorkspaceShell";
 import { canNavigate } from "../shared/lib/navigationGuard";
 import { useWorkspace } from "../features/workspace";
 import { CompaniesPage, ContactsPage } from "../features/relationships";
@@ -10,10 +11,7 @@ import {
   Layers2,
   Columns3,
   ChartNoAxesCombined,
-  ArrowUpRight,
-  ChevronDown,
   CircleHelp,
-  Plus,
 } from "lucide-react";
 import { DealEditor, PipelinePage, type Deal } from "../features/pipeline";
 const pageTitles = {
@@ -35,6 +33,7 @@ export function App() {
     companies,
     contacts,
     error,
+    clearMutationError,
     saveDeal,
     saveCompany,
     saveContact,
@@ -71,6 +70,7 @@ export function App() {
       currentPosition = position;
       if (next === currentPage) return;
       currentPage = next;
+      clearMutationError();
       setEditing(null);
       setPage(next);
     }
@@ -82,6 +82,7 @@ export function App() {
     };
   }, []);
   function handleCreate(stage: Deal["stage"] = "New") {
+    clearMutationError();
     setEditing({
       id: crypto.randomUUID(),
       title: "",
@@ -96,8 +97,16 @@ export function App() {
       notes: "",
     });
   }
+  function handleOpenDeal(deal: Deal) {
+    clearMutationError();
+    setEditing(deal);
+  }
+  function handleCloseDeal() {
+    clearMutationError();
+    setEditing(null);
+  }
   return (
-    <div className="app-shell">
+    <>
       <a
         className="skip-link"
         href="#main"
@@ -108,104 +117,77 @@ export function App() {
       >
         Skip to content
       </a>
-      <aside className="sidebar">
-        <a className="brand" href="#pipeline">
-          <span className="brand-symbol">
-            <Layers2 size={22} />
-          </span>
-          CoreCRM
-        </a>
-        <div className="workspace-label">
-          <span className="workspace-icon">S</span>
-          <span>
-            Studio workspace<small>Local evaluation</small>
-          </span>
-        </div>
-        <p className="nav-label">WORKSPACE</p>
-        <nav aria-label="Main navigation">
-          <a
-            href="#pipeline"
-            aria-current={page === "pipeline" ? "page" : undefined}
-          >
-            <Columns3 size={18} /> Pipeline
-            <span className="nav-count">
-              {
-                deals.filter(
-                  (deal) => deal.stage !== "Won" && deal.stage !== "Lost",
-                ).length
-              }
-            </span>
-          </a>
-          <a
-            href="#contacts"
-            aria-current={page === "contacts" ? "page" : undefined}
-          >
-            <Users size={18} /> Contacts
-          </a>
-          <a
-            href="#companies"
-            aria-current={page === "companies" ? "page" : undefined}
-          >
-            <Building2 size={18} /> Companies
-          </a>
-          <a
-            href="#insights"
-            aria-current={page === "insights" ? "page" : undefined}
-          >
-            <ChartNoAxesCombined size={18} /> Insights
-            <ArrowUpRight size={13} className="nav-tail" />
-          </a>
-        </nav>
-        <Button className="sidebar-create" onClick={() => handleCreate()}>
-          <Plus size={16} /> Create a deal
-        </Button>
-        <div className="sidebar-bottom">
-          <div className="ownership-note">
-            <span className="live-dot" />
-            <strong>
-              Your workspace.
-              <br />
-              Your relationships.
-            </strong>
-            <p>Start small. Build something lasting.</p>
-          </div>
-          <Button
-            className="help-button"
-            onClick={() => setShowHelp(!showHelp)}
-            aria-expanded={showHelp}
-          >
-            <CircleHelp size={17} /> About this workspace
-          </Button>
-          <div className="profile">
-            <Avatar name="Alex Morgan" className="profile-avatar" />
-            <span>
-              Alex Morgan<small>Evaluation owner</small>
-            </span>
-          </div>
-        </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="breadcrumb">
-            Workspace <span>/</span> <strong>{pageTitles[page]}</strong>
-          </div>
-          <span className="local-badge">
-            <span className="live-dot" /> Local workspace
-          </span>
-        </header>
-        <main id="main" ref={main} tabIndex={-1}>
-          <div className="evaluation-banner">
-            <span>
-              Make yourself at home. This workspace uses fictional data saved in
-              this browser.
-            </span>
-            <Button onClick={() => setShowHelp(!showHelp)}>
-              How it works <ArrowUpRight size={13} />
-            </Button>
-          </div>
+      <WorkspaceShell
+        sidebar={
+          <>
+            <a className="brand" href="#pipeline">
+              <span className="brand-symbol">
+                <Layers2 size={22} />
+              </span>
+              CoreCRM
+            </a>
+            <div className="workspace-label">
+              <span className="workspace-icon">S</span>
+              <span>
+                Studio workspace<small>Local demo</small>
+              </span>
+            </div>
+            <p className="nav-label">WORKSPACE</p>
+            <nav aria-label="Main navigation">
+              <a
+                href="#pipeline"
+                aria-current={page === "pipeline" ? "page" : undefined}
+              >
+                <Columns3 size={18} /> Pipeline
+                <span className="nav-count">
+                  {
+                    deals.filter(
+                      (deal) => deal.stage !== "Won" && deal.stage !== "Lost",
+                    ).length
+                  }
+                </span>
+              </a>
+              <a
+                href="#contacts"
+                aria-current={page === "contacts" ? "page" : undefined}
+              >
+                <Users size={18} /> Contacts
+              </a>
+              <a
+                href="#companies"
+                aria-current={page === "companies" ? "page" : undefined}
+              >
+                <Building2 size={18} /> Companies
+              </a>
+              <a
+                href="#insights"
+                aria-current={page === "insights" ? "page" : undefined}
+              >
+                <ChartNoAxesCombined size={18} /> Insights
+              </a>
+            </nav>
+            <div className="sidebar-bottom">
+              <Button
+                className="help-button"
+                onClick={() => setShowHelp(!showHelp)}
+                aria-expanded={showHelp}
+              >
+                <CircleHelp size={16} /> Demo workspace
+              </Button>
+              <div className="profile">
+                <Avatar name="Alex Morgan" className="profile-avatar" />
+                <span>
+                  Alex Morgan<small>Demo user · Browser storage</small>
+                </span>
+              </div>
+            </div>
+          </>
+        }
+      >
+        <main id="main" className="workspace-main" ref={main} tabIndex={-1}>
           {showHelp && (
             <section className="help-panel">
-              <h2>A place to try your workflow</h2>
+              <h2>Local demo workspace</h2>
               <p>
                 Create and edit deals, move them between stages through the deal
                 editor, and explore your pipeline. Changes stay in this browser.
@@ -221,17 +203,11 @@ export function App() {
               {error}
             </p>
           )}
-          <div className="workspace-heading">
-            <span>Workspace / Sales</span>
-            <span>
-              USD <ChevronDown size={12} />
-            </span>
-          </div>
           <Suspense fallback={<p role="status">Loading insights…</p>}>
             {page === "pipeline" ? (
               <PipelinePage
                 deals={deals}
-                onOpen={setEditing}
+                onOpen={handleOpenDeal}
                 onCreate={handleCreate}
               />
             ) : page === "companies" || page === "contacts" ? (
@@ -241,10 +217,12 @@ export function App() {
                   contacts={contacts}
                   deals={deals}
                   error={error}
+                  onClearMutationError={clearMutationError}
                   onSaveCompany={saveCompany}
-                  onOpenDeal={(id) =>
-                    setEditing(deals.find((deal) => deal.id === id) ?? null)
-                  }
+                  onOpenDeal={(id) => {
+                    const deal = deals.find((item) => item.id === id);
+                    if (deal) handleOpenDeal(deal);
+                  }}
                 />
               ) : (
                 <ContactsPage
@@ -252,10 +230,12 @@ export function App() {
                   contacts={contacts}
                   deals={deals}
                   error={error}
+                  onClearMutationError={clearMutationError}
                   onSaveContact={saveContact}
-                  onOpenDeal={(id) =>
-                    setEditing(deals.find((deal) => deal.id === id) ?? null)
-                  }
+                  onOpenDeal={(id) => {
+                    const deal = deals.find((item) => item.id === id);
+                    if (deal) handleOpenDeal(deal);
+                  }}
                 />
               )
             ) : (
@@ -263,11 +243,7 @@ export function App() {
             )}
           </Suspense>
         </main>
-        <footer className="app-footer">
-          <span>CoreCRM</span>
-          <span>Built around your next conversation.</span>
-        </footer>
-      </div>
+      </WorkspaceShell>
       {editing && (
         <DealEditor
           key={editing.id}
@@ -275,10 +251,10 @@ export function App() {
           companies={companies}
           contacts={contacts}
           onSave={saveDeal}
-          onClose={() => setEditing(null)}
+          onClose={handleCloseDeal}
           error={error}
         />
       )}
-    </div>
+    </>
   );
 }

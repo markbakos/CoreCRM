@@ -1,7 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../shared/ui/Button";
-import { EditorDialog } from "../../shared/ui/EditorDialog";
-import { FormField } from "../../shared/ui/FormField";
+import {
+  EditorContent,
+  EditorDialog,
+  EditorFooter,
+} from "../../shared/ui/EditorDialog";
+import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { companySchema, type Company } from "./model";
 export type CompanyEditorProps = {
   company: Company;
@@ -25,7 +29,9 @@ export function CompanyEditor({
 }: CompanyEditorProps) {
   const [draft, setDraft] = useState(company);
   const [validation, setValidation] = useState("");
+  const domainHintId = useId();
   const isDirty = JSON.stringify(draft) !== JSON.stringify(company);
+  const isArchiveChangePending = draft.archivedAt !== company.archivedAt;
   const duplicate =
     draft.domain &&
     companies.some(
@@ -37,7 +43,7 @@ export function CompanyEditor({
   return (
     <EditorDialog
       title={company.name || "New company"}
-      description="Keep company context connected to your relationships."
+      context={company.name ? "Company" : undefined}
       isDirty={isDirty}
       onClose={onClose}
     >
@@ -55,92 +61,110 @@ export function CompanyEditor({
           if (onSave(parsed.data)) onClose();
         }}
       >
-        <FormField label="Company name">
-          <input
-            name="name"
-            required
-            maxLength={100}
-            value={draft.name}
-            onChange={(event) =>
-              setDraft({ ...draft, name: event.target.value })
-            }
-          />
-        </FormField>
-        <FormField
-          label="Domain"
-          hint="Optional. Enter example.com without https://."
-        >
-          <input
-            name="domain"
-            maxLength={253}
-            value={draft.domain}
-            onChange={(event) =>
-              setDraft({ ...draft, domain: event.target.value })
-            }
-          />
-        </FormField>
-        {duplicate && (
-          <p className="record-notice" role="status">
-            Another company uses this domain. Check for duplicates before
-            saving; records will stay separate.
-          </p>
-        )}
-        <FormField label="Industry">
-          <input
-            name="industry"
-            maxLength={100}
-            value={draft.industry}
-            onChange={(event) =>
-              setDraft({ ...draft, industry: event.target.value })
-            }
-          />
-        </FormField>
-        <FormField label="Company notes">
-          <textarea
-            name="notes"
-            rows={4}
-            maxLength={5000}
-            value={draft.notes}
-            onChange={(event) =>
-              setDraft({ ...draft, notes: event.target.value })
-            }
-          />
-        </FormField>
-        <section className="record-related">
-          <h3>Relationships</h3>
-          <p>
-            {relatedContacts} linked contacts · {relatedDeals} linked deals
-          </p>
-          <p>
-            Archiving hides this company from active lists and preserves
-            existing links.
-          </p>
-        </section>
-        {!isDirty && children}
-        <Button
-          onClick={() =>
-            setDraft({
-              ...draft,
-              archivedAt: draft.archivedAt ? null : new Date().toISOString(),
-            })
-          }
-        >
-          {draft.archivedAt ? "Restore company" : "Archive company"}
-        </Button>
-        <p className="field-hint">
-          Status: {draft.archivedAt ? "Archived" : "Active"} · Save to apply
-          changes.
-        </p>
-        {(validation || error) && (
-          <p role="alert" className="error">
-            {validation || error}
-          </p>
-        )}
-        <footer className="editor-footer">
+        <EditorContent>
+          <FormSection heading="Details">
+            <FormField label="Company name">
+              <input
+                name="name"
+                required
+                maxLength={100}
+                value={draft.name}
+                onChange={(event) =>
+                  setDraft({ ...draft, name: event.target.value })
+                }
+              />
+            </FormField>
+            <FormPair>
+              <FormField
+                label="Domain"
+                hint="Enter a domain without https://."
+                hintId={domainHintId}
+              >
+                <input
+                  name="domain"
+                  aria-label="Domain"
+                  aria-describedby={domainHintId}
+                  maxLength={253}
+                  value={draft.domain}
+                  onChange={(event) =>
+                    setDraft({ ...draft, domain: event.target.value })
+                  }
+                />
+              </FormField>
+              <FormField label="Industry">
+                <input
+                  name="industry"
+                  maxLength={100}
+                  value={draft.industry}
+                  onChange={(event) =>
+                    setDraft({ ...draft, industry: event.target.value })
+                  }
+                />
+              </FormField>
+            </FormPair>
+            {duplicate && (
+              <p className="record-notice" role="status">
+                Another company uses this domain. Check for a duplicate before
+                saving.
+              </p>
+            )}
+          </FormSection>
+          <FormSection heading="Relationships">
+            <p className="field-hint">
+              {relatedContacts} linked{" "}
+              {relatedContacts === 1 ? "contact" : "contacts"}
+              {" · "}
+              {relatedDeals} linked {relatedDeals === 1 ? "deal" : "deals"}
+            </p>
+          </FormSection>
+          <FormSection heading="Notes">
+            <textarea
+              name="notes"
+              aria-label="Company notes"
+              rows={4}
+              maxLength={5000}
+              value={draft.notes}
+              onChange={(event) =>
+                setDraft({ ...draft, notes: event.target.value })
+              }
+            />
+          </FormSection>
+          {!isDirty && children}
+          <FormSection heading="Status">
+            <p className="field-hint" role="status">
+              {company.archivedAt ? "Archived" : "Active"}
+              {isArchiveChangePending && (
+                <>
+                  {" · "}
+                  {draft.archivedAt
+                    ? "Save company to archive it. Existing links are preserved."
+                    : "Save company to restore it."}
+                </>
+              )}
+            </p>
+            <Button
+              onClick={() =>
+                setDraft({
+                  ...draft,
+                  archivedAt: draft.archivedAt
+                    ? null
+                    : (company.archivedAt ?? new Date().toISOString()),
+                })
+              }
+            >
+              {isArchiveChangePending
+                ? "Undo status change"
+                : company.archivedAt
+                  ? "Restore company"
+                  : "Archive company"}
+            </Button>
+          </FormSection>
+        </EditorContent>
+        <EditorFooter error={validation || error}>
           <Button variant="primary" type="submit">
             Save company
           </Button>
-        </footer>
+        </EditorFooter>
       </form>
     </EditorDialog>
   );

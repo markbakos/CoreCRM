@@ -82,6 +82,6 @@ test("the skip link moves keyboard focus to main on the current route", async ({
   ).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(
-    page.getByRole("button", { name: "How it works" }),
+    page.getByRole("button", { name: "New contact", exact: true }),
   ).toBeFocused();
 });

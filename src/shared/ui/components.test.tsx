@@ -1,3 +1,5 @@
+import { ViewSwitcher } from "./ViewSwitcher";
+import { SearchField } from "./SearchField";
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as ActionCard from "./ActionCard";
@@ -39,5 +41,29 @@ describe("shared UI public contracts", () => {
       renderToStaticMarkup(<Avatar name="  Ada   Lovelace  " />),
     ).toContain(">AL</span>");
     expect(renderToStaticMarkup(<Avatar name=" " />)).toContain(">?</span>");
+  });
+});
+
+describe("shared workspace controls", () => {
+  it("exposes a named native search field and the selected view", () => {
+    const search = renderToStaticMarkup(
+      <SearchField aria-label="Search articles" value="draft" readOnly />,
+    );
+    expect(search).toContain('type="search"');
+    expect(search).toContain('aria-label="Search articles"');
+    const switcher = renderToStaticMarkup(
+      <ViewSwitcher
+        label="Article view"
+        value="table"
+        options={[
+          { value: "board", label: "Board" },
+          { value: "table", label: "Table" },
+        ]}
+        onChange={() => {}}
+      />,
+    );
+    expect(switcher).toContain('role="group"');
+    expect(switcher).toContain('aria-pressed="true">Table');
+    expect(switcher).toContain('aria-pressed="false">Board');
   });
 });

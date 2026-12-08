@@ -31,13 +31,13 @@ test("company/contact creation, linked deal, rename, archive and restore persist
     .getByRole("combobox", { name: "Linked contact", exact: true })
     .selectOption({ label: "Ada Example" });
   await expect(
-    page.getByRole("textbox", { name: "Company", exact: true }),
-  ).toHaveValue("Example Labs");
+    page
+      .getByRole("combobox", { name: "Linked company", exact: true })
+      .locator("option:checked"),
+  ).toHaveText("Example Labs");
   await page.getByRole("button", { name: "Save deal", exact: true }).click();
   await page.getByRole("link", { name: "Companies", exact: true }).click();
-  await page
-    .getByRole("button", { name: "E Example Labs", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Example Labs", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Company name", exact: true })
     .fill("Renamed Labs");
@@ -48,9 +48,7 @@ test("company/contact creation, linked deal, rename, archive and restore persist
     page.getByRole("button", { name: /Renamed Labs.*Linked partnership/ }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Contacts", exact: true }).click();
-  await page
-    .getByRole("button", { name: "AE Ada Example", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Ada Example", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Linked partnership", exact: true }),
   ).toBeVisible();
@@ -59,19 +57,17 @@ test("company/contact creation, linked deal, rename, archive and restore persist
     .click();
   await page.getByRole("button", { name: "Save contact", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "AE Ada Example", exact: true }),
+    page.getByRole("button", { name: "Ada Example", exact: true }),
   ).toHaveCount(0);
   await page.getByLabel("Include archived").check();
-  await page
-    .getByRole("button", { name: "AE Ada Example", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Ada Example", exact: true }).click();
   await page
     .getByRole("button", { name: "Restore contact", exact: true })
     .click();
   await page.getByRole("button", { name: "Save contact", exact: true }).click();
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "AE Ada Example", exact: true }),
+    page.getByRole("button", { name: "Ada Example", exact: true }),
   ).toBeVisible();
 });
 test("invalid company domain and cancelled dirty editor preserve data", async ({

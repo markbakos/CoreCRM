@@ -36,3 +36,7 @@ import * as ActionCard from './shared/ui/ActionCard';
 `DealCard` maps deal-specific fields and actions into these parts. `PipelineBoard` owns stage grouping and USD summaries. Shared components remain independent of those domain decisions. Shared styles currently come from the application stylesheet; these components are internal app APIs, not a separately distributed package.
 
 `EditorDialog` expects its parent to unmount it after `onClose`; save handlers must call `onClose` only on confirmed success. Fields and save actions are explicit children. `FormField` accepts a native control as children; supply an explicit ARIA label or `htmlFor`/ID where additional hint text would make the accessible name ambiguous. `RecordList` accepts domain-provided search/archive/comparison functions; shared code never assumes a company, contact or deal shape.
+
+The workspace also shares `WorkspaceShell` (navigation/content layout), `SearchField` (named native search control), and `ViewSwitcher<T>` (controlled, labeled view group). `PageHeading` supports a resource icon, count and composed actions without requiring a description. Record editing shares `FormSection`, `FormPair`, `EditorContent`, and `EditorFooter`; labels and notes remain explicit content, and save errors stay with the action.
+
+`EditorContent` owns the form’s scrolling fields. Keep `EditorFooter` beside it inside the form, so keyboard-focused controls cannot scroll behind the save action or an expanded error. The native dialog’s header stays outside that scrolling region.

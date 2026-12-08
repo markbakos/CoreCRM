@@ -1,11 +1,13 @@
+import { SearchField } from "./SearchField";
 import { useState, type ReactNode, type ComponentProps } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "./Button";
 import { DataTable } from "./DataTable";
 import { PageHeading } from "./PageHeading";
 export type RecordListProps<T> = {
   title: string;
-  description: string;
+  description?: string;
+  icon?: ReactNode;
   createLabel: string;
   onCreate: () => void;
   items: readonly T[];
@@ -19,6 +21,7 @@ export type RecordListProps<T> = {
 export function RecordList<T>({
   title,
   description,
+  icon,
   createLabel,
   onCreate,
   items,
@@ -48,7 +51,12 @@ export function RecordList<T>({
   const currentPage = Math.min(page, totalPages - 1);
   return (
     <>
-      <PageHeading title={title} description={description}>
+      <PageHeading
+        title={title}
+        description={description}
+        icon={icon}
+        count={filtered.length}
+      >
         <Button variant="primary" onClick={onCreate}>
           <Plus size={16} aria-hidden="true" />
           {createLabel}
@@ -57,18 +65,15 @@ export function RecordList<T>({
       {children}
       <section className="record-list" aria-label={title}>
         <div className="pipeline-toolbar">
-          <label className="search">
-            <Search size={15} aria-hidden="true" />
-            <input
-              aria-label={`Search ${title.toLowerCase()}`}
-              placeholder="Search records…"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(0);
-              }}
-            />
-          </label>
+          <SearchField
+            aria-label={`Search ${title.toLowerCase()}`}
+            placeholder={`Search ${title.toLowerCase()}…`}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(0);
+            }}
+          />
           <label className="record-sort">
             Sort by name
             <select

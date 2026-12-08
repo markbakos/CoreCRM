@@ -19,7 +19,7 @@ test("create, edit, filter, persist and inspect a deal", async ({ page }) => {
   await page.getByRole("button", { name: "Save deal" }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await page
-    .getByRole("textbox", { name: "Search deals" })
+    .getByRole("searchbox", { name: "Search deals" })
     .fill("Research partnership");
   await expect(
     page.getByRole("button", { name: /Example Company.*Research partnership/ }),
@@ -67,7 +67,7 @@ test("mobile navigation and keyboard dismissal keep focus usable", async ({
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await page
-    .getByRole("textbox", { name: "Search deals" })
+    .getByRole("searchbox", { name: "Search deals" })
     .fill("does-not-exist");
   await expect(
     page.getByRole("heading", { name: "No deals found" }),
