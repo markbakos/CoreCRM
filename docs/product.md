@@ -6,6 +6,12 @@ CoreCRM is intended for companies and sales teams that want an approachable CRM 
 
 Companies should control their installation, customer data, configuration, backups, and upgrade timing. Core workflows should not depend on a mandatory central CoreCRM service. Deployment, recovery, and ongoing maintenance should be understandable to the installation owner. Supported hosting options and licensing remain to be decided.
 
+## Intended users and product model
+
+The initial audience under consideration is small sales teams in agencies, consultancies, startups, and B2B services. The product direction is a focused sales CRM rather than an ERP, marketing platform, document-signing tool, or generic database builder.
+
+The proposed model is open source with core features available publicly and no artificial seat or record restrictions. Licensing and support terms remain undecided. Infrastructure and maintenance may cost money; free production hosting is not guaranteed.
+
 ## Core workflows
 
 - Sign in securely, recover access, invite colleagues, and manage team permissions.
