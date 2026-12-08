@@ -1,7 +1,12 @@
+import { canNavigate } from "../shared/lib/navigationGuard";
+import { useWorkspace } from "../features/workspace";
+import { CompaniesPage, ContactsPage } from "../features/relationships";
 import { Avatar } from "../shared/ui/Avatar";
 import { Button } from "../shared/ui/Button";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
+  Users,
+  Building2,
   Layers2,
   Columns3,
   ChartNoAxesCombined,
@@ -10,30 +15,78 @@ import {
   CircleHelp,
   Plus,
 } from "lucide-react";
-import {
-  DealEditor,
-  PipelinePage,
-  useWorkspace,
-  type Deal,
-} from "../features/pipeline";
+import { DealEditor, PipelinePage, type Deal } from "../features/pipeline";
+const pageTitles = {
+  pipeline: "Pipeline",
+  companies: "Companies",
+  contacts: "Contacts",
+  insights: "Insights",
+};
+function readPage(): keyof typeof pageTitles {
+  const page = location.hash.slice(1);
+  return page === "companies" || page === "contacts" || page === "insights"
+    ? page
+    : "pipeline";
+}
 const InsightsPage = lazy(() => import("../features/insights/InsightsPage"));
 export function App() {
-  const { deals, error, saveDeal } = useWorkspace();
-  const [page, setPage] = useState(() =>
-    location.hash === "#insights" ? "insights" : "pipeline",
-  );
+  const {
+    deals,
+    companies,
+    contacts,
+    error,
+    saveDeal,
+    saveCompany,
+    saveContact,
+  } = useWorkspace();
+  const [page, setPage] = useState(readPage);
   const [editing, setEditing] = useState<Deal | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const main = useRef<HTMLElement>(null);
   useEffect(() => {
-    const handleHash = () =>
-      setPage(location.hash === "#insights" ? "insights" : "pipeline");
-    window.addEventListener("hashchange", handleHash);
-    return () => window.removeEventListener("hashchange", handleHash);
+    function readPosition() {
+      const position: unknown = history.state?.corecrmPosition;
+      return typeof position === "number" ? position : undefined;
+    }
+    function markPosition(position: number) {
+      history.replaceState({ ...history.state, corecrmPosition: position }, "");
+    }
+    let currentPage = readPage();
+    let currentPosition = readPosition() ?? 0;
+    let lastObservedPosition = currentPosition;
+    markPosition(currentPosition);
+
+    function handleNavigation() {
+      const markedPosition = readPosition();
+      const position = markedPosition ?? lastObservedPosition + 1;
+      if (markedPosition === undefined) markPosition(position);
+      // A fragment traversal can emit both popstate and hashchange.
+      if (position === lastObservedPosition) return;
+      lastObservedPosition = position;
+      const next = readPage();
+      if (next !== currentPage && !canNavigate()) {
+        history.go(currentPosition - position);
+        return;
+      }
+      currentPosition = position;
+      if (next === currentPage) return;
+      currentPage = next;
+      setEditing(null);
+      setPage(next);
+    }
+    window.addEventListener("popstate", handleNavigation);
+    window.addEventListener("hashchange", handleNavigation);
+    return () => {
+      window.removeEventListener("popstate", handleNavigation);
+      window.removeEventListener("hashchange", handleNavigation);
+    };
   }, []);
   function handleCreate(stage: Deal["stage"] = "New") {
     setEditing({
       id: crypto.randomUUID(),
       title: "",
+      companyId: null,
+      contactId: null,
       company: "",
       contact: "",
       amount: 0,
@@ -45,7 +98,14 @@ export function App() {
   }
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          main.current?.focus();
+        }}
+      >
         Skip to content
       </a>
       <aside className="sidebar">
@@ -75,6 +135,18 @@ export function App() {
                 ).length
               }
             </span>
+          </a>
+          <a
+            href="#contacts"
+            aria-current={page === "contacts" ? "page" : undefined}
+          >
+            <Users size={18} /> Contacts
+          </a>
+          <a
+            href="#companies"
+            aria-current={page === "companies" ? "page" : undefined}
+          >
+            <Building2 size={18} /> Companies
           </a>
           <a
             href="#insights"
@@ -115,14 +187,13 @@ export function App() {
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
-            Workspace <span>/</span>{" "}
-            <strong>{page === "pipeline" ? "Pipeline" : "Insights"}</strong>
+            Workspace <span>/</span> <strong>{pageTitles[page]}</strong>
           </div>
           <span className="local-badge">
             <span className="live-dot" /> Local workspace
           </span>
         </header>
-        <main id="main">
+        <main id="main" ref={main} tabIndex={-1}>
           <div className="evaluation-banner">
             <span>
               Make yourself at home. This workspace uses fictional data saved in
@@ -163,6 +234,30 @@ export function App() {
                 onOpen={setEditing}
                 onCreate={handleCreate}
               />
+            ) : page === "companies" || page === "contacts" ? (
+              page === "companies" ? (
+                <CompaniesPage
+                  companies={companies}
+                  contacts={contacts}
+                  deals={deals}
+                  error={error}
+                  onSaveCompany={saveCompany}
+                  onOpenDeal={(id) =>
+                    setEditing(deals.find((deal) => deal.id === id) ?? null)
+                  }
+                />
+              ) : (
+                <ContactsPage
+                  companies={companies}
+                  contacts={contacts}
+                  deals={deals}
+                  error={error}
+                  onSaveContact={saveContact}
+                  onOpenDeal={(id) =>
+                    setEditing(deals.find((deal) => deal.id === id) ?? null)
+                  }
+                />
+              )
             ) : (
               <InsightsPage deals={deals} />
             )}
@@ -177,6 +272,8 @@ export function App() {
         <DealEditor
           key={editing.id}
           deal={editing}
+          companies={companies}
+          contacts={contacts}
           onSave={saveDeal}
           onClose={() => setEditing(null)}
           error={error}

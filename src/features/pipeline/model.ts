@@ -10,6 +10,8 @@ export const stages = [
 export const dealSchema = z.object({
   id: z.string().uuid(),
   title: z.string().trim().min(1).max(120),
+  companyId: z.uuid().nullable().default(null),
+  contactId: z.uuid().nullable().default(null),
   company: z.string().trim().min(1).max(100),
   contact: z.string().trim().max(100),
   amount: z.number().int().min(0).max(100_000_000),
@@ -19,10 +21,6 @@ export const dealSchema = z.object({
   notes: z.string().max(5000),
 });
 export type Deal = z.infer<typeof dealSchema>;
-export const workspaceSchema = z.object({
-  version: z.literal(1),
-  deals: z.array(dealSchema).max(500),
-});
 export function filterDeals(
   deals: readonly Deal[],
   query: string,
