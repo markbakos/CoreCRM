@@ -4,6 +4,7 @@ import {
   useId,
   useRef,
   type ComponentPropsWithoutRef,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { X } from "lucide-react";
@@ -28,10 +29,14 @@ export function EditorDialog({
   isDirty,
   onClose,
   children,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
   className = "",
   ...props
 }: EditorDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const backdropPointer = useRef<number | null>(null);
   const titleId = useId();
   const descriptionId = useId();
 
@@ -67,6 +72,41 @@ export function EditorDialog({
     if (!isDirty || window.confirm("Discard unsaved changes?")) onClose();
   }
 
+  function isOutsideDialog(event: ReactPointerEvent<HTMLDialogElement>) {
+    const { left, right, top, bottom } =
+      event.currentTarget.getBoundingClientRect();
+    return (
+      event.target === event.currentTarget &&
+      (event.clientX < left ||
+        event.clientX > right ||
+        event.clientY < top ||
+        event.clientY > bottom)
+    );
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDialogElement>) {
+    onPointerDown?.(event);
+    backdropPointer.current =
+      !event.defaultPrevented &&
+      event.isPrimary &&
+      event.button === 0 &&
+      isOutsideDialog(event)
+        ? event.pointerId
+        : null;
+  }
+
+  function handlePointerUp(event: ReactPointerEvent<HTMLDialogElement>) {
+    onPointerUp?.(event);
+    const shouldClose =
+      !event.defaultPrevented &&
+      backdropPointer.current === event.pointerId &&
+      event.isPrimary &&
+      event.button === 0 &&
+      isOutsideDialog(event);
+    backdropPointer.current = null;
+    if (shouldClose) handleClose();
+  }
+
   return (
     <dialog
       {...props}
@@ -74,6 +114,12 @@ export function EditorDialog({
       className={`editor-dialog ${className}`.trim()}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={(event) => {
+        onPointerCancel?.(event);
+        backdropPointer.current = null;
+      }}
       onCancel={(event) => {
         event.preventDefault();
         handleClose();
