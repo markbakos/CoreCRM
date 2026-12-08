@@ -233,8 +233,7 @@ nav a[aria-current] {
   align-items: center;
   font-size: 12px;
 }
-.profile-avatar,
-.person-avatar {
+.avatar {
   background: #e9e4f2;
   color: #685183;
   border: 2px solid #fff;
@@ -529,7 +528,7 @@ main {
 .stage-5 {
   background: #bb7885;
 }
-.stage-count {
+.board-count {
   font-size: 10px;
   color: #626b78;
   background: #edf0f4;
@@ -545,18 +544,18 @@ main {
 .board-column .icon-button {
   margin-left: auto;
 }
-.column-value {
+.board-summary {
   font-size: 10px;
   color: #626b78;
   margin: 7px 0 18px 17px;
   font-variant-numeric: tabular-nums;
 }
-.column-cards {
+.board-items {
   display: flex;
   flex-direction: column;
   gap: 11px;
 }
-.deal-card {
+.action-card {
   display: flex;
   align-items: stretch;
   justify-content: flex-start;
@@ -571,12 +570,12 @@ main {
   width: 100%;
   box-shadow: 0 2px 3px #1a284004;
 }
-.deal-card:hover {
+.action-card:hover {
   background: #fff;
   border-color: #aab4df;
   box-shadow: 0 3px 8px #2639670a;
 }
-.company-line {
+.action-card-header {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -584,7 +583,7 @@ main {
   font-size: 10px;
   margin-bottom: 12px;
 }
-.company-avatar {
+.avatar-organization {
   height: 22px;
   width: 22px;
   border-radius: 5px;
@@ -611,19 +610,19 @@ main {
   margin-left: auto;
   color: #a7aebb;
 }
-.deal-card strong {
+.action-card-title {
   font-size: 12px;
   line-height: 1.5;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
-.deal-value {
+.action-card-value {
   font-size: 12px;
   font-weight: 550;
   margin-top: 9px;
   font-variant-numeric: tabular-nums;
 }
-.next-action {
+.action-card-metadata {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -632,13 +631,13 @@ main {
   margin-top: 17px;
   line-height: 1.4;
 }
-.next-action span {
+.action-card-metadata span {
   overflow-wrap: anywhere;
 }
 .missing {
   color: #936333;
 }
-.card-bottom {
+.action-card-footer {
   border-top: 1px solid #f0f1f4;
   padding-top: 10px;
   margin-top: 13px;
@@ -649,7 +648,7 @@ main {
   font-size: 10px;
   color: #626b78;
 }
-.person-avatar {
+.avatar-person {
   width: 24px;
   height: 24px;
   font-size: 8px;

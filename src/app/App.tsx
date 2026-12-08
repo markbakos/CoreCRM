@@ -1,3 +1,5 @@
+import { Avatar } from "../shared/ui/Avatar";
+import { Button } from "../shared/ui/Button";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Layers2,
@@ -82,9 +84,9 @@ export function App() {
             <ArrowUpRight size={13} className="nav-tail" />
           </a>
         </nav>
-        <button className="sidebar-create" onClick={() => handleCreate()}>
+        <Button className="sidebar-create" onClick={() => handleCreate()}>
           <Plus size={16} /> Create a deal
-        </button>
+        </Button>
         <div className="sidebar-bottom">
           <div className="ownership-note">
             <span className="live-dot" />
@@ -95,15 +97,15 @@ export function App() {
             </strong>
             <p>Start small. Build something lasting.</p>
           </div>
-          <button
+          <Button
             className="help-button"
             onClick={() => setShowHelp(!showHelp)}
             aria-expanded={showHelp}
           >
             <CircleHelp size={17} /> About this workspace
-          </button>
+          </Button>
           <div className="profile">
-            <span className="profile-avatar">AM</span>
+            <Avatar name="Alex Morgan" className="profile-avatar" />
             <span>
               Alex Morgan<small>Evaluation owner</small>
             </span>
@@ -126,9 +128,9 @@ export function App() {
               Make yourself at home. This workspace uses fictional data saved in
               this browser.
             </span>
-            <button onClick={() => setShowHelp(!showHelp)}>
+            <Button onClick={() => setShowHelp(!showHelp)}>
               How it works <ArrowUpRight size={13} />
-            </button>
+            </Button>
           </div>
           {showHelp && (
             <section className="help-panel">

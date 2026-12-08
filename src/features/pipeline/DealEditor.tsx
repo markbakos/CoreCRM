@@ -1,3 +1,4 @@
+import { Button, IconButton } from "../../shared/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { X, Building2 } from "lucide-react";
 import { dealSchema, stages, type Deal } from "./model";
@@ -53,14 +54,9 @@ export function DealEditor({ deal, onSave, onClose, error }: Props) {
           <span>
             <Building2 size={18} /> Deal details
           </span>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Close deal details"
-            onClick={handleClose}
-          >
-            <X size={20} />
-          </button>
+          <IconButton aria-label="Close deal details" onClick={handleClose}>
+            <X size={20} aria-hidden="true" />
+          </IconButton>
         </header>
         <div className="editor-body">
           <h2 id="editor-title">{deal.title || "New deal"}</h2>
@@ -180,12 +176,10 @@ export function DealEditor({ deal, onSave, onClose, error }: Props) {
           )}
         </div>
         <footer className="editor-footer">
-          <button type="button" onClick={handleClose}>
-            Cancel
-          </button>
-          <button className="primary" type="submit">
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button variant="primary" type="submit">
             Save deal
-          </button>
+          </Button>
         </footer>
       </form>
     </dialog>

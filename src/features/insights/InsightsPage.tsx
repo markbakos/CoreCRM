@@ -1,3 +1,4 @@
+import { PageHeading } from "../../shared/ui/PageHeading";
 import { useEffect, useRef } from "react";
 import { init, use } from "echarts/core";
 import { BarChart } from "echarts/charts";
@@ -62,12 +63,10 @@ export default function InsightsPage({ deals }: { deals: readonly Deal[] }) {
   }, [deals]);
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Pipeline insights</h1>
-          <p>A clear view of where your opportunities stand.</p>
-        </div>
-      </div>
+      <PageHeading
+        title="Pipeline insights"
+        description="A clear view of where your opportunities stand."
+      />
       <section className="insights-panel">
         <h2>Deal value by stage</h2>
         <p>

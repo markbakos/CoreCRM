@@ -11,3 +11,5 @@ ECharts loads only when opening insights and registers only required chart, comp
 The browser storage adapter is deliberately restricted to evaluation data. It is synchronous, capped at 500 records and does not support concurrent writers. Secure deployment will require a durable backend, identity, trusted-side validation/authorization, concurrent-update protection and operational recovery. Selecting those is separate from substituting a different storage function. No database schema or migrations have been created.
 
 A server-rendered application or dedicated backend may be warranted by future deployment and access requirements. The static client keeps the current install simple while those choices are evaluated; it does not establish a production capacity guarantee.
+
+Shared UI lives in `src/shared/ui`: native-compatible Button/IconButton, Avatar, PageHeading, ActionCard parts and Board columns/actions. Features compose those primitives with domain formatting and callbacks. No shared UI imports a feature. See [component APIs and reuse examples](components.md).

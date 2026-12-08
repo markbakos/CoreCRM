@@ -8,14 +8,10 @@ import {
   ChevronDown,
   ArrowUpRight,
 } from "lucide-react";
-import { DealCard } from "./DealCard";
-import {
-  filterDeals,
-  formatMoney,
-  stages,
-  summarizeDeals,
-  type Deal,
-} from "./model";
+import { PipelineBoard } from "./PipelineBoard";
+import { Button } from "../../shared/ui/Button";
+import { PageHeading } from "../../shared/ui/PageHeading";
+import { filterDeals, formatMoney, summarizeDeals, type Deal } from "./model";
 export function PipelinePage({
   deals,
   onOpen,
@@ -35,15 +31,14 @@ export function PipelinePage({
   const summary = summarizeDeals(deals);
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Sales pipeline</h1>
-          <p>Good relationships. Clear next steps.</p>
-        </div>
-        <button className="primary" onClick={() => onCreate()}>
+      <PageHeading
+        title="Sales pipeline"
+        description="Good relationships. Clear next steps."
+      >
+        <Button variant="primary" onClick={() => onCreate()}>
           <Plus size={16} /> New deal
-        </button>
-      </div>
+        </Button>
+      </PageHeading>
       <div className="pipeline-summary">
         <span>
           <span className="live-dot" /> {summary.openCount} open deals
@@ -65,18 +60,18 @@ export function PipelinePage({
           </span>
           <span className="divider" />
           <div className="view-switch" aria-label="Pipeline view">
-            <button
+            <Button
               aria-pressed={view === "board"}
               onClick={() => setView("board")}
             >
               <LayoutGrid size={14} /> Board
-            </button>
-            <button
+            </Button>
+            <Button
               aria-pressed={view === "table"}
               onClick={() => setView("table")}
             >
               <List size={14} /> Table
-            </button>
+            </Button>
           </div>
           <div className="toolbar-end">
             <label className="search">
@@ -122,58 +117,22 @@ export function PipelinePage({
                 ? "Try a different search or owner filter."
                 : "Create a deal to start your pipeline."}
             </p>
-            <button
+            <Button
               onClick={() => {
                 setQuery("");
                 setOwner("all");
               }}
             >
               Clear filters
-            </button>
+            </Button>
           </div>
         ) : view === "board" ? (
-          <div className="board">
-            {stages
-              .filter(
-                (stage) => showClosed || (stage !== "Won" && stage !== "Lost"),
-              )
-              .map((stage, index) => {
-                const items = filtered.filter((deal) => deal.stage === stage);
-                return (
-                  <section
-                    className="board-column"
-                    key={stage}
-                    aria-label={stage}
-                  >
-                    <header>
-                      <span className={"stage-dot stage-" + index} />
-                      <h2>{stage}</h2>
-                      <span className="stage-count">{items.length}</span>
-                      <button
-                        className="icon-button"
-                        aria-label={"Add deal to " + stage}
-                        onClick={() => onCreate(stage)}
-                      >
-                        <Plus size={15} />
-                      </button>
-                    </header>
-                    <div className="column-value">
-                      {formatMoney(
-                        items.reduce((total, deal) => total + deal.amount, 0),
-                      )}
-                    </div>
-                    <div className="column-cards">
-                      {items.map((deal) => (
-                        <DealCard key={deal.id} deal={deal} onOpen={onOpen} />
-                      ))}
-                      {!items.length && (
-                        <p className="column-empty">No deals in this stage</p>
-                      )}
-                    </div>
-                  </section>
-                );
-              })}
-          </div>
+          <PipelineBoard
+            deals={filtered}
+            showClosed={showClosed}
+            onOpen={onOpen}
+            onCreate={onCreate}
+          />
         ) : (
           <div className="table-scroll">
             <table>
@@ -191,12 +150,12 @@ export function PipelinePage({
                 {filtered.map((deal) => (
                   <tr key={deal.id}>
                     <td>
-                      <button
+                      <Button
                         className="text-button"
                         onClick={() => onOpen(deal)}
                       >
                         {deal.title}
-                      </button>
+                      </Button>
                     </td>
                     <td>{deal.company}</td>
                     <td>{deal.stage}</td>
