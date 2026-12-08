@@ -2,6 +2,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import type { FastifyInstance } from "fastify";
 import { buildServer, MissingStaticIndexError } from "./server.js";
+import { createAuth } from "./auth.js";
 
 const shutdownTimeoutMs = 10_000;
 
@@ -36,7 +37,19 @@ function readConfig() {
     throw new SafeStartupError("PORT must be an integer from 1 to 65535.");
   }
 
-  return { connectionString, host: process.env.HOST ?? "127.0.0.1", port };
+  const origin = process.env.APP_ORIGIN;
+  const secret = process.env.AUTH_SECRET;
+  if (!origin || !secret)
+    throw new SafeStartupError(
+      "Set APP_ORIGIN and AUTH_SECRET. Run npm run setup:local for a local installation.",
+    );
+  return {
+    connectionString,
+    origin,
+    secret,
+    host: process.env.HOST ?? "127.0.0.1",
+    port,
+  };
 }
 
 async function start(): Promise<void> {
@@ -54,11 +67,30 @@ async function start(): Promise<void> {
 
   let app: FastifyInstance | undefined;
   try {
+    const auth = createAuth({
+      pool,
+      origin: config.origin,
+      secret: config.secret,
+    });
     app = await buildServer({
+      identity: { auth, pool, origin: config.origin },
       checkDatabase: async () => {
         const result = await pool.query<{ ready: boolean }>(
-          "SELECT count(*) = 4 AS ready FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[])",
-          [["workspaces", "companies", "contacts", "deals"]],
+          "SELECT count(*) = 10 AS ready FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[])",
+          [
+            [
+              "workspaces",
+              "companies",
+              "contacts",
+              "deals",
+              "auth_users",
+              "auth_sessions",
+              "auth_accounts",
+              "auth_verifications",
+              "auth_rate_limits",
+              "workspace_members",
+            ],
+          ],
         );
         if (result.rows[0]?.ready !== true) {
           throw new Error("Required database tables are unavailable.");

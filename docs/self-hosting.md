@@ -1,6 +1,6 @@
 # Local self-hosted evaluation
 
-This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment: there is no authentication, multi-user access, or server-side storage of CRM records. The interface uses fictional data stored locally in the browser; the application currently uses PostgreSQL only for the readiness check.
+This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment. The identity service supports installer-created accounts and database sessions, but CRM screens still use fictional browser-local records. Authenticated CRM record APIs, team management and reminder delivery are not connected yet.
 
 Install Node.js 24 and Docker with Compose, then run from the repository root:
 
@@ -9,13 +9,13 @@ npm run setup:local
 docker compose up --build -d --wait
 ```
 
-Open http://127.0.0.1:3000. To use another local port, set `CORECRM_PORT` in `.env` before starting. The application binds to loopback only; PostgreSQL is not published to the host.
+Open http://localhost:3000. To use another local port, set both `CORECRM_PORT` and the matching `APP_ORIGIN` in `.env` before starting. `APP_ORIGIN` must exactly match the browser origin, without a trailing slash; HTTPS is required outside loopback. The application binds to loopback only; PostgreSQL is not published to the host.
 
-Setup creates `.env` with a random PostgreSQL password and does not replace an existing file. Keep the file private and retain it with your installation. `POSTGRES_PASSWORD` must be a nonempty hexadecimal token: it is also embedded in the database URL, and arbitrary characters may require URL encoding. Changing the password in `.env` after PostgreSQL initializes does not change the existing database password.
+Setup creates private `.env` credentials for the database installer, restricted app login and session signing. Re-running adds missing settings while retaining existing values; duplicate or malformed entries are rejected. Keep this file private. Database passwords must be hexadecimal tokens because they are embedded in connection URLs. Changing them in `.env` does not change credentials in an initialized database. Preserve `AUTH_SECRET` across restarts; changing it invalidates existing signed session cookies.
 
 The health endpoints are http://127.0.0.1:3000/api/health/live for process liveness and http://127.0.0.1:3000/api/health/ready for database connectivity and required bootstrap tables. Readiness returns HTTP 503 when PostgreSQL or required tables are unavailable. A missing frontend build prevents server startup with an actionable error. Use the configured port if changed.
 
-PostgreSQL data lives in the named `postgres-data` Docker volume. On first initialization of a fresh PostgreSQL volume, the database runs `server/schema.sql`. Editing that file affects fresh volumes only; existing databases are not automatically changed, reset, or updated. There are no versioned migrations yet. Use a separate Compose project and volume for schema testing.
+PostgreSQL data lives in the named `postgres-data` Docker volume. On first initialization of a fresh PostgreSQL volume, the database runs `server/schema.sql` followed by `server/init-runtime.sh`. The web process receives a restricted database login, with no schema, identity creation or membership administration permissions. Installer credentials are available only to the separate `owner` service. Editing that file affects fresh volumes only; existing databases are not automatically changed, reset, or updated. There are no versioned migrations yet. Use a separate Compose project and volume for schema testing.
 
 To make a logical database backup, run:
 
@@ -28,3 +28,27 @@ Store backups securely and separately from the host. This backup does not includ
 ## Database verification
 
 With the evaluation stack running, `npm run test:db` exercises bootstrap constraints and rolls back its fixtures. `npm run test:db:concurrency` checks conflicting writes using two database connections, then removes only its own generated fixtures. Run these against a disposable development installation. The application record screens are not yet connected to those tables.
+
+## Initial owner and local recovery
+
+After a fresh database initializes, run the trusted installer command:
+
+```sh
+docker compose run --rm owner
+```
+
+Enter the workspace, owner name, email and password when prompted. Password input is hidden and must contain 12–128 characters. This creates the account and owner membership in one transaction. Repeating the same owner/workspace settings is safe; a different or partially initialized installation is rejected. Public registration is disabled, and no anonymous visitor can claim ownership. The command requires control of the installation host; do not expose it as an HTTP endpoint.
+
+To replace an account password using host administration access, first stop the app and allow active requests to drain. Recovery is an offline operation: all app instances must remain stopped until the command finishes. This prevents an in-flight sign-in from issuing a session with the old password.
+
+```sh
+docker compose stop app
+docker compose run --rm owner --recover
+docker compose up -d app
+```
+
+Enter the existing email and replacement password. Existing sessions are revoked in the same transaction. Email recovery is not yet configured; reset endpoints are unavailable. This command is the current recovery path, with no permanent network backdoor. Keep host access private.
+
+The service exposes only email sign-in and sign-out under `/api/auth/`, plus `/api/session` for current user and membership information. Cookie-authenticated POSTs require the exact `APP_ORIGIN`. Sessions live in PostgreSQL, expire after seven days without sliding renewal, use HttpOnly same-site cookies and are checked without a browser cookie cache. HTTPS origins use Secure cookies. The service does not trust forwarded IP headers; a reverse-proxy installation currently shares the proxy's rate-limit address. External hosting, SMTP and team workflows remain unvalidated.
+
+`npm run test:db:identity` uses an installer `DATABASE_URL` with database/role creation permission to create a uniquely named temporary database and runtime login, exercise identity denials and recovery, then remove only those resources. Build the server first. Never supply this installer connection to the web service. CI runs this against its disposable Compose database.

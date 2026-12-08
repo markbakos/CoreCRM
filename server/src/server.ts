@@ -4,10 +4,14 @@ import type { FastifyInstance } from "fastify";
 import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { resolve } from "node:path";
+import type { Pool } from "pg";
+import type { Auth } from "./auth.js";
+import { registerAuthRoutes } from "./auth-routes.js";
 
 export interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
   staticRoot?: string;
+  identity?: { auth: Auth; pool: Pool; origin: string };
 }
 
 export class MissingStaticIndexError extends Error {
@@ -19,6 +23,7 @@ export class MissingStaticIndexError extends Error {
 export async function buildServer({
   checkDatabase,
   staticRoot,
+  identity,
 }: BuildServerOptions): Promise<FastifyInstance> {
   if (staticRoot !== undefined) {
     const indexPath = resolve(staticRoot, "index.html");
@@ -31,6 +36,8 @@ export async function buildServer({
   }
 
   const app = Fastify({ logger: false });
+  if (identity)
+    registerAuthRoutes(app, identity.auth, identity.pool, identity.origin);
 
   app.get("/api/health/live", async (_request, reply) => {
     reply.header("cache-control", "no-store");

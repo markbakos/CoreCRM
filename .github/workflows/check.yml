@@ -18,7 +18,8 @@ jobs:
       - run: npm run setup:local
       - run: docker compose -p corecrm-ci up --build -d --wait
       - run: docker compose -p corecrm-ci exec -T db psql -v ON_ERROR_STOP=1 -U corecrm -d corecrm < server/schema.test.sql
-      - run: docker compose -p corecrm-ci exec -T app node --input-type=module < scripts/test-database-concurrency.mjs
+      - run: docker compose -p corecrm-ci run --rm -T --no-deps --entrypoint node owner --input-type=module < scripts/test-database-concurrency.mjs
+      - run: docker compose -p corecrm-ci run --rm -T --no-deps --entrypoint node -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/server/schema.sql:/app/server/schema.sql:ro" owner scripts/test-identity.mjs
       - run: curl --fail http://127.0.0.1:3000/api/health/ready
       - if: always()
         run: docker compose -p corecrm-ci down --volumes
