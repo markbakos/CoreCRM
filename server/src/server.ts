@@ -7,6 +7,10 @@ import { resolve } from "node:path";
 import type { Pool } from "pg";
 import type { Auth } from "./auth.js";
 import { registerAuthRoutes } from "./auth-routes.js";
+import { ApiError } from "./http-errors.js";
+import { ZodError } from "zod";
+import { createWorkspaceAccess } from "./workspace-access.js";
+import { registerRelationshipRoutes } from "./relationships.js";
 
 export interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
@@ -36,8 +40,13 @@ export async function buildServer({
   }
 
   const app = Fastify({ logger: false });
-  if (identity)
+  if (identity) {
     registerAuthRoutes(app, identity.auth, identity.pool, identity.origin);
+    registerRelationshipRoutes(
+      app,
+      createWorkspaceAccess(identity.auth, identity.pool),
+    );
+  }
 
   app.get("/api/health/live", async (_request, reply) => {
     reply.header("cache-control", "no-store");
@@ -72,7 +81,41 @@ export async function buildServer({
       .code(404)
       .send({ statusCode: 404, error: "Not Found", message: "Not Found" });
   });
-  app.setErrorHandler((_error, _request, reply) => {
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ApiError)
+      return reply
+        .code(error.statusCode)
+        .send({ error: error.code, message: error.message });
+    if (error instanceof ZodError)
+      return reply.code(400).send({
+        error: "VALIDATION",
+        message: "Check the record fields and filters.",
+      });
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? error.code
+        : undefined;
+    if (["23505", "40001", "40P01"].includes(String(code)))
+      return reply.code(409).send({
+        error: "CONFLICT",
+        message: "This record changed. Reload it before trying again.",
+      });
+    if (["23503", "23514"].includes(String(code)))
+      return reply.code(400).send({
+        error: "VALIDATION",
+        message: "Check the record fields and linked records.",
+      });
+    if (
+      code === "FST_ERR_CTP_INVALID_JSON_BODY" ||
+      code === "FST_ERR_CTP_EMPTY_JSON_BODY"
+    )
+      return reply
+        .code(400)
+        .send({ error: "VALIDATION", message: "Send a valid JSON request." });
+    if (code === "FST_ERR_CTP_BODY_TOO_LARGE")
+      return reply
+        .code(413)
+        .send({ error: "VALIDATION", message: "The request is too large." });
     return reply.code(500).send({
       statusCode: 500,
       error: "Internal Server Error",

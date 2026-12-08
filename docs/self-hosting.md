@@ -1,6 +1,6 @@
 # Local self-hosted evaluation
 
-This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment. The identity service supports installer-created accounts and database sessions, but CRM screens still use fictional browser-local records. Authenticated CRM record APIs, team management and reminder delivery are not connected yet.
+This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment. The identity service supports installer-created accounts and database sessions, but CRM screens still use fictional browser-local records. Workspace-scoped company/contact APIs support shared records and conflict checks, but frontend persistence, deals, team management and reminders are not connected yet.
 
 Install Node.js 24 and Docker with Compose, then run from the repository root:
 
@@ -52,3 +52,11 @@ Enter the existing email and replacement password. Existing sessions are revoked
 The service exposes only email sign-in and sign-out under `/api/auth/`, plus `/api/session` for current user and membership information. Cookie-authenticated POSTs require the exact `APP_ORIGIN`. Sessions live in PostgreSQL, expire after seven days without sliding renewal, use HttpOnly same-site cookies and are checked without a browser cookie cache. HTTPS origins use Secure cookies. The service does not trust forwarded IP headers; a reverse-proxy installation currently shares the proxy's rate-limit address. External hosting, SMTP and team workflows remain unvalidated.
 
 `npm run test:db:identity` uses an installer `DATABASE_URL` with database/role creation permission to create a uniquely named temporary database and runtime login, exercise identity denials and recovery, then remove only those resources. Build the server first. Never supply this installer connection to the web service. CI runs this against its disposable Compose database.
+
+## Company and contact APIs
+
+The service provides authenticated list/detail/create/update endpoints at `/api/workspaces/:workspaceId/companies` and `/contacts`. Detail and update routes append the record ID. Every request checks current workspace membership; users cannot read or link records from another workspace. New records return HTTP201. Updates use PATCH with all editable fields and `expectedVersion`; a stale version returns HTTP409 and requires reloading the record before retrying. Workspace IDs, versions and roles cannot be written through record payloads.
+
+Lists return `items` and `nextCursor`, with `limit` default50/max100 and an optional `after` record ID. Name search uses `q` with literal wildcard characters. `archived` accepts `exclude` (default), `include` or `only`. Archive/restore changes `archivedAt`; records are not deleted. Shared email addresses and domains are allowed. These endpoints are not yet used by the evaluation screens.
+
+`npm run test:db:records`, with an installer `DATABASE_URL`, tests real persisted operations, two workspaces, shared-member access, foreign links, concurrent conflicts, pagination and archive/restore in a temporary database. Build the server first. It removes its own temporary resources and leaves the target database's business records untouched.

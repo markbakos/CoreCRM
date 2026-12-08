@@ -42,6 +42,7 @@ create table public.companies (
     industry text check (char_length(industry) <= 100),
     notes text not null default '' check (char_length(notes) <= 5000),
     archived_at timestamptz,
+    version integer not null default 1 check (version > 0),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp(),
     unique (workspace_id, id)
@@ -57,6 +58,7 @@ create table public.contacts (
     job_title text check (char_length(job_title) <= 100),
     notes text not null default '' check (char_length(notes) <= 5000),
     archived_at timestamptz,
+    version integer not null default 1 check (version > 0),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp(),
     unique (workspace_id, id),
@@ -77,6 +79,7 @@ create table public.deals (
     next_action text not null default '' check (char_length(next_action) <= 160),
     notes text not null default '' check (char_length(notes) <= 5000),
     archived_at timestamptz,
+    version integer not null default 1 check (version > 0),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp(),
     constraint deals_company_fk foreign key (workspace_id, company_id)
@@ -142,6 +145,9 @@ create function public.set_updated_at() returns trigger
 language plpgsql set search_path = pg_catalog as $$
 begin
     new.updated_at := statement_timestamp();
+    if tg_table_name in ('companies', 'contacts', 'deals') then
+        new.version := old.version + 1;
+    end if;
     return new;
 end;
 $$;

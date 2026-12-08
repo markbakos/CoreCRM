@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -231,7 +232,16 @@ try {
   await app?.close();
   await runtime?.end();
   await admin?.end();
-  await installer.query(`drop database if exists ${database} with (force)`);
+  // pg pool shutdown can resolve before the backend socket finishes closing.
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const sessions = await installer.query(
+      "select count(*)::int as n from pg_stat_activity where datname = $1",
+      [database],
+    );
+    if (sessions.rows[0].n === 0) break;
+    await delay(100);
+  }
+  await installer.query(`drop database if exists ${database}`);
   await installer.query(`drop role if exists ${login}`);
   await installer.end();
 }

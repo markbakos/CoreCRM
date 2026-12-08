@@ -1,6 +1,6 @@
 # Application structure
 
-CoreCRM has a React/TypeScript client, a same-repository Fastify service, and an editable PostgreSQL bootstrap schema. The current interface remains a browser-local evaluation: the service serves static files, provides installer-provisioned authentication and checks database readiness; authenticated CRM record APIs are not implemented yet.
+CoreCRM has a React/TypeScript client, a same-repository Fastify service, and an editable PostgreSQL bootstrap schema. The current interface remains a browser-local evaluation: the service serves static files, provides installer-provisioned authentication and checks database readiness; workspace-scoped company/contact APIs are implemented; the client still uses its browser adapter.
 
 ## Frontend
 
@@ -20,7 +20,7 @@ The browser adapter is limited to fictional evaluation data and 500 records per 
 
 `server/schema.sql` creates workspaces, companies, contacts, deals, membership and the pinned authentication library's identity/session tables. Scoped foreign keys reject cross-workspace links; company/contact consistency is enforced when deals or contacts change. Referenced business records are protected from deletion; archive preserves relationships. Unknown amounts are nullable and known amounts use exact USD minor units. Stages match the six implemented UI values until configurable pipelines are implemented.
 
-The bootstrap is editable during pre-release development and applies only to a fresh database volume. Existing databases are not automatically changed or reset. No versioned migration history exists yet. The web service uses a non-owner database login with explicit grants. Better Auth handles email/password verification and database sessions; public signup and unused auth endpoints are unavailable. A trusted local installer creates ownership atomically, and the session endpoint checks live membership on every request. Authenticated CRM record writes and optimistic API concurrency remain upcoming. Offline installer password recovery revokes existing sessions; email recovery is not configured.
+The bootstrap is editable during pre-release development and applies only to a fresh database volume. Existing databases are not automatically changed or reset. No versioned migration history exists yet. The web service uses a non-owner database login with explicit grants. Better Auth handles email/password verification and database sessions; public signup and unused auth endpoints are unavailable. A trusted local installer creates ownership atomically, and the session endpoint checks live membership on every request. Company/contact APIs enforce session membership, strict inputs and workspace-scoped SQL in transactions. Updates require an expected version and return a conflict instead of overwriting a newer change. Lists use bounded ID cursors; archive preserves linked records. Deals and frontend persistence integration remain upcoming. Offline installer password recovery revokes existing sessions; email recovery is not configured.
 
 ## Local packaging
 

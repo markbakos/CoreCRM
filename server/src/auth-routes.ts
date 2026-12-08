@@ -10,7 +10,11 @@ export function registerAuthRoutes(
   origin: string,
 ) {
   app.addHook("onRequest", async (request, reply) => {
-    if (!request.url.startsWith("/api/")) return;
+    if (
+      !request.routeOptions.url?.startsWith("/api/") &&
+      !request.url.startsWith("/api/")
+    )
+      return;
     reply.header("cache-control", "no-store");
     reply.header("referrer-policy", "no-referrer");
     reply.header("x-content-type-options", "nosniff");

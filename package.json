@@ -22,7 +22,8 @@
     "build:all": "npm run build && npm run server:build",
     "test:db": "docker compose exec -T db psql -v ON_ERROR_STOP=1 -U corecrm -d corecrm < server/schema.test.sql",
     "test:db:concurrency": "docker compose run --rm -T --no-deps --entrypoint node owner --input-type=module < scripts/test-database-concurrency.mjs",
-    "test:db:identity": "node scripts/test-identity.mjs"
+    "test:db:identity": "node scripts/test-identity.mjs",
+    "test:db:records": "node scripts/test-records.mjs"
   },
   "dependencies": {
     "@dnd-kit/dom": "^0.5.3",
