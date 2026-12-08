@@ -1,6 +1,6 @@
 # Delivery readiness
 
-CoreCRM is not implemented. The following are intended acceptance outcomes, not executed tests or a production-readiness claim.
+CoreCRM currently provides a local evaluation workspace for deal management and pipeline insights. A secure shared CRM and supported deployment are not implemented. The following remain release acceptance outcomes, not a production-readiness claim.
 
 ## Before a usable release
 
