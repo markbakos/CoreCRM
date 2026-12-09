@@ -31,7 +31,9 @@
     "test:pipeline": "node scripts/test-pipeline.mjs",
     "test:team": "node scripts/test-team-ui.mjs",
     "test:db:setup": "node scripts/test-setup.mjs",
+    "test:db:imports": "node scripts/test-imports.mjs",
     "test:setup": "node scripts/test-setup-ui.mjs",
+    "test:import": "node scripts/test-import-ui.mjs",
     "dev:demo": "vite --host 127.0.0.1 --mode demo"
   },
   "dependencies": {

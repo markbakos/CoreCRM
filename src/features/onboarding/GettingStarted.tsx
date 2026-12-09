@@ -84,6 +84,10 @@ export function GettingStarted({
             </li>
           ))}
         </ol>
+        <p className="field-hint">
+          Already have a spreadsheet?{" "}
+          <a href={`#data?workspace=${workspaceId}`}>Import it</a>.
+        </p>
       </div>
       <Button onClick={dismiss}>{allDone ? "Hide" : "Hide for now"}</Button>
     </section>

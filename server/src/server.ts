@@ -16,6 +16,7 @@ import { registerDealRoutes } from "./deals.js";
 import { registerWorkspaceRoutes } from "./workspace-settings.js";
 import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
 import { registerSetupRoutes } from "./setup.js";
+import { registerImportRoutes } from "./imports.js";
 
 export interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
@@ -57,6 +58,7 @@ export async function buildServer({
     registerWorkspaceRoutes(app, access);
     registerPipelineRoutes(app, access);
     registerDealRoutes(app, access);
+    registerImportRoutes(app, access);
     registerTeamRoutes(app, access, identity.origin);
     registerInvitationRoutes(app, identity.auth, identity.pool);
     registerSetupRoutes(app, identity.pool, identity.setupCode);

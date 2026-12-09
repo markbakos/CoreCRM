@@ -101,8 +101,9 @@ try {
     email: "third@example.test",
   });
   assert.equal((await again.json()).error, "SETUP_CLOSED");
+  // Either racer may have won; the winner's own password works.
   const login = await call("/api/auth/sign-in/email", {
-    email: "founder@example.test",
+    email: rows[0].email,
     password: valid.password,
   });
   assert.equal(login.status, 200);

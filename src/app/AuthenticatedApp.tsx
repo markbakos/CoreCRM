@@ -1,5 +1,6 @@
 import { Suspense, lazy, useMemo, useRef, useState } from "react";
 import {
+  ArrowUpDown,
   Building2,
   Columns3,
   Layers2,
@@ -18,6 +19,7 @@ import {
   useSession,
   type Session,
 } from "../features/auth";
+import { DataPage } from "../features/data-transfer";
 import { GettingStarted } from "../features/onboarding";
 import { RelationshipWorkspace } from "../features/relationships";
 import { DealsWorkspace, createServerDealsApi } from "../features/deals";
@@ -47,7 +49,10 @@ function SignedInWorkspace({
   const [rawPage, query = ""] = hash.replace(/^#/, "").split("?");
   const params = new URLSearchParams(query);
   const page =
-    rawPage === "contacts" || rawPage === "companies" || rawPage === "settings"
+    rawPage === "contacts" ||
+    rawPage === "companies" ||
+    rawPage === "settings" ||
+    rawPage === "data"
       ? rawPage
       : "pipeline";
   const section: SettingsSection =
@@ -81,7 +86,13 @@ function SignedInWorkspace({
         : ("exclude" as const),
   };
   function updateFilters(next: typeof filters) {
-    if (!workspace || page === "pipeline" || page === "settings") return;
+    if (
+      !workspace ||
+      page === "pipeline" ||
+      page === "settings" ||
+      page === "data"
+    )
+      return;
     replaceHash(
       `#${page}?${new URLSearchParams({ ...next, workspace: workspace.id })}`,
     );
@@ -180,6 +191,14 @@ function SignedInWorkspace({
             <div className="sidebar-bottom">
               <a
                 className="sidebar-link"
+                href={`#data?workspace=${workspace.id}`}
+                aria-current={page === "data" ? "page" : undefined}
+              >
+                <ArrowUpDown size={18} />
+                Import and export
+              </a>
+              <a
+                className="sidebar-link"
                 href={`#settings?workspace=${workspace.id}`}
                 aria-current={page === "settings" ? "page" : undefined}
               >
@@ -232,6 +251,12 @@ function SignedInWorkspace({
                   revision={progressRevision}
                 />
               }
+            />
+          ) : page === "data" ? (
+            <DataPage
+              key={`${session.user.id}:${workspace.id}`}
+              workspaceId={workspace.id}
+              onImported={() => setProgressRevision((value) => value + 1)}
             />
           ) : page === "settings" ? (
             <Suspense

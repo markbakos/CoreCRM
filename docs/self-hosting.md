@@ -91,3 +91,13 @@ On a new installation, opening CoreCRM shows a one-time setup form: workspace na
 Until setup is finished, whoever reaches the address first can complete it. If the address is public, set `SETUP_CODE` to a secret value before starting the server; the form then asks for it. Setup attempts are rate limited. The terminal command `npm run owner` still works as an alternative and for account recovery, and the two cannot both succeed.
 
 `npm run test:db:setup` and `npm run test:setup` check the setup rules and the form.
+
+## Getting started panel, import and export
+
+New workspaces show a short checklist on the Pipeline page for owners and admins: add a company, add a contact, create a deal, invite a teammate. Ticks come from what exists in the workspace, so they are right on every device; only the choice to hide the panel is remembered, per person, in that browser. Invited members see a one-line welcome instead.
+
+Import and export lives in the sidebar. Import takes a CSV file (up to 1 MB and 1000 rows at a time) of contacts or companies: choose the file, check the matched columns, review a preview, then confirm. Nothing is saved before you confirm. Rows with a problem or that already exist (same email for contacts; same name or website for companies) are skipped by default, listed with the reason, and can be downloaded as a CSV to fix and retry. Contacts can name a company; a matching company is linked and a missing one is created. Comma, semicolon and tab separated files are understood.
+
+Export downloads all companies or all contacts, including archived ones, as UTF-8 CSV. Cells that begin with `=`, `+`, `-` or `@` get a leading apostrophe so spreadsheet programs do not run them as formulas.
+
+`npm run test:db:imports` and `npm run test:import` cover the rules and the screens.
