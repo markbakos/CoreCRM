@@ -109,6 +109,8 @@ npm run build:local
 
 This creates a static site in `dist-local/`. Upload that folder to any static host (GitHub Pages, Netlify, Cloudflare Pages, an S3 bucket, a plain web server), under any path. To try it on your own computer: `npx vite preview --outDir dist-local --mode browser`. Opening the files straight from disk does not work because browsers block the database engine there.
 
+On Vercel or Netlify, import the repository and set the build command to `npm run build:local` and the output directory to `dist-local`. This is only for the browser edition: the shared server edition needs a long-running process and a database, which those platforms' functions are not built for, so use a server, Render, Railway or a similar host for it.
+
 Open the site, name your workspace and start. The first load downloads about 5 MB (compressed) for the database engine, then it is cached.
 
 Things to know: clearing site data, a private window or another browser means starting empty, so use Import and export, then Download a full backup, now and then. Only one tab can use the data at a time; a second tab shows a notice. To move to a shared server later, download companies and contacts as CSV from Import and export and import them on the server.
