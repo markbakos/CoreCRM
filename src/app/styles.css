@@ -1481,27 +1481,6 @@ caption {
 .setup-panel {
   max-width: 520px;
 }
-.template-choice {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.template-choice label {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-.template-choice label > span {
-  display: grid;
-  gap: 2px;
-}
-.template-choice small {
-  color: var(--muted);
-}
 .getting-started {
   display: flex;
   align-items: flex-start;
@@ -1560,4 +1539,72 @@ caption {
 .button-link:hover {
   background: #f5f5f6;
   border-color: #bfc2c8;
+}
+.setup-panel > p {
+  margin-bottom: 22px;
+}
+.auth-form select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d9dde3;
+  border-radius: 5px;
+  padding: 9px 10px;
+  background: #fff;
+  color: inherit;
+}
+.template-choice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.template-choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 500;
+}
+.template-choice label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #d9dde3;
+  border-radius: var(--radius);
+  background: #fff;
+  cursor: pointer;
+}
+.template-choice label:hover {
+  border-color: #bfc2c8;
+}
+.template-choice label:has(input:checked) {
+  border-color: var(--accent);
+  background: #f3f7fd;
+}
+.template-choice label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.template-choice label input[type="radio"] {
+  flex: none;
+  width: 16px;
+  min-height: 0;
+  height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.template-choice label > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-weight: 400;
+}
+.template-choice label strong {
+  font-weight: 550;
+}
+.template-choice small {
+  color: var(--muted);
+  line-height: 1.4;
 }
