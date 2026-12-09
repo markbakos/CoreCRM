@@ -28,25 +28,17 @@ export async function setupLocal(directory) {
         throw new Error("Invalid .env file.");
       entries.set(match[1], match[2]);
     }
-    for (const key of [
-      "POSTGRES_PASSWORD",
-      "APP_DATABASE_PASSWORD",
-      "AUTH_SECRET",
-      "APP_ORIGIN",
-    ]) {
+    for (const key of ["POSTGRES_PASSWORD", "AUTH_SECRET", "APP_ORIGIN"]) {
       if (entries.has(key) && !entries.get(key))
         throw new Error("Invalid .env file.");
     }
-    for (const key of ["POSTGRES_PASSWORD", "APP_DATABASE_PASSWORD"]) {
-      if (entries.has(key) && !/^[0-9a-fA-F]+$/.test(entries.get(key)))
-        throw new Error("Invalid .env file.");
-    }
+    if (
+      entries.has("POSTGRES_PASSWORD") &&
+      !/^[0-9a-fA-F]+$/.test(entries.get("POSTGRES_PASSWORD"))
+    )
+      throw new Error("Invalid .env file.");
     const additions = [];
-    for (const key of [
-      "POSTGRES_PASSWORD",
-      "APP_DATABASE_PASSWORD",
-      "AUTH_SECRET",
-    ]) {
+    for (const key of ["POSTGRES_PASSWORD", "AUTH_SECRET"]) {
       if (!entries.has(key))
         additions.push(`${key}=${randomBytes(32).toString("hex")}`);
     }

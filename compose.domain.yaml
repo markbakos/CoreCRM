@@ -1,0 +1,17 @@
+# Adds automatic HTTPS for your own domain. Used by ./install.sh --domain.
+# Point the domain's DNS A/AAAA record at this machine and open ports 80 and 443 first.
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    command: caddy reverse-proxy --from ${CORECRM_DOMAIN:?Run ./install.sh --domain example.com} --to app:3000
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - app
+
+volumes:
+  caddy-data:

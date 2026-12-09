@@ -10,3 +10,4 @@
 !server/tsconfig*.json
 !server/src/
 !server/src/**
+!server/schema.sql

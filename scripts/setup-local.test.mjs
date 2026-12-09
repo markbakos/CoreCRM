@@ -23,11 +23,7 @@ async function temporaryDirectory(t) {
 }
 
 function assertGenerated(contents) {
-  for (const key of [
-    "POSTGRES_PASSWORD",
-    "APP_DATABASE_PASSWORD",
-    "AUTH_SECRET",
-  ]) {
+  for (const key of ["POSTGRES_PASSWORD", "AUTH_SECRET"]) {
     assert.match(contents, new RegExp(`^${key}=[0-9a-f]{64}$`, "m"));
   }
   assert.match(contents, /^APP_ORIGIN=http:\/\/localhost:3000$/m);
@@ -66,7 +62,6 @@ test("preserves existing settings and appends missing credentials privately", as
   assert.equal(await setupLocal(directory), "existing");
   const contents = await readFile(envPath, "utf8");
   assert.ok(contents.startsWith(`${original}\n`));
-  assert.match(contents, /^APP_DATABASE_PASSWORD=[0-9a-f]{64}$/m);
   assert.match(contents, /^AUTH_SECRET=[0-9a-f]{64}$/m);
   if (process.platform !== "win32")
     assert.equal((await stat(envPath)).mode & 0o777, 0o600);
@@ -81,7 +76,7 @@ test("rejects malformed, duplicate, or unsafe settings without changing contents
     "POSTGRES_PASSWORD=abc\nPOSTGRES_PASSWORD=secret\n",
     "POSTGRES_PASSWORD=abc\nINVALID KEY=secret\n",
     "POSTGRES_PASSWORD=\n",
-    "APP_DATABASE_PASSWORD=unsafe@secret\n",
+    "POSTGRES_PASSWORD=unsafe@secret\n",
   ]) {
     await writeFile(envPath, contents);
     const result = spawnSync(process.execPath, [cli], {

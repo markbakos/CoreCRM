@@ -3,16 +3,23 @@ import { Pool } from "pg";
 import type { FastifyInstance } from "fastify";
 import { buildServer, MissingStaticIndexError } from "./server.js";
 import { createAuth } from "./auth.js";
+import {
+  BootstrapError,
+  bootstrapDatabase,
+  deriveSetupCode,
+  runtimeUrlFor,
+} from "./bootstrap.js";
 
 const shutdownTimeoutMs = 10_000;
 
 class SafeStartupError extends Error {}
 
 function readConfig() {
-  const connectionString = process.env.DATABASE_URL;
+  const adminUrl = process.env.DATABASE_ADMIN_URL || undefined;
+  const connectionString = process.env.DATABASE_URL || adminUrl;
   if (!connectionString) {
     throw new SafeStartupError(
-      "Set DATABASE_URL to a valid PostgreSQL connection URL.",
+      "Set DATABASE_ADMIN_URL (recommended) or DATABASE_URL to a PostgreSQL connection URL.",
     );
   }
 
@@ -37,17 +44,23 @@ function readConfig() {
     throw new SafeStartupError("PORT must be an integer from 1 to 65535.");
   }
 
-  const origin = process.env.APP_ORIGIN;
+  // Hosting platforms announce their public address; a custom domain is set with APP_ORIGIN.
+  const railwayDomain = process.env.RAILWAY_PUBLIC_DOMAIN;
+  const origin =
+    process.env.APP_ORIGIN ||
+    process.env.RENDER_EXTERNAL_URL ||
+    (railwayDomain ? `https://${railwayDomain}` : undefined);
   const secret = process.env.AUTH_SECRET;
   if (!origin || !secret)
     throw new SafeStartupError(
-      "Set APP_ORIGIN and AUTH_SECRET. Run npm run setup:local for a local installation.",
+      "Set APP_ORIGIN (the public address) and AUTH_SECRET (a long random value). Run npm run setup:local for a local installation.",
     );
   return {
     connectionString,
+    adminUrl,
     origin,
     secret,
-    setupCode: process.env.SETUP_CODE || undefined,
+    setupCode: process.env.SETUP_CODE || deriveSetupCode(secret),
     host: process.env.HOST ?? "127.0.0.1",
     port,
   };
@@ -55,8 +68,18 @@ function readConfig() {
 
 async function start(): Promise<void> {
   const config = readConfig();
+  if (config.adminUrl) {
+    const { created } = await bootstrapDatabase(
+      config.adminUrl,
+      config.secret,
+      new URL("../schema.sql", import.meta.url),
+    );
+    if (created) console.log("Prepared a new empty database.");
+  }
   const pool = new Pool({
-    connectionString: config.connectionString,
+    connectionString: config.adminUrl
+      ? runtimeUrlFor(config.adminUrl, config.secret)
+      : config.connectionString,
     max: 5,
     connectionTimeoutMillis: 3000,
     statement_timeout: 3000,
@@ -108,13 +131,23 @@ async function start(): Promise<void> {
       staticRoot: fileURLToPath(new URL("../../dist", import.meta.url)),
     });
     await app.listen({ host: config.host, port: config.port });
+    const open = await pool.query<{ open: boolean }>(
+      "select not exists (select 1 from public.auth_users) as open",
+    );
+    console.log(`CoreCRM is running at ${config.origin}`);
+    if (open.rows[0]?.open)
+      console.log(
+        `Open that address to finish setup. Setup code: ${config.setupCode}`,
+      );
   } catch (error) {
     await app?.close().catch(() => undefined);
     await pool.end().catch(() => undefined);
     throw new SafeStartupError(
-      error instanceof MissingStaticIndexError
-        ? "Frontend build is missing. Run `npm run build` before starting the server."
-        : "Server startup failed. Check database connectivity and HOST/PORT configuration.",
+      error instanceof BootstrapError
+        ? error.message
+        : error instanceof MissingStaticIndexError
+          ? "Frontend build is missing. Run `npm run build` before starting the server."
+          : "Server startup failed. Check database connectivity and HOST/PORT configuration.",
     );
   }
 
@@ -152,7 +185,7 @@ if (
 ) {
   void start().catch((error: unknown) => {
     console.error(
-      error instanceof SafeStartupError
+      error instanceof SafeStartupError || error instanceof BootstrapError
         ? error.message
         : "Server startup failed. Check DATABASE_URL, database connectivity, HOST, and PORT.",
     );

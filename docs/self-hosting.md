@@ -1,37 +1,37 @@
-# Local self-hosted evaluation
+# Self-hosting
 
-This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment. The identity service supports installer-created accounts and database sessions, and the signed-in screens save companies and contacts through workspace-scoped APIs with conflict checks. Deals, pipelines and team management also run on the server; reminders, import/export and reports are not available yet, and the fictional browser-local workspace remains available only in demo mode.
+CoreCRM runs as one web application plus PostgreSQL. For a step by step guide to installing it on your computer, a server with your own domain, or a hosting platform, read [deploy.md](deploy.md). This page covers how the pieces behave once it is running.
 
-Install Node.js 24 and Docker with Compose, then run from the repository root:
+Deals, pipelines, teams, first-run setup, the getting-started checklist and CSV import and export all run on the server. Reminders and reports are not available yet. The browser-local demo workspace exists only in demo mode.
 
-```sh
-npm run setup:local
-docker compose up --build -d --wait
-```
+## Configuration
 
-Open http://localhost:3000. To use another local port, set both `CORECRM_PORT` and the matching `APP_ORIGIN` in `.env` before starting. `APP_ORIGIN` must exactly match the browser origin, without a trailing slash; HTTPS is required outside loopback. The application binds to loopback only; PostgreSQL is not published to the host.
+The application reads these environment variables. `./install.sh` creates the first three for you in a private `.env` file.
 
-Setup creates private `.env` credentials for the database installer, restricted app login and session signing. Re-running adds missing settings while retaining existing values; duplicate or malformed entries are rejected. Keep this file private. Database passwords must be hexadecimal tokens because they are embedded in connection URLs. Changing them in `.env` does not change credentials in an initialized database. Preserve `AUTH_SECRET` across restarts; changing it invalidates existing signed session cookies.
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_ADMIN_URL` | PostgreSQL address of the database owner. On start the app prepares an empty database and creates its own restricted login, then connects with that login. Recommended. |
+| `DATABASE_URL` | Alternative: the address of a restricted login you created yourself. The app then never uses owner credentials. |
+| `AUTH_SECRET` | Long random value that signs sessions and derives the restricted login's password. Keep it across restarts; changing it signs everyone out. |
+| `APP_ORIGIN` | The exact public address, for example `https://crm.example.com`, with no trailing slash. HTTPS is required except on localhost. Render and Railway addresses are detected automatically. |
+| `SETUP_CODE` | Optional. Overrides the generated setup code. |
+| `HOST`, `PORT` | Listen address and port. Defaults are `127.0.0.1` and `3000`; the container uses `0.0.0.0`. |
 
-The health endpoints are http://127.0.0.1:3000/api/health/live for process liveness and http://127.0.0.1:3000/api/health/ready for database connectivity and required bootstrap tables. Readiness returns HTTP 503 when PostgreSQL or required tables are unavailable. A missing frontend build prevents server startup with an actionable error. Use the configured port if changed.
+The app refuses to prepare a database that already holds other tables, so give CoreCRM its own database. Health endpoints: `/api/health/live` for the process and `/api/health/ready` for the database. Readiness reports `"setup": "pending"` until the first owner exists and `"complete"` afterwards, and returns HTTP 503 when the database is unavailable.
 
-PostgreSQL data lives in the named `postgres-data` Docker volume. On first initialization of a fresh PostgreSQL volume, the database runs `server/schema.sql` followed by `server/init-runtime.sh`. The web process receives a restricted database login, with no schema, identity creation or membership administration permissions. Installer credentials are available only to the separate `owner` service. Editing that file affects fresh volumes only; existing databases are not automatically changed, reset, or updated. There are no versioned migrations yet. Use a separate Compose project and volume for schema testing.
+The web process uses a restricted database login with no permission to change the schema, create accounts directly or edit memberships. Those operations run through narrowly scoped database functions. Editing `server/schema.sql` affects only new databases. There are no versioned migrations yet, so see the upgrade notes in [deploy.md](deploy.md).
 
-To make a logical database backup, run:
+## Backups
 
-```sh
-docker compose exec -T db pg_dump -U corecrm corecrm > corecrm-backup.sql
-```
-
-Store backups securely and separately from the host. This backup does not include browser-local CRM records. Stop the containers with `docker compose down`; keep the volume to preserve database data. Backup and restore procedures have not yet been validated for a production deployment.
+`./backup.sh` writes a compressed copy of the whole database to `backups/`, and `./restore.sh <file>` replaces the database with it after asking for confirmation. Backups contain accounts, password hashes and all records, so store them privately and away from the server. They do not include `.env`; keep your `AUTH_SECRET` and `POSTGRES_PASSWORD` somewhere safe as well. Restoring into a freshly installed copy on another machine works the same way.
 
 ## Database verification
 
-With the evaluation stack running, `npm run test:db` exercises bootstrap constraints and rolls back its fixtures. `npm run test:db:concurrency` checks conflicting writes using two database connections, then removes only its own generated fixtures. Run these against a disposable development installation. The signed-in company and contact screens use those tables; deals are not yet connected.
+With the stack running and the app started once, `npm run test:db` exercises bootstrap constraints and rolls back its fixtures. `npm run test:db:concurrency` checks conflicting writes using two database connections, then removes only its own generated fixtures. Run these against a disposable development installation.
 
 ## Initial owner and local recovery
 
-After a fresh database initializes, run the trusted installer command:
+The first owner is normally created in the browser by the setup screen described below. The terminal command is an alternative, and the way to recover access:
 
 ```sh
 docker compose run --rm owner
@@ -88,9 +88,9 @@ The web database login cannot create accounts or edit memberships directly. Acce
 
 On a new installation, opening CoreCRM shows a one-time setup form: workspace name, your name, email and password, default currency and a starting pipeline (Sales, Services and projects, or Keep it simple). It creates the owner account and signs you in. Once any account exists the form is gone for good, so it cannot be used to take over a running installation.
 
-Until setup is finished, whoever reaches the address first can complete it. If the address is public, set `SETUP_CODE` to a secret value before starting the server; the form then asks for it. Setup attempts are rate limited. The terminal command `npm run owner` still works as an alternative and for account recovery, and the two cannot both succeed.
+Until setup is finished, whoever reaches the address first could complete it, so the form asks for a setup code. The code is printed in the application's startup log (`docker compose logs app`, or your host's log page) and `./install.sh` prints it for you. It is derived from `AUTH_SECRET`, so it stays the same across restarts, or you can choose your own with `SETUP_CODE`. Setup attempts are rate limited. The terminal command `docker compose run --rm owner` is an alternative that needs no code, and the two cannot both succeed.
 
-`npm run test:db:setup` and `npm run test:setup` check the setup rules and the form.
+`npm run test:db:setup`, `npm run test:setup` and `npm run test:db:bootstrap` check the setup rules, the form and the automatic database preparation.
 
 ## Getting started panel, import and export
 

@@ -1,0 +1,24 @@
+# Render Blueprint: one web service plus a managed PostgreSQL database.
+# In the Render dashboard choose New -> Blueprint and point it at this repository.
+# This file has not been run against a live Render account; see docs/deploy.md.
+databases:
+  - name: corecrm-db
+    databaseName: corecrm
+    user: corecrm
+    plan: basic-256mb
+
+services:
+  - type: web
+    name: corecrm
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: DATABASE_ADMIN_URL
+        fromDatabase:
+          name: corecrm-db
+          property: connectionString
+      - key: AUTH_SECRET
+        generateValue: true
+      # Render announces the service address automatically. For your own domain,
+      # add the domain in Render, then set APP_ORIGIN here to https://your-domain.

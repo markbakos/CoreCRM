@@ -73,7 +73,15 @@ export async function buildServer({
     reply.header("cache-control", "no-store");
     try {
       await checkDatabase();
-      return { status: "ready", database: "connected" };
+      // Lets an installer script or agent confirm that setup is the only step left.
+      let setup: "pending" | "complete" | undefined;
+      if (identity) {
+        const result = await identity.pool.query<{ open: boolean }>(
+          "select not exists (select 1 from public.auth_users) as open",
+        );
+        setup = result.rows[0]?.open ? "pending" : "complete";
+      }
+      return { status: "ready", database: "connected", setup };
     } catch {
       return reply.code(503).send({
         status: "unavailable",

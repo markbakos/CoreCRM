@@ -1,14 +1,18 @@
+# Runs CoreCRM and its database. Use ./install.sh for a guided first start,
+# or create .env with `npm run setup:local` and run `docker compose up -d --build --wait`.
 services:
   app:
     build: .
     image: corecrm:local
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${CORECRM_PORT:-3000}:3000"
+      - "${CORECRM_BIND:-127.0.0.1}:${CORECRM_PORT:-3000}:3000"
     environment:
-      DATABASE_URL: postgres://corecrm_app:${APP_DATABASE_PASSWORD:?Run npm run setup:local to create .env}@db:5432/corecrm
-      AUTH_SECRET: ${AUTH_SECRET:?Run npm run setup:local to create .env}
-      APP_ORIGIN: ${APP_ORIGIN:?Run npm run setup:local to create .env}
+      # The owner login lets the app prepare an empty database and create its own restricted login.
+      DATABASE_ADMIN_URL: postgres://corecrm:${POSTGRES_PASSWORD:?Run ./install.sh to create .env}@db:5432/corecrm
+      AUTH_SECRET: ${AUTH_SECRET:?Run ./install.sh to create .env}
+      APP_ORIGIN: ${APP_ORIGIN:?Run ./install.sh to create .env}
+      SETUP_CODE: ${SETUP_CODE:-}
     depends_on:
       db:
         condition: service_healthy
@@ -20,7 +24,7 @@ services:
     entrypoint: ["node", "server/dist/owner-cli.js"]
     command: []
     environment:
-      DATABASE_URL: postgres://corecrm:${POSTGRES_PASSWORD:?Run npm run setup:local to create .env}@db:5432/corecrm
+      DATABASE_URL: postgres://corecrm:${POSTGRES_PASSWORD:?Run ./install.sh to create .env}@db:5432/corecrm
     depends_on:
       db:
         condition: service_healthy
@@ -33,12 +37,9 @@ services:
     environment:
       POSTGRES_USER: corecrm
       POSTGRES_DB: corecrm
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run setup:local to create .env}
-      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Run npm run setup:local to create .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./install.sh to create .env}
     volumes:
       - postgres-data:/var/lib/postgresql
-      - ./server/schema.sql:/docker-entrypoint-initdb.d/001-corecrm.sql:ro
-      - ./server/init-runtime.sh:/docker-entrypoint-initdb.d/002-runtime.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U corecrm -d corecrm -t 3"]
       interval: 5s
