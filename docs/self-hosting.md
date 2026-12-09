@@ -2,20 +2,20 @@
 
 CoreCRM runs as one web application plus PostgreSQL. For a step by step guide to installing it on your computer, a server with your own domain, or a hosting platform, read [deploy.md](deploy.md). This page covers how the pieces behave once it is running.
 
-Deals, pipelines, teams, first-run setup, the getting-started checklist and CSV import and export all run on the server. Reminders and reports are not available yet. The browser-local demo workspace exists only in demo mode.
+Deals, pipelines, teams, first-run setup, the getting-started checklist and CSV import and export all run on the server. Reminders and reports are not available yet. The browser-only edition (a static build with no server) is described in [deploy.md](deploy.md#e-this-browser-only); it has no accounts, teams or invitations. The fictional-data demo exists only in demo mode.
 
 ## Configuration
 
 The application reads these environment variables. `./install.sh` creates the first three for you in a private `.env` file.
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_ADMIN_URL` | PostgreSQL address of the database owner. On start the app prepares an empty database and creates its own restricted login, then connects with that login. Recommended. |
-| `DATABASE_URL` | Alternative: the address of a restricted login you created yourself. The app then never uses owner credentials. |
-| `AUTH_SECRET` | Long random value that signs sessions and derives the restricted login's password. Keep it across restarts; changing it signs everyone out. |
-| `APP_ORIGIN` | The exact public address, for example `https://crm.example.com`, with no trailing slash. HTTPS is required except on localhost. Render and Railway addresses are detected automatically. |
-| `SETUP_CODE` | Optional. Overrides the generated setup code. |
-| `HOST`, `PORT` | Listen address and port. Defaults are `127.0.0.1` and `3000`; the container uses `0.0.0.0`. |
+| Variable             | Purpose                                                                                                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_ADMIN_URL` | PostgreSQL address of the database owner. On start the app prepares an empty database and creates its own restricted login, then connects with that login. Recommended.                  |
+| `DATABASE_URL`       | Alternative: the address of a restricted login you created yourself. The app then never uses owner credentials.                                                                          |
+| `AUTH_SECRET`        | Long random value that signs sessions and derives the restricted login's password. Keep it across restarts; changing it signs everyone out.                                              |
+| `APP_ORIGIN`         | The exact public address, for example `https://crm.example.com`, with no trailing slash. HTTPS is required except on localhost. Render and Railway addresses are detected automatically. |
+| `SETUP_CODE`         | Optional. Overrides the generated setup code (8 to 64 letters, digits or dashes). `./install.sh --setup-code` sets it for you.                                                           |
+| `HOST`, `PORT`       | Listen address and port. Defaults are `127.0.0.1` and `3000`; the container uses `0.0.0.0`.                                                                                              |
 
 The app refuses to prepare a database that already holds other tables, so give CoreCRM its own database. Health endpoints: `/api/health/live` for the process and `/api/health/ready` for the database. Readiness reports `"setup": "pending"` until the first owner exists and `"complete"` afterwards, and returns HTTP 503 when the database is unavailable.
 

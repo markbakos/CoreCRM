@@ -4,13 +4,13 @@ CoreCRM is intended for companies and sales teams that want an approachable CRM 
 
 ## Ownership and operation
 
-Companies should control their installation, customer data, configuration, backups, and upgrade timing. Core workflows should not depend on a mandatory central CoreCRM service. Deployment, recovery, and ongoing maintenance should be understandable to the installation owner. Supported hosting options and licensing remain to be decided.
+Companies should control their installation, customer data, configuration, backups, and upgrade timing. Core workflows should not depend on a mandatory central CoreCRM service. Deployment, recovery, and ongoing maintenance should be understandable to the installation owner. CoreCRM is released under the MIT License. Supported ways to run it are your own computer, your own server with your own domain, a hosting platform such as Render or Railway, or a single-user browser-only edition; see [deploy](deploy.md).
 
 ## Intended users and product model
 
 The initial audience under consideration is small sales teams in agencies, consultancies, startups, and B2B services. The product direction is a focused sales CRM rather than an ERP, marketing platform, document-signing tool, or generic database builder.
 
-The proposed model is open source with core features available publicly and no artificial seat or record restrictions. Licensing and support terms remain undecided. Infrastructure and maintenance may cost money; free production hosting is not guaranteed.
+The model is open source under the MIT License, with core features available publicly and no artificial seat or record restrictions. Support terms are undecided. Infrastructure and maintenance may cost money; free production hosting is not guaranteed.
 
 ## Core workflows
 
@@ -22,6 +22,10 @@ The proposed model is open source with core features available publicly and no a
 - Understand pipeline value and sales outcomes using clearly defined date ranges and currencies.
 - Import existing customer records with preview, validation, duplicate handling, and recoverable row errors; export records and relationships for ownership and continuity.
 - Configure the workspace, team, pipelines, and operational settings.
+
+## Where this stands
+
+Built: secure sign-in, teams with roles and invitation links, shared companies and contacts, configurable pipelines with per-deal currency, CSV import and export, first-run setup, and installation on a computer, a server or a hosting platform. Not built: tasks, reminders and notifications, change history, reports, and email. Currency is set per workspace and per deal, and totals are never combined across currencies.
 
 The exact first-release subset and priorities are open. Calendar views, recurring tasks, tags, custom fields, external integrations, and external email reminders are candidates for later scope. Attachments, offline editing, advanced record permissions, and automatic provisioning need separate evaluation rather than an assumed commitment.
 

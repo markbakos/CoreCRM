@@ -1,19 +1,19 @@
 # CoreCRM
 
-A CRM for companies that want to deploy, operate, and own their customer relationships and data.
+A CRM for companies that want to deploy, operate and own their customer relationships and data. Open source under the MIT License.
 
-## Run locally
+**Status: pre-release.** It runs a real shared workspace end to end, but it has not had a security review or load testing, and database upgrades between versions are not migrated yet. Use it for evaluation and small teams who accept that, and keep backups.
 
-Requires Node.js 22.12 or newer and npm.
+## What it does today
 
-```sh
-npm ci
-npm run dev
-```
+- **Pipeline:** deals on a drag-and-drop board or table, with configurable stages and several pipelines, an amount and currency per deal (totals are shown per currency, never mixed), owners from your team, next actions and notes, and keyboard-accessible moves.
+- **Companies and contacts:** search, sort, archive and restore, link contacts to companies and deals, with conflict detection so one person's edit never silently overwrites another's.
+- **Team:** owner, admin and member roles, single-use invitation links, removal with deal reassignment, ownership transfer.
+- **Getting started:** a first-run setup screen, a checklist that follows what you have actually created, and a short welcome for invited members.
+- **Your data in and out:** CSV import with column matching, a preview, duplicate handling and a downloadable list of rows that were left out; CSV export of companies and contacts.
+- **Where it runs:** on your computer, on your own server with your own domain, on a hosting platform, or as a single-user edition that needs no server and keeps data in your browser.
 
-Open the local URL printed by Vite. The initial evaluation workspace contains fictional companies, contacts and deals. Create and edit deals, drag them between stages or reorder them, change owner, add next actions and notes, search/filter, switch between board and table, and inspect current deal values by stage. Each card also has a Move control for choosing a stage and position without dragging; drag handles support Space, arrow keys and Escape. Create/edit, search, sort, archive and restore contacts and companies, then link them to deals. Company/contact renames appear on linked deals.
-
-**This is an early local evaluation, not a production CRM.** Changes are saved only in this browser's local storage. The fictional-data screens described above run only in demo mode (`npm run dev:demo`) and are not connected to authentication or shared persistence; backups, invitations and reminders are not available yet. Use fictional data only. Values currently support whole USD amounts. Other browser tabs are not synchronized. Stale saves are rejected when another tab has changed the workspace; use one tab for editing. Existing evaluation deals remain readable without automatic name-based linking.
+Not available yet: reminders and notifications, reports (the Insights page still shows demo data), email delivery, and database migrations.
 
 ## Install
 
@@ -27,18 +27,54 @@ Pick the easiest for you; details and troubleshooting are in [docs/deploy.md](do
 
 The installer is safe to run again, ends with machine-readable `CORECRM_STATUS`, `CORECRM_URL` and `CORECRM_SETUP_CODE` lines, and the deploy guide has a step by step section written for an assistant doing the install. How the application behaves is in [docs/self-hosting.md](docs/self-hosting.md).
 
-Deals and pipelines run on the server with configurable stages, per-deal currency, owners from your team and totals shown per currency. Owners and admins invite teammates by link and manage roles under Settings. A first-run setup screen creates the owner and workspace, a getting-started checklist guides new workspaces, and contacts and companies can be imported from and exported to CSV. Reminders and reports are not available yet; the browser-local evaluation workspace is available separately in demo mode.
+## Develop
+
+Requires Node.js 22.12 or newer and npm (the container image uses Node 24).
+
+```sh
+npm ci
+npm run dev:local     # browser-only edition, no database or server needed
+npm run dev:demo      # fictional demo data, no account
+```
+
+To work on the shared edition, start PostgreSQL with an empty database, then:
+
+```sh
+npm run server:build
+DATABASE_ADMIN_URL=postgres://user:password@127.0.0.1:5432/corecrm \
+  AUTH_SECRET=$(openssl rand -hex 32) APP_ORIGIN=http://127.0.0.1:5173 npm start
+npm run dev           # in another terminal; proxies /api to the server on port 3000
+```
+
+The server prepares the empty database itself and prints a setup code. Editing `server/schema.sql` affects only new databases; reset your development database to apply a change.
 
 ## Verify and build
 
 ```sh
-npm run check
-npm run test:e2e
+npm run check         # formatting, types, unit tests, both frontend builds and the server build
+npm run test:e2e      # browser tests of the demo edition
 ```
 
-Browser tests use Chromium at `CHROMIUM_PATH` (default `/opt/brave-bin/brave`). Set it to your installed Chromium executable. `npm run build:all` builds the frontend and server. `npm run build` produces static files in `dist`; `npm run preview` serves the production build locally. Production hosting and secure team deployment have not been validated.
+Integration and browser suites need a throwaway PostgreSQL that can create databases and roles, supplied as `DATABASE_URL` (for example a disposable container), and a built server (`npm run build:all`). Browser tests use Chromium at `CHROMIUM_PATH` (default `/opt/brave-bin/brave`). Each suite creates and removes its own temporary database.
 
-See [product direction](docs/product.md), [delivery readiness](docs/readiness.md), and [application structure](docs/architecture.md). Licensing and supported deployment environments remain undecided.
+| Command                                                                             | Covers                                                     |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `npm run test:db:identity`                                                          | sign-in, sessions, restricted database login, recovery     |
+| `npm run test:db:records`                                                           | company and contact API, scoping, conflicts, replays       |
+| `npm run test:db:deals`                                                             | pipelines, deals, currency, ordering, roles                |
+| `npm run test:db:team`                                                              | invitations, roles, removal, ownership transfer            |
+| `npm run test:db:setup`, `test:db:bootstrap`                                        | first-run setup rules, automatic database preparation      |
+| `npm run test:db:imports`                                                           | CSV import and export rules                                |
+| `npm run test:signed-in`, `test:pipeline`, `test:team`, `test:setup`, `test:import` | the matching screens in a real browser                     |
+| `npm run test:local`                                                                | the browser-only edition, built with `npm run build:local` |
+
+`npm run build:all` builds the frontend and server, `npm run build:local` builds the static browser-only edition into `dist-local`.
+
+## More
+
+- [Install and deploy guide](docs/deploy.md), including backups, upgrades and troubleshooting
+- [How it behaves when running](docs/self-hosting.md): configuration, health checks, roles, invitations, import and export
+- [Product direction](docs/product.md), [delivery readiness](docs/readiness.md) and [application structure](docs/architecture.md)
 
 ## License
 

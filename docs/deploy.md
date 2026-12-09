@@ -6,12 +6,12 @@ CoreCRM is one web application plus a PostgreSQL database. You own both. Your da
 
 ## Start here
 
-| I want to... | Do this |
-| --- | --- |
-| **Try it right now, nothing to install** | Open the browser edition (see [E](#e-this-browser-only)). Your data stays in your browser. |
-| **Run it on my computer** | Install [Docker](https://docs.docker.com/get-docker/), then run `curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh \| bash` and open the address it prints. |
-| **Put it online on my own domain** | Create a small Ubuntu server and paste [`deploy/cloud-init.yaml`](../deploy/cloud-init.yaml) into its "User data" box after editing two values, or run the same one-liner with `--domain crm.example.com` on the server. See [B](#b-a-server-with-your-own-domain). |
-| **Use a hosting platform** | [Deploy to Render](https://render.com/deploy?repo=https://github.com/markbakos/CoreCRM), or follow [C](#c-render) or [D](#d-railway). |
+| I want to...                             | Do this                                                                                                                                                                                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Try it right now, nothing to install** | Open the browser edition (see [E](#e-this-browser-only)). Your data stays in your browser.                                                                                                                                                                          |
+| **Run it on my computer**                | Install [Docker](https://docs.docker.com/get-docker/), then run `curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh \| bash` and open the address it prints.                                                                            |
+| **Put it online on my own domain**       | Create a small Ubuntu server and paste [`deploy/cloud-init.yaml`](../deploy/cloud-init.yaml) into its "User data" box after editing two values, or run the same one-liner with `--domain crm.example.com` on the server. See [B](#b-a-server-with-your-own-domain). |
+| **Use a hosting platform**               | [Deploy to Render](https://render.com/deploy?repo=https://github.com/markbakos/CoreCRM), or follow [C](#c-render) or [D](#d-railway).                                                                                                                               |
 
 ### For an assistant doing this for someone
 
@@ -28,13 +28,13 @@ The installer is safe to repeat. If it fails, the log it prints says why; the ta
 
 ## Choose a path
 
-| Path | Good for | Needs | Cost |
-| --- | --- | --- | --- |
-| [A. Your own computer](#a-your-own-computer) | Trying it, or a single machine you keep running | Docker | Free |
+| Path                                                                 | Good for                                        | Needs                                                              | Cost                                      |
+| -------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------- |
+| [A. Your own computer](#a-your-own-computer)                         | Trying it, or a single machine you keep running | Docker                                                             | Free                                      |
 | [B. A server with your own domain](#b-a-server-with-your-own-domain) | A team using it every day, HTTPS on your domain | A small Linux server (1 GB RAM or more) with Docker, a domain name | The server, usually a few dollars a month |
-| [C. Render](#c-render) | No server to look after | A Render account and this repository on GitHub | Render's web service and database plans |
-| [D. Railway](#d-railway) | Same, on Railway | A Railway account and this repository on GitHub | Railway usage pricing |
-| [E. This browser only](#e-this-browser-only) | One person, no server, no database | Any static web host, or none | Free |
+| [C. Render](#c-render)                                               | No server to look after                         | A Render account and this repository on GitHub                     | Render's web service and database plans   |
+| [D. Railway](#d-railway)                                             | Same, on Railway                                | A Railway account and this repository on GitHub                    | Railway usage pricing                     |
+| [E. This browser only](#e-this-browser-only)                         | One person, no server, no database              | Any static web host, or none                                       | Free                                      |
 
 The installer commands above work once this repository is public and its container image is published (see the notes for maintainers below). Prices change; check each provider's pricing page. Paths C and D depend on hosted services, and the files for them have not been run against live accounts in this repository's own testing, so read the notes in each section. Paths A and B run the same containers and were tested end to end.
 
@@ -125,19 +125,19 @@ Things to know: clearing site data, a private window or another browser means st
 
 ## Updating
 
-CoreCRM is pre-release and does not have database migrations yet. `./install.sh` rebuilds and restarts the application, which is safe when the new version needs the same database layout. When a release changes the layout it will say so, and the safe route is: export companies and contacts from Import and export, take a backup with `./backup.sh`, install the new version on a fresh database, then import. Always take a backup before updating.
+CoreCRM is pre-release and does not have database migrations yet. Running the installer again (the same command you used first) downloads the newest image, or rebuilds when run from a clone, and restarts the application, which is safe when the new version needs the same database layout. When a release changes the layout it will say so, and the safe route is: export companies and contacts from Import and export, take a backup with `./backup.sh`, install the new version on a fresh database, then import. Always take a backup before updating.
 
 ## When something is wrong
 
-| You see | Likely cause and fix |
-| --- | --- |
-| `Docker is not installed` / `not running` | Install or start Docker, then run `./install.sh` again. |
-| `CoreCRM did not become healthy` | The log printed above it shows why. Most often the database is still starting; run the script again. |
-| Sign-in does nothing or says the origin is not allowed | `APP_ORIGIN` does not exactly match the address in the browser (scheme, host and port). Fix it in `.env` and run `./install.sh` again. |
-| `The database already contains other tables` | CoreCRM was pointed at a database used by something else. Give it an empty database. |
-| `cannot create the restricted application login` | The database login you supplied lacks permission to create roles. Use the database owner, or set `DATABASE_URL` with a login you created. |
-| Setup form asks for a code you do not have | `docker compose logs app` and look for `Setup code`, or read your host's logs. |
-| HTTPS certificate not issued | DNS not pointing at the server yet, or ports 80 or 443 blocked. |
+| You see                                                | Likely cause and fix                                                                                                                      |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `Docker is not installed` / `not running`              | Install or start Docker, then run `./install.sh` again.                                                                                   |
+| `CoreCRM did not become healthy`                       | The log printed above it shows why. Most often the database is still starting; run the script again.                                      |
+| Sign-in does nothing or says the origin is not allowed | `APP_ORIGIN` does not exactly match the address in the browser (scheme, host and port). Fix it in `.env` and run `./install.sh` again.    |
+| `The database already contains other tables`           | CoreCRM was pointed at a database used by something else. Give it an empty database.                                                      |
+| `cannot create the restricted application login`       | The database login you supplied lacks permission to create roles. Use the database owner, or set `DATABASE_URL` with a login you created. |
+| Setup form asks for a code you do not have             | `docker compose logs app` and look for `Setup code`, or read your host's logs.                                                            |
+| HTTPS certificate not issued                           | DNS not pointing at the server yet, or ports 80 or 443 blocked.                                                                           |
 
 ## Notes for maintainers
 

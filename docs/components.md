@@ -2,25 +2,27 @@
 
 Reusable visual and interaction mechanics live in `src/shared/ui`. They do not import feature models, storage, or navigation. Domain compositions remain in their feature and supply content, formatting, and callbacks.
 
-| Component | Responsibility | Current consumers |
-| --- | --- | --- |
-| `Button`, `IconButton` | Native button props, safe default button type, visual variants; icon buttons require an accessible label | App, pipeline controls, deal editor, board actions |
-| `Avatar` | Person initials or organization initial, accessible name through native attributes, whitespace/empty-name handling | Profile and deal cards |
-| `PageHeading` | Page title/description with optional composed actions | Pipeline and insights |
-| `ActionCard.Root/Header/Title/Value/Metadata/Footer` | Independently composable parts of a button-backed summary card | Deal card; suitable for other openable records |
-| `EditorDialog` | Native modal lifecycle, focus restoration, discard confirmation and unload protection | Deal, contact and company editors |
-| `FormField` | Composed label/control/hint without child cloning | All record editors |
-| `DataTable<T>` | Typed columns, stable keys, native table and empty content | Contact/company lists |
-| `RecordList<T>` | Search, derived stable sorting, archive visibility and 25-row pagination | Contact/company pages |
-| `Board.Root/Column/AddItemButton` | Scrollable columns with title, count, composed summary/indicator/action and children | Pipeline board |
+| Component                                            | Responsibility                                                                                                     | Current consumers                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `Button`, `IconButton`                               | Native button props, safe default button type, visual variants; icon buttons require an accessible label           | App, pipeline controls, deal editor, board actions |
+| `Avatar`                                             | Person initials or organization initial, accessible name through native attributes, whitespace/empty-name handling | Profile and deal cards                             |
+| `PageHeading`                                        | Page title/description with optional composed actions                                                              | Pipeline and insights                              |
+| `ActionCard.Root/Header/Title/Value/Metadata/Footer` | Independently composable parts of a button-backed summary card                                                     | Deal card; suitable for other openable records     |
+| `EditorDialog`                                       | Native modal lifecycle, focus restoration, discard confirmation and unload protection                              | Deal, contact and company editors                  |
+| `FormField`                                          | Composed label/control/hint without child cloning                                                                  | All record editors                                 |
+| `DataTable<T>`                                       | Typed columns, stable keys, native table and empty content                                                         | Contact/company lists                              |
+| `RecordList<T>`                                      | Search, derived stable sorting, archive visibility and 25-row pagination                                           | Contact/company pages                              |
+| `Board.Root/Column/AddItemButton`                    | Scrollable columns with title, count, composed summary/indicator/action and children                               | Pipeline board                                     |
+| `RecordPicker`                                       | Domain-free searchable single choice with paged options                                                            | Company and contact pickers                        |
+| `CurrencySelect`                                     | ISO currency choice with common currencies first                                                                   | Deal editor, settings, setup                       |
 
 Shared element wrappers forward native props, including ARIA attributes and refs, and accept `className`. Compose content explicitly; avoid configuration flags that hide unrelated features inside one component. `ActionCard.Root` is a button: its content must not contain nested interactive elements. Use a separate layout when independent card actions are needed.
 
 For example, an editorial board can use the same card and column structure without importing a deal:
 
 ```tsx
-import * as Board from './shared/ui/Board';
-import * as ActionCard from './shared/ui/ActionCard';
+import * as Board from "./shared/ui/Board";
+import * as ActionCard from "./shared/ui/ActionCard";
 
 <Board.Root aria-label="Editorial work">
   <Board.Column title="Drafts" count={1} summary="1 article">
@@ -30,10 +32,10 @@ import * as ActionCard from './shared/ui/ActionCard';
       <ActionCard.Footer>Ready for review</ActionCard.Footer>
     </ActionCard.Root>
   </Board.Column>
-</Board.Root>
+</Board.Root>;
 ```
 
-`DealCard` maps deal-specific fields and actions into these parts. `PipelineBoard` owns stage grouping and USD summaries. Shared components remain independent of those domain decisions. Shared styles currently come from the application stylesheet; these components are internal app APIs, not a separately distributed package.
+`DealCard` maps deal-specific fields and actions into these parts. The deal board owns stage grouping and per-currency summaries. Shared components remain independent of those domain decisions. Shared styles currently come from the application stylesheet; these components are internal app APIs, not a separately distributed package.
 
 `EditorDialog` expects its parent to unmount it after `onClose`; save handlers must call `onClose` only on confirmed success. Fields and save actions are explicit children. `FormField` accepts a native control as children; supply an explicit ARIA label or `htmlFor`/ID where additional hint text would make the accessible name ambiguous. `RecordList` accepts domain-provided search/archive/comparison functions; shared code never assumes a company, contact or deal shape.
 
@@ -41,13 +43,14 @@ The workspace also shares `WorkspaceShell` (navigation/content layout), `SearchF
 
 `EditorContent` owns the form’s scrolling fields. Keep `EditorFooter` beside it inside the form, so keyboard-focused controls cannot scroll behind the save action or an expanded error. The native dialog’s header stays outside that scrolling region.
 
-
 `ActionCard.Frame` and `ActionCard.Actions` compose independent actions beside the card's open button, never nested inside it. Pipeline cards use these parts for their Move control and drag handle.
 
-`Sortable.Root/Group/Item` share domain-independent grouped drag mechanics. Root receives visible stable item IDs by group and calls `onMove({ itemId, groupId, beforeId })`; consumers return confirmed synchronous save success. Item supplies an explicit `handleRef` through its typed render function. Group/Item own registration refs and omit native `ref` from their public props; other native div props and `className` remain available. Groups and items require unique IDs within Root. React owns record order; a separate drag overlay provides feedback, and consumers own the actual data changes and failure messages. Keyboard handles support pickup/drop with Space, arrow movement and Escape cancellation; callers must also provide click/tap movement alternatives. The current adapter persists locally and is not an asynchronous server-mutation API.
+`Sortable.Root/Group/Item` share domain-independent grouped drag mechanics. Root receives visible stable item IDs by group and calls `onMove({ itemId, groupId, beforeId })`; consumers return confirmed synchronous save success. Item supplies an explicit `handleRef` through its typed render function. Group/Item own registration refs and omit native `ref` from their public props; other native div props and `className` remain available. Groups and items require unique IDs within Root. React owns record order; a separate drag overlay provides feedback, and consumers own the actual data changes and failure messages. Keyboard handles support pickup/drop with Space, arrow movement and Escape cancellation; callers must also provide click/tap movement alternatives. Consumers may accept a move optimistically and roll it back if the server rejects it.
 
 `Popover` provides a named native automatic popover; a `Button`/`IconButton` connects through `popoverTarget`. It escapes scrolling containers and supports native light dismissal. Short action forms compose explicit fields and commit callbacks inside it. All record editors now share protected backdrop dismissal: both pointer start and release must be outside, and dirty drafts use the same discard guard as Escape and Close.
 
 `Collection.Root/Toolbar/Pagination` provide a domain-free list shell: a labeled region, a toolbar slot and previous/next paging controls. Consumers own the data, search and sort; the shared `useCursorPage` hook loads cursor pages, ignores obsolete responses and supports reset/refresh. `EditorDialog` accepts `isBusy` to block dismissal during a save, and its dirty guard also covers browser back navigation. Editors accept `footerActions` from the consumer for recovery actions such as signing in again or loading the latest version.
 
 `RecordPicker` is a domain-free searchable single-choice field: a labeled trigger opens a named popover with a debounced search, a "none" choice, paged options and Retry on failure. The consumer supplies `load(query, after, signal)`, the selected `{ id, name }` and `onChange`; Enter in the search box never submits the surrounding form. Company and contact pickers are thin wrappers around it. `Sortable.Root` callers may confirm a move optimistically: return true once the move is accepted, then roll back and tell the user if the server later rejects it.
+
+Shared hooks in `src/shared/hooks`: `useAsyncSubmit` (pending state for a submit and a guard against double submission), `useCursorPage`, `useDebouncedValue` and `useUnsavedGuard` (blocks leaving with unsaved edits, used by `EditorDialog`). `src/shared/lib/apiRequest.ts` is the single typed request helper; it validates responses with zod and, only when asked with `trustServerMessage`, shows the server's own wording for rule violations. `src/shared/lib/csv.ts` is a small CSV reader that handles quotes, line breaks inside values, a byte order mark and comma, semicolon or tab separators.
