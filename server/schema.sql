@@ -37,6 +37,8 @@ create index workspace_members_user_idx on public.workspace_members (user_id, wo
 create table public.companies (
     id uuid primary key default gen_random_uuid(),
     workspace_id uuid not null references public.workspaces (id),
+    creation_key uuid,
+    creation_hash text check (creation_hash is null or creation_hash ~ '^[0-9a-f]{64}$'),
     name text not null check (char_length(name) <= 100 and name ~ '[^[:space:]]'),
     domain text check (char_length(domain) <= 253),
     industry text check (char_length(industry) <= 100),
@@ -45,12 +47,15 @@ create table public.companies (
     version integer not null default 1 check (version > 0),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp(),
+    unique (workspace_id, creation_key),
     unique (workspace_id, id)
 );
 
 create table public.contacts (
     id uuid primary key default gen_random_uuid(),
     workspace_id uuid not null references public.workspaces (id),
+    creation_key uuid,
+    creation_hash text check (creation_hash is null or creation_hash ~ '^[0-9a-f]{64}$'),
     company_id uuid,
     name text not null check (char_length(name) <= 100 and name ~ '[^[:space:]]'),
     email text check (char_length(email) <= 254),
@@ -61,6 +66,7 @@ create table public.contacts (
     version integer not null default 1 check (version > 0),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp(),
+    unique (workspace_id, creation_key),
     unique (workspace_id, id),
     constraint contacts_company_fk foreign key (workspace_id, company_id)
         references public.companies (workspace_id, id) on delete restrict
@@ -87,6 +93,9 @@ create table public.deals (
     constraint deals_contact_fk foreign key (workspace_id, contact_id)
         references public.contacts (workspace_id, id) on delete restrict
 );
+
+create index companies_name_idx on public.companies (workspace_id, lower(name), id);
+create index contacts_name_idx on public.contacts (workspace_id, lower(name), id);
 
 create index contacts_company_idx on public.contacts (workspace_id, company_id);
 create index deals_company_idx on public.deals (workspace_id, company_id);

@@ -1,3 +1,4 @@
+import * as Collection from "./Collection";
 import { SearchField } from "./SearchField";
 import { useState, type ReactNode, type ComponentProps } from "react";
 import { Plus } from "lucide-react";
@@ -63,8 +64,8 @@ export function RecordList<T>({
         </Button>
       </PageHeading>
       {children}
-      <section className="record-list" aria-label={title}>
-        <div className="pipeline-toolbar">
+      <Collection.Root aria-label={title}>
+        <Collection.Toolbar>
           <SearchField
             aria-label={`Search ${title.toLowerCase()}`}
             placeholder={`Search ${title.toLowerCase()}…`}
@@ -99,7 +100,7 @@ export function RecordList<T>({
             />{" "}
             Include archived
           </label>
-        </div>
+        </Collection.Toolbar>
         <DataTable
           items={filtered.slice(
             currentPage * pageSize,
@@ -129,26 +130,15 @@ export function RecordList<T>({
             </div>
           }
         />
-        <footer className="list-pagination">
-          <span aria-live="polite">
-            Page {currentPage + 1} of {totalPages}
-          </span>
-          <div>
-            <Button
-              disabled={currentPage === 0}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              disabled={currentPage + 1 >= totalPages}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </footer>
-      </section>
+        <Collection.Pagination
+          canPrevious={currentPage > 0}
+          canNext={currentPage + 1 < totalPages}
+          onPrevious={() => setPage(currentPage - 1)}
+          onNext={() => setPage(currentPage + 1)}
+        >
+          Page {currentPage + 1} of {totalPages}
+        </Collection.Pagination>
+      </Collection.Root>
     </>
   );
 }

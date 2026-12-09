@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { ApiError } from "./http-errors.js";
@@ -35,11 +36,33 @@ const contactFields = {
 };
 const pageSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  after: z.uuid().optional(),
+  after: z.string().max(1500).optional(),
+  sort: z.enum(["asc", "desc"]).default("asc"),
   q: z.string().trim().max(100).optional(),
   archived: z.enum(["exclude", "include", "only"]).default("exclude"),
 });
 const recordIdSchema = z.uuid();
+const cursorSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().max(100),
+  sort: z.enum(["asc", "desc"]),
+});
+function readCursor(value: string | undefined, sort: "asc" | "desc") {
+  if (!value) return null;
+  try {
+    const cursor = cursorSchema.parse(
+      JSON.parse(Buffer.from(value, "base64url").toString("utf8")),
+    );
+    if (cursor.sort !== sort) throw new Error();
+    return cursor;
+  } catch {
+    throw new ApiError(
+      400,
+      "VALIDATION",
+      "Clear the page cursor and try again.",
+    );
+  }
+}
 
 const resources = [
   {
@@ -48,7 +71,8 @@ const resources = [
     columns: ["name", "domain", "industry", "notes", "archived_at"],
     keys: ["name", "domain", "industry", "notes", "archivedAt"],
     select: `id, name, coalesce(domain, '') as domain, coalesce(industry, '') as industry,
-      coalesce(notes, '') as notes, archived_at as "archivedAt", version`,
+      coalesce(notes, '') as notes, archived_at as "archivedAt", version,
+      (select count(*)::int from public.contacts c where c.workspace_id = companies.workspace_id and c.company_id = companies.id and c.archived_at is null) as "contactCount"`,
   },
   {
     table: "contacts",
@@ -73,7 +97,8 @@ const resources = [
     ],
     select: `id, name, coalesce(email, '') as email, coalesce(phone, '') as phone,
       coalesce(job_title, '') as "jobTitle", coalesce(notes, '') as notes,
-      company_id as "companyId", archived_at as "archivedAt", version`,
+      company_id as "companyId", archived_at as "archivedAt", version,
+      (select c.name from public.companies c where c.workspace_id = contacts.workspace_id and c.id = contacts.company_id) as "companyName"`,
   },
 ] as const;
 
@@ -86,6 +111,7 @@ export function registerRelationshipRoutes(
     const createSchema = z.strictObject({
       ...resource.fields,
       archivedAt: archivedAt.default(null),
+      requestId: z.uuid().optional(),
     });
     const updateSchema = z.strictObject({
       ...resource.fields,
@@ -95,27 +121,45 @@ export function registerRelationshipRoutes(
 
     app.get<{ Params: { workspaceId: string } }>(path, async (request) =>
       access(request, request.params.workspaceId, async (client) => {
-        const { limit, after, q, archived } = pageSchema.parse(request.query);
-        const search = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
-        const result = await client.query<{ id: string }>(
-          `select ${resource.select} from ${table}
-           where workspace_id = $1 and ($2::uuid is null or id > $2::uuid)
-             and ($3::text is null or name ilike $3 escape E'\\\\')
-             and ($4::text = 'include' or ($4 = 'exclude' and archived_at is null)
-               or ($4 = 'only' and archived_at is not null))
-           order by id asc limit $5`,
-          [
-            request.params.workspaceId,
-            after ?? null,
-            search,
-            archived,
-            limit + 1,
-          ],
+        const { limit, after, q, archived, sort } = pageSchema.parse(
+          request.query,
         );
-        const items = result.rows.slice(0, limit);
+        const cursor = readCursor(after, sort);
+        const search = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
+        const searchColumns =
+          resource.table === "companies"
+            ? ["name", "domain", "industry"]
+            : ["name", "email", "phone", "job_title"];
+        const predicate = `workspace_id = $1
+          and ($2::text is null or (${searchColumns.map((column) => `${column} ilike $2 escape E'\\\\'`).join(" or ")}))
+          and ($3::text = 'include' or ($3 = 'exclude' and archived_at is null)
+            or ($3 = 'only' and archived_at is not null))`;
+        const filters = [request.params.workspaceId, search, archived];
+        // One statement gives rows and total the same snapshot without loading all records.
+        const result = await client.query<{
+          items: { id: string; name: string }[];
+          total: number;
+        }>(
+          `select (select count(*)::int from ${table} where ${predicate}) as total,
+           coalesce((select json_agg(page) from (
+             select ${resource.select} from ${table} where ${predicate}
+             and ($4::text is null or (lower(name), id) ${sort === "asc" ? ">" : "<"} (lower($4), $5::uuid))
+             order by lower(name) ${sort}, id ${sort} limit $6
+           ) page), '[]'::json) as items`,
+          [...filters, cursor?.name ?? null, cursor?.id ?? null, limit + 1],
+        );
+        const row = result.rows[0];
+        const items = row?.items.slice(0, limit) ?? [];
+        const last = items.at(-1);
         return {
           items,
-          nextCursor: result.rows.length > limit ? items.at(-1)!.id : null,
+          total: row?.total ?? 0,
+          nextCursor:
+            row && row.items.length > limit && last
+              ? Buffer.from(
+                  JSON.stringify({ id: last.id, name: last.name, sort }),
+                ).toString("base64url")
+              : null,
         };
       }),
     );
@@ -147,15 +191,36 @@ export function registerRelationshipRoutes(
               (key) => input[key as keyof typeof input],
             );
             const placeholders = resource.columns.map(
-              (_, index) => `$${index + 2}`,
+              (_, index) => `$${index + 4}`,
             );
+            const creationHash = createHash("sha256")
+              .update(JSON.stringify(values))
+              .digest("hex");
             const result = await client.query(
-              `insert into ${table} (workspace_id, ${resource.columns.join(", ")})
-           values ($1, ${placeholders.join(", ")})
+              `insert into ${table} (workspace_id, creation_key, creation_hash, ${resource.columns.join(", ")})
+           values ($1, $2, $3, ${placeholders.join(", ")})
+           on conflict (workspace_id, creation_key) do nothing
            returning ${resource.select}`,
-              [request.params.workspaceId, ...values],
+              [
+                request.params.workspaceId,
+                input.requestId ?? null,
+                creationHash,
+                ...values,
+              ],
             );
-            return result.rows[0];
+            if (result.rowCount) return result.rows[0];
+            const replay = await client.query(
+              `select ${resource.select} from ${table}
+               where workspace_id = $1 and creation_key = $2 and creation_hash = $3`,
+              [request.params.workspaceId, input.requestId, creationHash],
+            );
+            if (!replay.rowCount)
+              throw new ApiError(
+                409,
+                "CONFLICT",
+                "This create request already saved different values. Refresh the list before trying again.",
+              );
+            return replay.rows[0];
           },
         );
         return reply.code(201).send(record);

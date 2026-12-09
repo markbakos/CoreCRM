@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import { Button } from "../../shared/ui/Button";
 import {
   EditorContent,
@@ -14,7 +15,8 @@ export type CompanyEditorProps = {
   relatedDeals: number;
   error: string | null;
   children?: ReactNode;
-  onSave: (company: Company) => boolean;
+  footerActions?: ReactNode;
+  onSave: (company: Company) => boolean | Promise<boolean>;
   onClose: () => void;
 };
 export function CompanyEditor({
@@ -26,9 +28,11 @@ export function CompanyEditor({
   onSave,
   onClose,
   children,
+  footerActions,
 }: CompanyEditorProps) {
   const [draft, setDraft] = useState(company);
   const [validation, setValidation] = useState("");
+  const { isPending, submitError, submit } = useAsyncSubmit();
   const domainHintId = useId();
   const isDirty = JSON.stringify(draft) !== JSON.stringify(company);
   const isArchiveChangePending = draft.archivedAt !== company.archivedAt;
@@ -45,10 +49,11 @@ export function CompanyEditor({
       title={company.name || "New company"}
       context={company.name ? "Company" : undefined}
       isDirty={isDirty}
+      isBusy={isPending}
       onClose={onClose}
     >
       <form
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
           const parsed = companySchema.safeParse(draft);
           if (!parsed.success) {
@@ -57,14 +62,14 @@ export function CompanyEditor({
             );
             return;
           }
-          setValidation("");
-          if (onSave(parsed.data)) onClose();
+          if (await submit(() => onSave(parsed.data))) onClose();
         }}
       >
         <EditorContent>
           <FormSection heading="Details">
             <FormField label="Company name">
               <input
+                disabled={isPending}
                 name="name"
                 required
                 maxLength={100}
@@ -81,6 +86,7 @@ export function CompanyEditor({
                 hintId={domainHintId}
               >
                 <input
+                  disabled={isPending}
                   name="domain"
                   aria-label="Domain"
                   aria-describedby={domainHintId}
@@ -93,6 +99,7 @@ export function CompanyEditor({
               </FormField>
               <FormField label="Industry">
                 <input
+                  disabled={isPending}
                   name="industry"
                   maxLength={100}
                   value={draft.industry}
@@ -119,6 +126,7 @@ export function CompanyEditor({
           </FormSection>
           <FormSection heading="Notes">
             <textarea
+              disabled={isPending}
               name="notes"
               aria-label="Company notes"
               rows={4}
@@ -143,6 +151,7 @@ export function CompanyEditor({
               )}
             </p>
             <Button
+              disabled={isPending}
               onClick={() =>
                 setDraft({
                   ...draft,
@@ -160,9 +169,12 @@ export function CompanyEditor({
             </Button>
           </FormSection>
         </EditorContent>
-        <EditorFooter error={validation || error}>
-          <Button variant="primary" type="submit">
-            Save company
+        <EditorFooter
+          error={[validation, error, submitError].filter(Boolean).join(" ")}
+        >
+          {footerActions}
+          <Button variant="primary" type="submit" disabled={isPending}>
+            {isPending ? "Saving…" : "Save company"}
           </Button>
         </EditorFooter>
       </form>

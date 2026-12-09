@@ -125,6 +125,41 @@ try {
   assert.equal(companyAResponse.statusCode, 201, companyAResponse.body);
   const companyA = companyAResponse.json();
   assert.equal(companyA.version, 1);
+  const replayId = randomUUID();
+  const replayFirst = await request("POST", path(a.workspace_id, "companies"), {
+    ...companyFields,
+    name: "Replay Co",
+    requestId: replayId,
+  });
+  assert.equal(replayFirst.statusCode, 201, replayFirst.body);
+  const replayRecord = replayFirst.json();
+  assert.equal(
+    (
+      await request(
+        "PATCH",
+        path(a.workspace_id, "companies", replayRecord.id),
+        { ...companyFields, name: "Replay Co edited", expectedVersion: 1 },
+      )
+    ).statusCode,
+    200,
+  );
+  const replayRetry = await request("POST", path(a.workspace_id, "companies"), {
+    ...companyFields,
+    name: "Replay Co",
+    requestId: replayId,
+  });
+  assert.equal(replayRetry.statusCode, 201, replayRetry.body);
+  assert.equal(replayRetry.json().id, replayRecord.id);
+  assert.equal(
+    (
+      await request("POST", path(a.workspace_id, "companies"), {
+        ...companyFields,
+        name: "Different values",
+        requestId: replayId,
+      })
+    ).statusCode,
+    409,
+  );
   const companyBResponse = await request(
     "POST",
     path(b.workspace_id, "companies"),
@@ -245,7 +280,14 @@ try {
   );
   assert.equal(next.json().items.length, 1);
   assert.notEqual(list.json().items[0].id, next.json().items[0].id);
-  assert.equal(next.json().nextCursor, null);
+  const last = await request(
+    "GET",
+    path(a.workspace_id, "companies") +
+      "?limit=1&after=" +
+      next.json().nextCursor,
+  );
+  assert.equal(last.json().items.length, 1);
+  assert.equal(last.json().nextCursor, null);
   const literal = await request(
     "GET",
     path(a.workspace_id, "companies") + "?q=%25",

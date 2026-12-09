@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import { Button } from "../../shared/ui/Button";
 import {
   EditorContent,
@@ -7,6 +8,11 @@ import {
 } from "../../shared/ui/EditorDialog";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { contactSchema, type Contact, type Company } from "./model";
+export type CompanyFieldProps = {
+  value: string | null;
+  onChange: (value: string | null) => void;
+  disabled: boolean;
+};
 export type ContactEditorProps = {
   contact: Contact;
   contacts: readonly Contact[];
@@ -14,7 +20,9 @@ export type ContactEditorProps = {
   relatedDeals: number;
   error: string | null;
   children?: ReactNode;
-  onSave: (contact: Contact) => boolean;
+  footerActions?: ReactNode;
+  renderCompanyField?: (props: CompanyFieldProps) => ReactNode;
+  onSave: (contact: Contact) => boolean | Promise<boolean>;
   onClose: () => void;
 };
 export function ContactEditor({
@@ -26,9 +34,12 @@ export function ContactEditor({
   onSave,
   onClose,
   children,
+  footerActions,
+  renderCompanyField,
 }: ContactEditorProps) {
   const [draft, setDraft] = useState(contact);
   const [validation, setValidation] = useState("");
+  const { isPending, submitError, submit } = useAsyncSubmit();
   const companyHintId = useId();
   const isDirty = JSON.stringify(draft) !== JSON.stringify(contact);
   const isArchiveChangePending = draft.archivedAt !== contact.archivedAt;
@@ -45,10 +56,11 @@ export function ContactEditor({
       title={contact.name || "New contact"}
       context={contact.name ? "Contact" : undefined}
       isDirty={isDirty}
+      isBusy={isPending}
       onClose={onClose}
     >
       <form
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
           const parsed = contactSchema.safeParse(draft);
           if (!parsed.success) {
@@ -57,14 +69,14 @@ export function ContactEditor({
             );
             return;
           }
-          setValidation("");
-          if (onSave(parsed.data)) onClose();
+          if (await submit(() => onSave(parsed.data))) onClose();
         }}
       >
         <EditorContent>
           <FormSection heading="Details">
             <FormField label="Contact name">
               <input
+                disabled={isPending}
                 name="name"
                 required
                 maxLength={100}
@@ -77,6 +89,7 @@ export function ContactEditor({
             </FormField>
             <FormField label="Email">
               <input
+                disabled={isPending}
                 type="email"
                 name="email"
                 autoComplete="email"
@@ -95,6 +108,7 @@ export function ContactEditor({
             <FormPair>
               <FormField label="Phone">
                 <input
+                  disabled={isPending}
                   type="tel"
                   name="phone"
                   autoComplete="tel"
@@ -107,6 +121,7 @@ export function ContactEditor({
               </FormField>
               <FormField label="Job title">
                 <input
+                  disabled={isPending}
                   name="jobTitle"
                   autoComplete="organization-title"
                   maxLength={100}
@@ -119,28 +134,42 @@ export function ContactEditor({
             </FormPair>
           </FormSection>
           <FormSection heading="Relationships">
-            <FormField label="Company">
-              <select
-                aria-label="Contact company"
-                aria-describedby={relatedDeals > 0 ? companyHintId : undefined}
-                value={draft.companyId ?? ""}
-                onChange={(event) =>
-                  setDraft({ ...draft, companyId: event.target.value || null })
-                }
-              >
-                <option value="">No company</option>
-                {companies
-                  .filter(
-                    (item) => !item.archivedAt || item.id === draft.companyId,
-                  )
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                      {item.archivedAt ? " (archived)" : ""}
-                    </option>
-                  ))}
-              </select>
-            </FormField>
+            {renderCompanyField ? (
+              renderCompanyField({
+                value: draft.companyId,
+                onChange: (companyId) => setDraft({ ...draft, companyId }),
+                disabled: isPending,
+              })
+            ) : (
+              <FormField label="Company">
+                <select
+                  disabled={isPending}
+                  aria-label="Contact company"
+                  aria-describedby={
+                    relatedDeals > 0 ? companyHintId : undefined
+                  }
+                  value={draft.companyId ?? ""}
+                  onChange={(event) =>
+                    setDraft({
+                      ...draft,
+                      companyId: event.target.value || null,
+                    })
+                  }
+                >
+                  <option value="">No company</option>
+                  {companies
+                    .filter(
+                      (item) => !item.archivedAt || item.id === draft.companyId,
+                    )
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                        {item.archivedAt ? " (archived)" : ""}
+                      </option>
+                    ))}
+                </select>
+              </FormField>
+            )}
             {relatedDeals > 0 && (
               <p className="field-hint" id={companyHintId}>
                 A selected company must match the company on any linked deal.
@@ -149,6 +178,7 @@ export function ContactEditor({
           </FormSection>
           <FormSection heading="Notes">
             <textarea
+              disabled={isPending}
               name="notes"
               aria-label="Contact notes"
               rows={4}
@@ -173,6 +203,7 @@ export function ContactEditor({
               )}
             </p>
             <Button
+              disabled={isPending}
               onClick={() =>
                 setDraft({
                   ...draft,
@@ -190,9 +221,12 @@ export function ContactEditor({
             </Button>
           </FormSection>
         </EditorContent>
-        <EditorFooter error={validation || error}>
-          <Button variant="primary" type="submit">
-            Save contact
+        <EditorFooter
+          error={[validation, error, submitError].filter(Boolean).join(" ")}
+        >
+          {footerActions}
+          <Button variant="primary" type="submit" disabled={isPending}>
+            {isPending ? "Saving…" : "Save contact"}
           </Button>
         </EditorFooter>
       </form>

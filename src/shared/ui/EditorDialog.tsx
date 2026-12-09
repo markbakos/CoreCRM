@@ -18,6 +18,7 @@ export type EditorDialogProps = Omit<
   context?: string;
   description?: string;
   isDirty: boolean;
+  isBusy?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
@@ -27,6 +28,7 @@ export function EditorDialog({
   context,
   description,
   isDirty,
+  isBusy = false,
   onClose,
   children,
   onPointerDown,
@@ -53,22 +55,23 @@ export function EditorDialog({
   }, []);
 
   useEffect(() => {
-    if (!isDirty) return;
+    if (!isDirty && !isBusy) return;
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault();
       event.returnValue = "";
     }
     window.addEventListener("beforeunload", warn);
-    const removeGuard = guardNavigation(() =>
-      window.confirm("Discard unsaved changes?"),
+    const removeGuard = guardNavigation(
+      () => !isBusy && window.confirm("Discard unsaved changes?"),
     );
     return () => {
       window.removeEventListener("beforeunload", warn);
       removeGuard();
     };
-  }, [isDirty]);
+  }, [isDirty, isBusy]);
 
   function handleClose() {
+    if (isBusy) return;
     if (!isDirty || window.confirm("Discard unsaved changes?")) onClose();
   }
 
@@ -114,6 +117,7 @@ export function EditorDialog({
       className={`editor-dialog ${className}`.trim()}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
+      aria-busy={isBusy}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={(event) => {
@@ -130,7 +134,11 @@ export function EditorDialog({
           <h2 id={titleId}>{title}</h2>
           {context && <p className="editor-context">{context}</p>}
         </div>
-        <IconButton aria-label="Close editor" onClick={handleClose}>
+        <IconButton
+          aria-label="Close editor"
+          onClick={handleClose}
+          disabled={isBusy}
+        >
           <X size={20} aria-hidden="true" />
         </IconButton>
       </header>

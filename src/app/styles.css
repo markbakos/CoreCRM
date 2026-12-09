@@ -764,6 +764,7 @@ caption {
 .form-pair:first-of-type label {
   margin-top: 0;
 }
+.auth-form input,
 .editor-body input,
 .editor-body select,
 .editor-body textarea {
@@ -1250,5 +1251,84 @@ caption {
   }
   .board {
     min-height: 240px;
+  }
+}
+
+.auth-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--sidebar, #fafafa);
+}
+.auth-panel {
+  width: min(100%, 360px);
+}
+.auth-panel h1 {
+  font-size: 23px;
+  margin-bottom: 24px;
+}
+.auth-form {
+  display: grid;
+  gap: 18px;
+}
+.auth-form label {
+  display: grid;
+  gap: 7px;
+  font-weight: 500;
+}
+.auth-form input {
+  min-width: 0;
+  width: 100%;
+}
+.auth-form .error {
+  margin: 0;
+}
+.auth-panel > p {
+  margin-top: 18px;
+  color: var(--muted);
+}
+.list-message {
+  padding: 24px 20px;
+}
+.company-picker > label {
+  display: grid;
+  gap: 7px;
+}
+.company-picker > label button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.record-picker {
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(480px, calc(100dvh - 32px));
+  overflow: auto;
+  padding: 12px;
+}
+.record-picker .search-field {
+  width: 100%;
+  min-width: 0;
+}
+.picker-options {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.picker-options button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.record-picker .list-pagination {
+  padding: 12px 0 0;
+}
+.editor-body > .auth-form {
+  padding: 20px;
+}
+@media (max-width: 600px) {
+  .auth-form input {
+    font-size: 16px;
   }
 }

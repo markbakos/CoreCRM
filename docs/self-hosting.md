@@ -1,6 +1,6 @@
 # Local self-hosted evaluation
 
-This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment. The identity service supports installer-created accounts and database sessions, but CRM screens still use fictional browser-local records. Workspace-scoped company/contact APIs support shared records and conflict checks, but frontend persistence, deals, team management and reminders are not connected yet.
+This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment. The identity service supports installer-created accounts and database sessions, and the signed-in screens save companies and contacts through workspace-scoped APIs with conflict checks. Deals, pipeline persistence, team management and reminders are not connected yet; the fictional browser-local workspace remains available only in demo mode.
 
 Install Node.js 24 and Docker with Compose, then run from the repository root:
 
@@ -27,7 +27,7 @@ Store backups securely and separately from the host. This backup does not includ
 
 ## Database verification
 
-With the evaluation stack running, `npm run test:db` exercises bootstrap constraints and rolls back its fixtures. `npm run test:db:concurrency` checks conflicting writes using two database connections, then removes only its own generated fixtures. Run these against a disposable development installation. The application record screens are not yet connected to those tables.
+With the evaluation stack running, `npm run test:db` exercises bootstrap constraints and rolls back its fixtures. `npm run test:db:concurrency` checks conflicting writes using two database connections, then removes only its own generated fixtures. Run these against a disposable development installation. The signed-in company and contact screens use those tables; deals are not yet connected.
 
 ## Initial owner and local recovery
 
@@ -55,8 +55,8 @@ The service exposes only email sign-in and sign-out under `/api/auth/`, plus `/a
 
 ## Company and contact APIs
 
-The service provides authenticated list/detail/create/update endpoints at `/api/workspaces/:workspaceId/companies` and `/contacts`. Detail and update routes append the record ID. Every request checks current workspace membership; users cannot read or link records from another workspace. New records return HTTP201. Updates use PATCH with all editable fields and `expectedVersion`; a stale version returns HTTP409 and requires reloading the record before retrying. Workspace IDs, versions and roles cannot be written through record payloads.
+The service provides authenticated list/detail/create/update endpoints at `/api/workspaces/:workspaceId/companies` and `/contacts`. Detail and update routes append the record ID. Every request checks current workspace membership; users cannot read or link records from another workspace. New records return HTTP201. Updates use PATCH with all editable fields and `expectedVersion`; a stale version returns HTTP409 and requires reloading the record before retrying. Create requests may include a `requestId`: retrying the same ID with the same values returns the originally created record, even if it has since been edited, while the same ID with different values returns HTTP409. Workspace IDs, versions and roles cannot be written through record payloads.
 
-Lists return `items` and `nextCursor`, with `limit` default50/max100 and an optional `after` record ID. Name search uses `q` with literal wildcard characters. `archived` accepts `exclude` (default), `include` or `only`. Archive/restore changes `archivedAt`; records are not deleted. Shared email addresses and domains are allowed. These endpoints are not yet used by the evaluation screens.
+Lists return `items` and `nextCursor`, with `limit` default50/max100 and an optional opaque `after` cursor from the previous page. Name search uses `q` with literal wildcard characters. `archived` accepts `exclude` (default), `include` or `only`. Archive/restore changes `archivedAt`; records are not deleted. Shared email addresses and domains are allowed. The signed-in company and contact screens use these endpoints.
 
-`npm run test:db:records`, with an installer `DATABASE_URL`, tests real persisted operations, two workspaces, shared-member access, foreign links, concurrent conflicts, pagination and archive/restore in a temporary database. Build the server first. It removes its own temporary resources and leaves the target database's business records untouched.
+`npm run test:signed-in`, with an installer `DATABASE_URL` and both production builds present, drives the signed-in screens in a real browser against a temporary database. `npm run test:db:records`, with an installer `DATABASE_URL`, tests real persisted operations, two workspaces, shared-member access, foreign links, concurrent conflicts, pagination and archive/restore in a temporary database. Build the server first. It removes its own temporary resources and leaves the target database's business records untouched.

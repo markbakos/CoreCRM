@@ -23,7 +23,9 @@
     "test:db": "docker compose exec -T db psql -v ON_ERROR_STOP=1 -U corecrm -d corecrm < server/schema.test.sql",
     "test:db:concurrency": "docker compose run --rm -T --no-deps --entrypoint node owner --input-type=module < scripts/test-database-concurrency.mjs",
     "test:db:identity": "node scripts/test-identity.mjs",
-    "test:db:records": "node scripts/test-records.mjs"
+    "test:db:records": "node scripts/test-records.mjs",
+    "test:signed-in": "node scripts/test-signed-in.mjs",
+    "dev:demo": "vite --host 127.0.0.1 --mode demo"
   },
   "dependencies": {
     "@dnd-kit/dom": "^0.5.3",
