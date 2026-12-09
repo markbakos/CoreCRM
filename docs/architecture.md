@@ -1,26 +1,24 @@
 # Application structure
 
-CoreCRM is a React/TypeScript client, a Fastify service in the same repository, and one editable PostgreSQL schema. The same client and the same server route code run in three editions:
+CoreCRM is a React/TypeScript client, a Fastify service in the same repository, and one editable PostgreSQL schema. The same client and the same server route code run in two editions:
 
 - **Shared server edition.** The service serves the built client and the API, backed by PostgreSQL. Accounts, teams and invitations exist only here.
 - **Browser-only edition.** A static build in which the server's route modules and `server/schema.sql` run inside the browser on PGlite (PostgreSQL compiled to WebAssembly), persisted in IndexedDB. There are no accounts; a single tab owns the data.
-- **Demo.** The original fictional-data workspace, kept in browser storage, available only in demo mode (`npm run dev:demo`). It is separate from the other two and shares none of their persistence.
 
 ## Frontend
 
 `src/app` composes navigation, the signed-in shell and global styles. Each feature under `src/features` owns its screens, API client, models and hooks, and exposes a deliberate public `index.ts`:
 
-| Feature                             | Responsibility                                                                                 |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `auth`                              | session, sign-in, revalidation on tab focus                                                    |
-| `setup`                             | first-run setup screen and its status check                                                    |
-| `deals`                             | pipeline board and table, deal editor, optimistic moves with rollback, workspace settings data |
-| `relationships`                     | company and contact lists, editors and pickers                                                 |
-| `settings`                          | general settings and pipeline stage editor                                                     |
-| `team`                              | members, invitations, role changes, removal, ownership transfer, joining by link               |
-| `onboarding`                        | getting-started checklist and member welcome                                                   |
-| `data-transfer`                     | CSV import wizard and export                                                                   |
-| `insights`, `pipeline`, `workspace` | demo-edition screens and storage; Insights still shows demo data                               |
+| Feature         | Responsibility                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| `auth`          | session, sign-in, revalidation on tab focus                                                    |
+| `setup`         | first-run setup screen and its status check                                                    |
+| `deals`         | pipeline board and table, deal editor, optimistic moves with rollback, workspace settings data |
+| `relationships` | company and contact lists, editors and pickers                                                 |
+| `settings`      | general settings and pipeline stage editor                                                     |
+| `team`          | members, invitations, role changes, removal, ownership transfer, joining by link               |
+| `onboarding`    | getting-started checklist and member welcome                                                   |
+| `data-transfer` | CSV import wizard and export                                                                   |
 
 Shared UI in `src/shared/ui` never imports feature code ([components](components.md)), styled only through the tokens and primitives in the [design system](design-system.md). Server state is read through each feature's typed API client, which validates every response with zod. Drafts and filters stay feature-local; visible rows and totals are derived. Hash navigation works on static hosting. Guards preserve unsaved drafts across Escape, backdrop clicks and browser back navigation.
 

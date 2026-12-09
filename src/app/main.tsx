@@ -1,10 +1,6 @@
-import { StrictMode, Suspense, lazy } from "react";
+import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { AuthenticatedApp } from "./AuthenticatedApp";
-const App =
-  import.meta.env.MODE === "demo"
-    ? lazy(() => import("./App").then((module) => ({ default: module.App })))
-    : AuthenticatedApp;
 import "../shared/ui/tokens.css";
 import "../shared/ui/base.css";
 import "./styles.css";
@@ -27,7 +23,7 @@ async function start(container: HTMLElement) {
   reactRoot.render(
     <StrictMode>
       <Suspense fallback={<p role="status">Loading CoreCRM…</p>}>
-        <App />
+        <AuthenticatedApp />
       </Suspense>
     </StrictMode>,
   );

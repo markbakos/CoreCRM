@@ -13,7 +13,7 @@ A CRM for companies that want to deploy, operate and own their customer relation
 - **Your data in and out:** CSV import with column matching, a preview, duplicate handling and a downloadable list of rows that were left out; CSV export of companies and contacts.
 - **Where it runs:** on your computer, on your own server with your own domain, on a hosting platform, or as a single-user edition that needs no server and keeps data in your browser.
 
-Not available yet: reminders and notifications, reports (the Insights page still shows demo data), email delivery, and database migrations.
+Not available yet: reminders and notifications, reports, email delivery, and database migrations.
 
 ## Install
 
@@ -34,7 +34,6 @@ Requires Node.js 22.12 or newer and npm (the container image uses Node 24).
 ```sh
 npm ci
 npm run dev:local     # browser-only edition, no database or server needed
-npm run dev:demo      # fictional demo data, no account
 ```
 
 To work on the shared edition, start PostgreSQL with an empty database, then:
@@ -52,7 +51,6 @@ The server prepares the empty database itself and prints a setup code. Editing `
 
 ```sh
 npm run check         # formatting, types, unit tests, both frontend builds and the server build
-npm run test:e2e      # browser tests of the demo edition
 ```
 
 Integration and browser suites need a throwaway PostgreSQL that can create databases and roles, supplied as `DATABASE_URL` (for example a disposable container), and a built server (`npm run build:all`). Browser tests use Chromium at `CHROMIUM_PATH` (default `/opt/brave-bin/brave`). Each suite creates and removes its own temporary database.

@@ -80,21 +80,9 @@
   color: var(--text-heading);
   font-weight: var(--weight-semibold);
 }
-.nav-count {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
 .sidebar-bottom {
   margin-top: auto;
   padding-top: var(--space-8);
-}
-.help-button {
-  width: 100%;
-  justify-content: flex-start;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
 }
 .profile-name {
   display: grid;
@@ -290,10 +278,6 @@
   color: var(--text-strong);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
-}
-.summary-currency {
-  color: var(--text-faint);
-  font-size: var(--text-sm);
 }
 .board {
   display: grid;
@@ -523,24 +507,6 @@
   display: flex;
   flex-direction: column;
 }
-.record-related {
-  margin: 0 var(--space-6);
-  padding: var(--space-6) 0;
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-sm);
-}
-.record-related h3 {
-  margin-bottom: var(--space-3);
-}
-.record-related p {
-  color: var(--muted);
-}
-.record-related ul {
-  padding-left: var(--space-5);
-}
-.record-related li {
-  margin: var(--space-2) 0;
-}
 .editor-footer {
   flex-shrink: 0;
   background: var(--surface);
@@ -550,29 +516,6 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
-}
-.help-panel {
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-subtle);
-}
-.help-panel p {
-  max-width: 75ch;
-  color: var(--muted);
-  margin-top: var(--space-2);
-}
-.insights-panel {
-  padding: var(--space-6) var(--space-5);
-  max-width: 1100px;
-}
-.insights-panel > p {
-  color: var(--muted);
-  margin-top: var(--space-2);
-  font-size: var(--text-sm);
-}
-.chart {
-  height: 330px;
-  margin-top: var(--space-5);
 }
 .skip-link {
   position: fixed;
@@ -640,11 +583,6 @@
     padding: 0;
     order: 0;
   }
-  .help-button {
-    min-height: var(--control-lg);
-    font-size: var(--text-sm);
-    padding: var(--space-2);
-  }
   .sidebar nav {
     order: 1;
     display: flex;
@@ -664,9 +602,6 @@
   }
   .sidebar nav a svg {
     width: 15px;
-  }
-  .nav-count {
-    display: none;
   }
   .page-heading {
     padding: var(--space-4) var(--space-4);
@@ -703,10 +638,6 @@
   .toolbar-end {
     gap: var(--space-2);
   }
-  .owner-filter select {
-    max-width: 108px;
-    min-height: var(--control-lg);
-  }
   .results-line {
     padding: var(--space-3) var(--space-4);
     flex-wrap: wrap;
@@ -733,15 +664,6 @@
   }
   .record-list .search input {
     width: 100%;
-  }
-  .archive-filter {
-    margin-left: auto;
-  }
-  .record-sort {
-    gap: var(--space-2);
-  }
-  .record-sort select {
-    min-height: var(--control-lg);
   }
   th,
   td,
@@ -775,12 +697,6 @@
   }
   .editor-footer button {
     min-height: var(--control-lg);
-  }
-  .insights-panel {
-    padding: var(--space-5) var(--space-4);
-  }
-  .chart {
-    height: 280px;
   }
 }
 .board-column {
@@ -934,10 +850,6 @@
   overflow: auto;
   padding: var(--space-3);
 }
-.record-picker .search-field {
-  width: 100%;
-  min-width: 0;
-}
 .picker-options {
   list-style: none;
   padding: 0;
@@ -952,9 +864,6 @@
 }
 .record-picker .list-pagination {
   padding: var(--space-3) 0 0;
-}
-.editor-body > .auth-form {
-  padding: var(--space-5);
 }
 .getting-started {
   display: flex;
