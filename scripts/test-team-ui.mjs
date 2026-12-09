@@ -131,6 +131,15 @@ try {
     bad.getByRole("heading", { name: "Invitation unavailable" }),
   ).toBeVisible();
 
+  // Invited members get a short welcome, not the owner checklist.
+  const welcome = sam.getByRole("region", { name: "Welcome" });
+  await expect(welcome).toContainText("Welcome to Acme Ltd");
+  await expect(
+    sam.getByRole("region", { name: "Getting started" }),
+  ).toHaveCount(0);
+  await welcome.getByRole("button", { name: "Got it" }).click();
+  await expect(welcome).toHaveCount(0);
+
   // Members see the new stages but cannot manage the workspace.
   for (const name of ["New", "Qualified", "Demo booked", "Proposal"])
     await expect(sam.getByRole("region", { name, exact: true })).toBeVisible();

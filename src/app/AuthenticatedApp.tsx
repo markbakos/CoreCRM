@@ -18,6 +18,7 @@ import {
   useSession,
   type Session,
 } from "../features/auth";
+import { GettingStarted } from "../features/onboarding";
 import { RelationshipWorkspace } from "../features/relationships";
 import { DealsWorkspace, createServerDealsApi } from "../features/deals";
 import type { SettingsSection } from "../features/settings";
@@ -64,6 +65,7 @@ function SignedInWorkspace({
     [workspaceId],
   );
   const [reauthenticate, setReauthenticate] = useState(false);
+  const [progressRevision, setProgressRevision] = useState(0);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const logoutPending = useRef(false);
@@ -220,6 +222,16 @@ function SignedInWorkspace({
               currentUserId={session.user.id}
               api={dealsApi}
               onReauthenticate={() => setReauthenticate(true)}
+              onDealSaved={() => setProgressRevision((value) => value + 1)}
+              banner={
+                <GettingStarted
+                  workspaceId={workspace.id}
+                  userId={session.user.id}
+                  workspaceName={workspace.name}
+                  role={workspace.role}
+                  revision={progressRevision}
+                />
+              }
             />
           ) : page === "settings" ? (
             <Suspense

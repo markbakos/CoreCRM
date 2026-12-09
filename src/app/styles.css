@@ -1502,3 +1502,48 @@ caption {
 .template-choice small {
   color: var(--muted);
 }
+.getting-started {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 12px 20px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #f7f8fa;
+}
+.getting-started h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.getting-started p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+.checklist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checklist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.checklist li[data-done="true"] a {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.checklist small {
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .getting-started {
+    flex-direction: column;
+    margin: 12px 14px 0;
+  }
+}

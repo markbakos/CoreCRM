@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import {
   Columns3,
@@ -33,6 +34,9 @@ export type DealsWorkspaceProps = {
   currentUserId: string;
   api: DealsApi;
   onReauthenticate: () => void;
+  // Shown under the page heading, e.g. a getting-started panel.
+  banner?: ReactNode;
+  onDealSaved?: () => void;
 };
 
 export function DealsWorkspace({
@@ -40,6 +44,8 @@ export function DealsWorkspace({
   currentUserId,
   api,
   onReauthenticate,
+  banner,
+  onDealSaved,
 }: DealsWorkspaceProps) {
   const board = useDealBoard(api);
   const [view, setView] = useState<"board" | "table">("board");
@@ -126,6 +132,7 @@ export function DealsWorkspace({
               expectedVersion: editing.deal.version,
             });
       board.applySaved(saved);
+      onDealSaved?.();
       board.setNotice({ kind: "info", text: `${saved.title} saved.` });
       return true;
     } catch (error) {
@@ -170,6 +177,7 @@ export function DealsWorkspace({
           <Plus size={16} /> New deal
         </Button>
       </PageHeading>
+      {banner}
       <section className="pipeline-surface" aria-label={pipeline.name}>
         <div className="pipeline-toolbar">
           {pipelines.length > 1 ? (

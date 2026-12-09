@@ -50,6 +50,25 @@ try {
   ).toBeVisible();
   await expect(page.locator(".profile")).toContainText("Nora Founder");
 
+  // Getting-started checklist: derived from real data, hideable, remembered.
+  const panel = page.getByRole("region", { name: "Getting started" });
+  await expect(panel).toContainText("0 of 4 done");
+  await page.getByRole("button", { name: "New deal", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "New deal", exact: true });
+  await editor.getByLabel("Deal name").fill("First deal");
+  await editor.getByRole("button", { name: "Save deal", exact: true }).click();
+  await expect(panel).toContainText("1 of 4 done");
+  await expect(panel.locator("li[data-done=true]")).toHaveCount(1);
+  await panel.getByRole("button", { name: "Hide for now" }).click();
+  await expect(panel).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Pipeline", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Getting started" }),
+  ).toHaveCount(0);
+
   // After setup the entry point is a plain sign-in, never setup again.
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(
