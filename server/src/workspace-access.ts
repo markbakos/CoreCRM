@@ -5,11 +5,23 @@ import { z } from "zod";
 import type { Auth } from "./auth.js";
 import { ApiError } from "./http-errors.js";
 
+export type WorkspaceRole = "owner" | "admin" | "member";
+export type WorkspaceMember = { userId: string; role: WorkspaceRole };
+
 export type WorkspaceAccess = <T>(
   request: FastifyRequest,
   workspaceId: string,
-  work: (client: PoolClient) => Promise<T>,
+  work: (client: PoolClient, member: WorkspaceMember) => Promise<T>,
 ) => Promise<T>;
+
+export function requireAdmin(member: WorkspaceMember) {
+  if (member.role === "member")
+    throw new ApiError(
+      403,
+      "FORBIDDEN",
+      "Only workspace owners and admins can do this.",
+    );
+}
 
 export function createWorkspaceAccess(auth: Auth, pool: Pool): WorkspaceAccess {
   return async (request, workspaceId, work) => {
@@ -23,13 +35,13 @@ export function createWorkspaceAccess(auth: Auth, pool: Pool): WorkspaceAccess {
     const client = await pool.connect();
     try {
       await client.query("begin");
-      const membership = await client.query(
-        "select 1 from public.workspace_members where workspace_id = $1 and user_id = $2",
+      const membership = await client.query<{ role: WorkspaceRole }>(
+        "select role from public.workspace_members where workspace_id = $1 and user_id = $2",
         [workspaceId, session.user.id],
       );
-      if (!membership.rowCount)
-        throw new ApiError(404, "NOT_FOUND", "Workspace not found.");
-      const result = await work(client);
+      const role = membership.rows[0]?.role;
+      if (!role) throw new ApiError(404, "NOT_FOUND", "Workspace not found.");
+      const result = await work(client, { userId: session.user.id, role });
       await client.query("commit");
       return result;
     } catch (error) {

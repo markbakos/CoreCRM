@@ -11,6 +11,9 @@ import { ApiError } from "./http-errors.js";
 import { ZodError } from "zod";
 import { createWorkspaceAccess } from "./workspace-access.js";
 import { registerRelationshipRoutes } from "./relationships.js";
+import { registerPipelineRoutes } from "./pipelines.js";
+import { registerDealRoutes } from "./deals.js";
+import { registerWorkspaceRoutes } from "./workspace-settings.js";
 
 export interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
@@ -42,10 +45,11 @@ export async function buildServer({
   const app = Fastify({ logger: false });
   if (identity) {
     registerAuthRoutes(app, identity.auth, identity.pool, identity.origin);
-    registerRelationshipRoutes(
-      app,
-      createWorkspaceAccess(identity.auth, identity.pool),
-    );
+    const access = createWorkspaceAccess(identity.auth, identity.pool);
+    registerRelationshipRoutes(app, access);
+    registerWorkspaceRoutes(app, access);
+    registerPipelineRoutes(app, access);
+    registerDealRoutes(app, access);
   }
 
   app.get("/api/health/live", async (_request, reply) => {
@@ -95,7 +99,7 @@ export async function buildServer({
       typeof error === "object" && error !== null && "code" in error
         ? error.code
         : undefined;
-    if (["23505", "40001", "40P01"].includes(String(code)))
+    if (["23001", "23505", "40001", "40P01"].includes(String(code)))
       return reply.code(409).send({
         error: "CONFLICT",
         message: "This record changed. Reload it before trying again.",

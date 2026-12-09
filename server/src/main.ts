@@ -76,13 +76,15 @@ async function start(): Promise<void> {
       identity: { auth, pool, origin: config.origin },
       checkDatabase: async () => {
         const result = await pool.query<{ ready: boolean }>(
-          "SELECT count(*) = 10 AS ready FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[]) AND (SELECT count(*) = 3 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ANY(ARRAY['companies', 'contacts', 'deals']) AND column_name = 'version')",
+          "SELECT count(*) = 12 AS ready FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[]) AND (SELECT count(*) = 4 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ANY(ARRAY['companies', 'contacts', 'deals', 'pipelines']) AND column_name = 'version')",
           [
             [
               "workspaces",
               "companies",
               "contacts",
               "deals",
+              "pipelines",
+              "pipeline_stages",
               "auth_users",
               "auth_sessions",
               "auth_accounts",

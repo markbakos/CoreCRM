@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { insertPipeline } from "./pipeline-defaults.js";
 
 export const ownerInputSchema = z
   .object({
@@ -111,6 +112,7 @@ export async function provisionOwner(
       "insert into public.workspace_members (workspace_id, user_id, role) values ($1, $2, 'owner')",
       [workspaceId, userId],
     );
+    await insertPipeline(client, workspaceId, "Sales");
     await client.query("commit");
     return "created";
   } catch (error) {

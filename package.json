@@ -25,6 +25,7 @@
     "test:db:concurrency": "docker compose run --rm -T --no-deps --entrypoint node owner --input-type=module < scripts/test-database-concurrency.mjs",
     "test:db:identity": "node scripts/test-identity.mjs",
     "test:db:records": "node scripts/test-records.mjs",
+    "test:db:deals": "node scripts/test-deals.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",
     "dev:demo": "vite --host 127.0.0.1 --mode demo"
   },

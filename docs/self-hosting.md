@@ -60,3 +60,14 @@ The service provides authenticated list/detail/create/update endpoints at `/api/
 Lists return `items` and `nextCursor`, with `limit` default50/max100 and an optional opaque `after` cursor from the previous page. Name search uses `q` with literal wildcard characters. `archived` accepts `exclude` (default), `include` or `only`. Archive/restore changes `archivedAt`; records are not deleted. Shared email addresses and domains are allowed. The signed-in company and contact screens use these endpoints.
 
 `npm run test:signed-in`, with an installer `DATABASE_URL` and both production builds present, drives the signed-in screens in a real browser against a temporary database. `npm run test:db:records`, with an installer `DATABASE_URL`, tests real persisted operations, two workspaces, shared-member access, foreign links, concurrent conflicts, pagination and archive/restore in a temporary database. Build the server first. It removes its own temporary resources and leaves the target database's business records untouched.
+
+## Pipelines, deals and workspace settings
+
+All routes live under `/api/workspaces/:workspaceId` and require current membership. Every workspace starts with a default sales pipeline (New, Qualified, Proposal, Negotiation, Won, Lost); stages are `open`, `won` or `lost`.
+
+- `GET/PATCH /settings`: workspace name and default currency (ISO 4217). Only owners and admins can change settings.
+- `GET /members`: members with roles, for owner pickers.
+- `GET /pipelines`, `POST /pipelines`, `PUT /pipelines/:id`: owners and admins create pipelines and replace a pipeline's ordered stages with `expectedVersion`. A stage that still holds deals cannot be removed, and the last active pipeline cannot be archived.
+- `GET /deals?pipelineId=…` (optional `q`, `ownerId`, `archived=include`; up to 1000 deals, `truncated` reports more), `POST /deals`, `GET/PATCH /deals/:id`, `POST /deals/:id/move` with `{ stageId, beforeId }`. Each deal has its own currency; amounts are integers in the currency's minor units, and values in different currencies are never added together. Creates accept a `requestId` for safe retries. Updates use `expectedVersion`; moves and reordering do not change other deals' versions.
+
+`npm run test:db:deals`, with an installer `DATABASE_URL` and the server built, exercises these routes against a temporary database.

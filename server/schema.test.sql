@@ -14,11 +14,26 @@ declare
     independent_contact uuid;
     other_contact uuid;
     linked_deal uuid;
+    home_pipeline uuid;
+    other_pipeline uuid;
+    open_stage uuid;
+    won_stage uuid;
+    other_stage uuid;
+    home_owner text := 'sql-test-owner';
     missing_id uuid := gen_random_uuid();
     failed_constraint text;
 begin
     insert into public.workspaces (name) values ('Home') returning id into home_workspace;
     insert into public.workspaces (name) values ('Other') returning id into other_workspace;
+
+    insert into public.pipelines (workspace_id, name, position) values (home_workspace, 'Sales', 0) returning id into home_pipeline;
+    insert into public.pipelines (workspace_id, name, position) values (other_workspace, 'Sales', 0) returning id into other_pipeline;
+    insert into public.pipeline_stages (workspace_id, pipeline_id, name, kind, position)
+    values (home_workspace, home_pipeline, 'New', 'open', 0) returning id into open_stage;
+    insert into public.pipeline_stages (workspace_id, pipeline_id, name, kind, position)
+    values (home_workspace, home_pipeline, 'Won', 'won', 1) returning id into won_stage;
+    insert into public.pipeline_stages (workspace_id, pipeline_id, name, kind, position)
+    values (other_workspace, other_pipeline, 'New', 'open', 0) returning id into other_stage;
 
     insert into public.companies (workspace_id, name) values (home_workspace, 'Home Co') returning id into home_company;
     insert into public.companies (workspace_id, name) values (home_workspace, 'Second Co') returning id into second_company;
@@ -31,13 +46,13 @@ begin
     insert into public.contacts (workspace_id, company_id, name)
     values (other_workspace, other_company, 'Pat') returning id into other_contact;
 
-    insert into public.deals (workspace_id, company_id, contact_id, title, amount_minor, stage)
-    values (home_workspace, home_company, home_contact, 'Linked deal', 0, 'New') returning id into linked_deal;
-    insert into public.deals (workspace_id, company_id, contact_id, title, stage) values
-        (home_workspace, null, null, 'Unlinked deal', 'Qualified'),
-        (home_workspace, home_company, null, 'Company only', 'Proposal'),
-        (home_workspace, null, home_contact, 'Contact only', 'Negotiation'),
-        (home_workspace, home_company, independent_contact, 'Independent contact', 'Won');
+    insert into public.deals (workspace_id, pipeline_id, stage_id, company_id, contact_id, title, amount_minor)
+    values (home_workspace, home_pipeline, open_stage, home_company, home_contact, 'Linked deal', 0) returning id into linked_deal;
+    insert into public.deals (workspace_id, pipeline_id, stage_id, company_id, contact_id, title) values
+        (home_workspace, home_pipeline, open_stage, null, null, 'Unlinked deal'),
+        (home_workspace, home_pipeline, open_stage, home_company, null, 'Company only'),
+        (home_workspace, home_pipeline, won_stage, null, home_contact, 'Contact only'),
+        (home_workspace, home_pipeline, won_stage, home_company, independent_contact, 'Independent contact');
 
     assert (select count(*) = 2 from public.contacts
             where workspace_id = home_workspace and email = 'shared@example.com'), 'Shared emails must be allowed';
@@ -53,8 +68,8 @@ begin
     end;
 
     begin
-        insert into public.deals (workspace_id, company_id, title, stage)
-        values (home_workspace, other_company, 'Cross-workspace company', 'New');
+        insert into public.deals (workspace_id, pipeline_id, stage_id, company_id, title)
+        values (home_workspace, home_pipeline, open_stage, other_company, 'Cross-workspace company');
         raise exception 'A deal accepted a company in another workspace';
     exception when foreign_key_violation then
         get stacked diagnostics failed_constraint = constraint_name;
@@ -62,8 +77,8 @@ begin
     end;
 
     begin
-        insert into public.deals (workspace_id, contact_id, title, stage)
-        values (home_workspace, other_contact, 'Cross-workspace contact', 'New');
+        insert into public.deals (workspace_id, pipeline_id, stage_id, contact_id, title)
+        values (home_workspace, home_pipeline, open_stage, other_contact, 'Cross-workspace contact');
         raise exception 'A deal accepted a contact in another workspace';
     exception when foreign_key_violation then
         get stacked diagnostics failed_constraint = constraint_name;
@@ -95,20 +110,50 @@ begin
     end;
 
     begin
-        update public.deals set stage = 'Unknown' where id = linked_deal;
-        raise exception 'A deal accepted an unsupported stage';
-    exception when check_violation then null;
+        update public.deals set stage_id = other_stage where id = linked_deal;
+        raise exception 'A deal accepted a stage from another workspace';
+    exception when foreign_key_violation then
+        get stacked diagnostics failed_constraint = constraint_name;
+        assert failed_constraint = 'deals_stage_fk';
     end;
 
     begin
-        update public.deals set currency = 'EUR' where id = linked_deal;
-        raise exception 'A deal accepted a currency other than USD';
-    exception when check_violation then null;
+        update public.deals set stage_id = gen_random_uuid() where id = linked_deal;
+        raise exception 'A deal accepted a missing stage';
+    exception when foreign_key_violation then null;
     end;
 
     begin
-        insert into public.deals (workspace_id, company_id, contact_id, title, stage)
-        values (home_workspace, second_company, home_contact, 'Mismatched deal', 'New');
+        update public.deals set currency = 'euro' where id = linked_deal;
+        raise exception 'A deal accepted a malformed currency code';
+    exception when check_violation then null;
+    end;
+
+    update public.deals set position = 5 where id = linked_deal;
+    assert (select version = 1 from public.deals where id = linked_deal), 'Reordering must not change the version';
+    update public.deals set position = 0 where id = linked_deal;
+
+    update public.deals set currency = 'EUR' where id = linked_deal;
+    assert (select version = 2 from public.deals where id = linked_deal), 'Content changes must bump the version';
+    assert (select currency = 'EUR' from public.deals where id = linked_deal), 'Deals must keep their own currency';
+
+    begin
+        update public.deals set owner_id = home_owner where id = linked_deal;
+        raise exception 'A deal accepted an owner who is not a workspace member';
+    exception when foreign_key_violation then
+        get stacked diagnostics failed_constraint = constraint_name;
+        assert failed_constraint = 'deals_owner_fk';
+    end;
+
+    begin
+        delete from public.pipeline_stages where id = open_stage;
+        raise exception 'A stage with deals was deleted';
+    exception when restrict_violation then null;
+    end;
+
+    begin
+        insert into public.deals (workspace_id, pipeline_id, stage_id, company_id, contact_id, title)
+        values (home_workspace, home_pipeline, open_stage, second_company, home_contact, 'Mismatched deal');
         raise exception 'A new deal accepted mismatched companies';
     exception when check_violation then
         get stacked diagnostics failed_constraint = constraint_name;

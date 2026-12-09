@@ -9,12 +9,14 @@ const companyB = randomUUID();
 const contact = randomUUID();
 const repeatableReadDeal = randomUUID();
 const readCommittedDeal = randomUUID();
+const pipeline = randomUUID();
+const stage = randomUUID();
 
 function insertDeal(client, id, company) {
   return client.query(
-    `insert into public.deals (id, workspace_id, company_id, contact_id, title, stage)
-     values ($1, $2, $3, $4, 'Concurrency test deal', 'New')`,
-    [id, workspace, company, contact],
+    `insert into public.deals (id, workspace_id, pipeline_id, stage_id, company_id, contact_id, title)
+     values ($1, $2, $5, $6, $3, $4, 'Concurrency test deal')`,
+    [id, workspace, company, contact, pipeline, stage],
   );
 }
 
@@ -72,6 +74,14 @@ async function deleteFixtures(pool) {
       "delete from public.companies where workspace_id = $1 and id in ($2, $3)",
       [workspace, companyA, companyB],
     );
+    await client.query(
+      "delete from public.pipeline_stages where workspace_id = $1 and id = $2",
+      [workspace, stage],
+    );
+    await client.query(
+      "delete from public.pipelines where workspace_id = $1 and id = $2",
+      [workspace, pipeline],
+    );
     await client.query("delete from public.workspaces where id = $1", [
       workspace,
     ]);
@@ -109,6 +119,14 @@ try {
     await contactWriter.query(
       "insert into public.workspaces (id, name) values ($1, 'Concurrency test')",
       [workspace],
+    );
+    await contactWriter.query(
+      "insert into public.pipelines (id, workspace_id, name, position) values ($2, $1, 'Sales', 0)",
+      [workspace, pipeline],
+    );
+    await contactWriter.query(
+      "insert into public.pipeline_stages (id, workspace_id, pipeline_id, name, kind, position) values ($3, $1, $2, 'New', 'open', 0)",
+      [workspace, pipeline, stage],
     );
     await contactWriter.query(
       `insert into public.companies (id, workspace_id, name)
