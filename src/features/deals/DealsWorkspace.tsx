@@ -109,7 +109,7 @@ export function DealsWorkspace({
     setFailure(null);
     setEditing({ kind: "new", stageId: stage, requestId: crypto.randomUUID() });
   }
-  async function save(
+  async function handleSave(
     fields: DealFields & { stageId: string; archived: boolean },
   ) {
     if (!editing) return false;
@@ -286,7 +286,7 @@ export function DealsWorkspace({
             {board.notice.text}
           </p>
         )}
-        {board.truncated && (
+        {board.isTruncated && (
           <p role="status" className="record-notice">
             Showing the first 1,000 deals. Narrow the search or owner filter to
             see the rest.
@@ -389,7 +389,7 @@ export function DealsWorkspace({
           members={members}
           error={saveError}
           footerActions={actions}
-          onSave={save}
+          onSave={handleSave}
           onClose={() => setEditing(null)}
         />
       )}

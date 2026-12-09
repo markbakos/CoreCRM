@@ -21,7 +21,7 @@ export function GeneralSettings({
   const [name, setName] = useState(settings.name);
   const [currency, setCurrency] = useState(settings.defaultCurrency);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
   const { isPending, submit } = useAsyncSubmit();
   const isDirty =
     name !== settings.name || currency !== settings.defaultCurrency;
@@ -32,7 +32,7 @@ export function GeneralSettings({
       onSubmit={async (event) => {
         event.preventDefault();
         setError(null);
-        setSaved(false);
+        setIsSaved(false);
         const done = await submit(async () => {
           try {
             await api.updateSettings({
@@ -48,7 +48,7 @@ export function GeneralSettings({
           }
         });
         if (done) {
-          setSaved(true);
+          setIsSaved(true);
           onSaved();
         }
       }}
@@ -83,7 +83,7 @@ export function GeneralSettings({
           {error}
         </p>
       )}
-      {saved && !isDirty && <p role="status">Settings saved.</p>}
+      {isSaved && !isDirty && <p role="status">Settings saved.</p>}
       {canEdit && (
         <div className="settings-actions">
           <Button

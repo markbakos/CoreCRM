@@ -2,13 +2,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDebouncedValue } from "../../shared/hooks/useDebouncedValue";
 import type { DealFilters, DealsApi } from "./api";
 import { moveDealInList, type Deal, type DealMove } from "./model";
-import { messageOf, useWorkspaceSetup } from "./useWorkspaceSetup";
+import { messageOf } from "../../shared/hooks/useLoad";
+import { useWorkspaceSetup } from "./useWorkspaceSetup";
 
 type BoardNotice = { kind: "info" | "error"; text: string };
 
 export function useDealBoard(api: DealsApi) {
   const { setup, reload: reloadSetup } = useWorkspaceSetup(api);
-  const [pipelineId, setPipelineId] = useState<string | null>(null);
+  const [selectedPipelineId, setSelectedPipelineId] = useState<string | null>(
+    null,
+  );
+  const pipelines = setup.status === "ready" ? setup.value.pipelines : [];
+  const pipelineId =
+    pipelines.find((item) => item.id === selectedPipelineId)?.id ??
+    pipelines[0]?.id ??
+    null;
   const [filters, setFilters] = useState<DealFilters>({
     q: "",
     ownerId: "",
@@ -20,7 +28,7 @@ export function useDealBoard(api: DealsApi) {
     "loading",
   );
   const [dealsError, setDealsError] = useState("");
-  const [truncated, setTruncated] = useState(false);
+  const [isTruncated, setIsTruncated] = useState(false);
   const [dealsRevision, setDealsRevision] = useState(0);
   const [notice, setNotice] = useState<BoardNotice | null>(null);
   const dealsRef = useRef<Deal[]>([]);
@@ -30,17 +38,6 @@ export function useDealBoard(api: DealsApi) {
     dealsRef.current = next;
     setDeals(next);
   }, []);
-
-  useEffect(() => {
-    if (setup.status !== "ready") return;
-    const { pipelines } = setup.value;
-    setPipelineId(
-      (current) =>
-        pipelines.find((item) => item.id === current)?.id ??
-        pipelines[0]?.id ??
-        null,
-    );
-  }, [setup]);
 
   useEffect(() => {
     if (!pipelineId) return;
@@ -57,7 +54,7 @@ export function useDealBoard(api: DealsApi) {
         (result) => {
           if (controller.signal.aborted) return;
           commit(result.items);
-          setTruncated(result.truncated);
+          setIsTruncated(result.truncated);
           setDealsState("ready");
         },
         (error: unknown) => {
@@ -81,7 +78,7 @@ export function useDealBoard(api: DealsApi) {
     (id: string) => {
       commit([]);
       setDealsState("loading");
-      setPipelineId(id);
+      setSelectedPipelineId(id);
     },
     [commit],
   );
@@ -141,7 +138,7 @@ export function useDealBoard(api: DealsApi) {
     deals,
     dealsState,
     dealsError,
-    truncated,
+    isTruncated,
     notice,
     setNotice,
     moveDeal,

@@ -61,13 +61,13 @@ export function RelationshipWorkspace({
   const page = useCursorPage<CompanyRecord | ContactRecord>(key, load);
   const [editing, setEditing] = useState<Editable | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [isSignInNeeded, setIsSignInNeeded] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
   const [notice, setNotice] = useState("");
   const title = resource === "companies" ? "Companies" : "Contacts";
   function open(record: CompanyRecord | ContactRecord) {
     setSaveError(null);
-    setNeedsSignIn(false);
+    setIsSignInNeeded(false);
     setHasConflict(false);
     setEditing(
       "domain" in record
@@ -82,7 +82,7 @@ export function RelationshipWorkspace({
   }
   function create() {
     setSaveError(null);
-    setNeedsSignIn(false);
+    setIsSignInNeeded(false);
     setHasConflict(false);
     const id = crypto.randomUUID();
     setEditing(
@@ -134,9 +134,9 @@ export function RelationshipWorkspace({
       );
     }
   }
-  async function save(action: () => Promise<unknown>) {
+  async function handleSave(action: () => Promise<unknown>) {
     setSaveError(null);
-    setNeedsSignIn(false);
+    setIsSignInNeeded(false);
     setHasConflict(false);
     try {
       await action();
@@ -147,7 +147,7 @@ export function RelationshipWorkspace({
       setSaveError(
         error instanceof Error ? error.message : "Could not save. Try again.",
       );
-      setNeedsSignIn(error instanceof RequestError && error.status === 401);
+      setIsSignInNeeded(error instanceof RequestError && error.status === 401);
       setHasConflict(error instanceof RequestError && error.status === 409);
       return false;
     }
@@ -340,11 +340,11 @@ export function RelationshipWorkspace({
           relatedDeals={0}
           error={saveError}
           onSave={(company) =>
-            save(() => saveCompany(workspaceId, company, editing.version))
+            handleSave(() => saveCompany(workspaceId, company, editing.version))
           }
           onClose={() => setEditing(null)}
           footerActions={
-            needsSignIn ? reauthentication : conflictActions || undefined
+            isSignInNeeded ? reauthentication : conflictActions || undefined
           }
         />
       )}
@@ -357,14 +357,14 @@ export function RelationshipWorkspace({
           relatedDeals={0}
           error={saveError}
           onSave={(contact) =>
-            save(() => saveContact(workspaceId, contact, editing.version))
+            handleSave(() => saveContact(workspaceId, contact, editing.version))
           }
           onClose={() => setEditing(null)}
           renderCompanyField={(props) => (
             <CompanyPicker {...props} workspaceId={workspaceId} />
           )}
           footerActions={
-            needsSignIn ? reauthentication : conflictActions || undefined
+            isSignInNeeded ? reauthentication : conflictActions || undefined
           }
         />
       )}

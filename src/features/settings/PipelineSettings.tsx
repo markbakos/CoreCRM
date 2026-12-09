@@ -81,7 +81,7 @@ function PipelineEditor({
   const [name, setName] = useState(pipeline.name);
   const [rows, setRows] = useState<Row[]>(initialRows);
   const [error, setError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
+  const [hasConflict, setHasConflict] = useState(false);
   const [newName, setNewName] = useState("");
   const { isPending, submit } = useAsyncSubmit();
   const isDirty =
@@ -101,7 +101,7 @@ function PipelineEditor({
   }
   async function run(action: () => Promise<unknown>, success?: () => void) {
     setError(null);
-    setConflict(false);
+    setHasConflict(false);
     return submit(async () => {
       try {
         await action();
@@ -112,7 +112,9 @@ function PipelineEditor({
         setError(
           failure instanceof Error ? failure.message : "Could not save.",
         );
-        setConflict(failure instanceof RequestError && failure.status === 409);
+        setHasConflict(
+          failure instanceof RequestError && failure.status === 409,
+        );
         return false;
       }
     });
@@ -269,7 +271,7 @@ function PipelineEditor({
             >
               Discard changes
             </Button>
-            {conflict && (
+            {hasConflict && (
               <Button onClick={onChanged}>Load latest version</Button>
             )}
             {pipelines.length > 1 && (

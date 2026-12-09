@@ -9,10 +9,10 @@ export default function BrowserDataPanel() {
     kind: "ok" | "error";
     text: string;
   } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
 
   async function run(work: () => Promise<string | void>) {
-    setBusy(true);
+    setIsBusy(true);
     setMessage(null);
     try {
       const done = await work();
@@ -23,7 +23,7 @@ export default function BrowserDataPanel() {
         text: error instanceof Error ? error.message : "That did not work.",
       });
     } finally {
-      setBusy(false);
+      setIsBusy(false);
     }
   }
 
@@ -49,7 +49,7 @@ export default function BrowserDataPanel() {
       )}
       <div className="settings-actions">
         <Button
-          disabled={busy}
+          disabled={isBusy}
           onClick={() =>
             void run(async () => {
               saveFile(
@@ -68,7 +68,7 @@ export default function BrowserDataPanel() {
             type="file"
             accept=".gz,.tgz,application/gzip"
             className="sr-only"
-            disabled={busy}
+            disabled={isBusy}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
@@ -87,7 +87,7 @@ export default function BrowserDataPanel() {
           />
         </label>
         <Button
-          disabled={busy}
+          disabled={isBusy}
           onClick={() => {
             if (
               !window.confirm(

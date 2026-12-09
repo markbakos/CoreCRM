@@ -20,19 +20,19 @@ export function CompanyPicker({
   const [looked, setLooked] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const [lookupFailed, setLookupFailed] = useState(false);
+  const [hasLookupFailed, setHasLookupFailed] = useState(false);
   const hasName = !!value && !!knownName;
   useEffect(() => {
     if (!value || hasName) return;
     const controller = new AbortController();
-    setLookupFailed(false);
+    setHasLookupFailed(false);
     void getCompany(workspaceId, value, controller.signal).then(
       (item) => {
         if (!controller.signal.aborted)
           setLooked({ id: item.id, name: item.name });
       },
       () => {
-        if (!controller.signal.aborted) setLookupFailed(true);
+        if (!controller.signal.aborted) setHasLookupFailed(true);
       },
     );
     return () => controller.abort();
@@ -55,7 +55,7 @@ export function CompanyPicker({
       searchPlaceholder="Search companies…"
       emptyMessage="No matching companies."
       selected={value ? { id: value, name } : null}
-      lookupFailed={lookupFailed}
+      hasLookupFailed={hasLookupFailed}
       load={load}
       disabled={disabled}
       onChange={(item) => onChange(item?.id ?? null, item)}

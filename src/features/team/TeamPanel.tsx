@@ -70,7 +70,7 @@ export function TeamPanel({
       currentRole === "owner" ||
       (currentRole === "admin" && member.role === "member"));
 
-  async function changeRole(member: TeamMember, role: InviteRole) {
+  async function handleChangeRole(member: TeamMember, role: InviteRole) {
     setMessage(null);
     try {
       await api.changeRole(member.userId, role);
@@ -128,7 +128,7 @@ export function TeamPanel({
                         aria-label={`Role for ${member.name}`}
                         value={member.role}
                         onChange={(event) =>
-                          void changeRole(
+                          void handleChangeRole(
                             member,
                             event.target.value === "admin" ? "admin" : "member",
                           )

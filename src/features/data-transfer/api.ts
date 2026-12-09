@@ -44,5 +44,15 @@ export function submitImport(
   );
 }
 
-export const exportUrl = (workspaceId: string, kind: ImportKind) =>
-  `/api/workspaces/${workspaceId}/exports/${kind}`;
+/** Fetches a CSV export of every company or contact, archived ones included. */
+export async function fetchExport(workspaceId: string, kind: ImportKind) {
+  const response = await fetch(
+    `/api/workspaces/${workspaceId}/exports/${kind}`,
+    {
+      credentials: "same-origin",
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw new Error("The export could not be created.");
+  return response.blob();
+}

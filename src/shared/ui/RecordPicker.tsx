@@ -15,7 +15,7 @@ type RecordPickerProps<T extends PickerOption> = {
   emptyMessage: string;
   // The currently chosen record. A pending name shows while it is being looked up.
   selected: { id: string; name: string | null } | null;
-  lookupFailed?: boolean;
+  hasLookupFailed?: boolean;
   load: (
     query: string,
     after: string | null,
@@ -31,7 +31,7 @@ export function RecordPicker<T extends PickerOption>({
   searchPlaceholder,
   emptyMessage,
   selected,
-  lookupFailed = false,
+  hasLookupFailed = false,
   load,
   onChange,
   disabled = false,
@@ -53,7 +53,7 @@ export function RecordPicker<T extends PickerOption>({
   const page = useCursorPage(`${search}:${isOpen}`, loadPage);
   const triggerLabel = selected
     ? (selected.name ??
-      (lookupFailed ? `${label} unavailable` : `Loading ${noun}…`))
+      (hasLookupFailed ? `${label} unavailable` : `Loading ${noun}…`))
     : noneLabel;
   function choose(item: T | null) {
     onChange(item);
@@ -74,7 +74,7 @@ export function RecordPicker<T extends PickerOption>({
           {triggerLabel}
         </Button>
       </FormField>
-      {lookupFailed && selected && (
+      {hasLookupFailed && selected && (
         <p className="error" role="alert">
           Could not load the linked {noun}. You can keep the current link or
           choose another one.

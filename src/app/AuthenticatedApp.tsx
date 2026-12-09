@@ -51,7 +51,7 @@ function SignedInWorkspace({
     () => (workspace ? createServerDealsApi(workspace.id) : null),
     [workspace],
   );
-  const [reauthenticate, setReauthenticate] = useState(false);
+  const [isReauthenticating, setIsReauthenticating] = useState(false);
   const [progressRevision, setProgressRevision] = useState(0);
   const {
     isSigningOut,
@@ -109,7 +109,7 @@ function SignedInWorkspace({
               workspaceId={workspace.id}
               currentUserId={session.user.id}
               api={dealsApi}
-              onReauthenticate={() => setReauthenticate(true)}
+              onReauthenticate={() => setIsReauthenticating(true)}
               onDealSaved={() => setProgressRevision((value) => value + 1)}
               banner={
                 <GettingStarted
@@ -161,20 +161,20 @@ function SignedInWorkspace({
               resource={page}
               filters={filters}
               onFiltersChange={handleFiltersChange}
-              onReauthenticate={() => setReauthenticate(true)}
+              onReauthenticate={() => setIsReauthenticating(true)}
             />
           )}
         </main>
       </WorkspaceShell>
-      {reauthenticate && (
+      {isReauthenticating && (
         <EditorDialog
           title="Sign in again"
           isDirty={false}
-          onClose={() => setReauthenticate(false)}
+          onClose={() => setIsReauthenticating(false)}
         >
           <SignInForm
             email={session.user.email}
-            onSignedIn={() => setReauthenticate(false)}
+            onSignedIn={() => setIsReauthenticating(false)}
           />
         </EditorDialog>
       )}

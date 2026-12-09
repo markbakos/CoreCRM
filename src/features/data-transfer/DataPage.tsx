@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../shared/ui/Button";
 import { saveFile } from "../../shared/lib/saveFile";
 import { PageHeading } from "../../shared/ui/PageHeading";
-import { exportUrl } from "./api";
+import { fetchExport } from "./api";
 import { ImportWizard } from "./ImportWizard";
 
 type DataPageProps = {
@@ -20,15 +20,10 @@ export function DataPage({
 }: DataPageProps) {
   const [exportError, setExportError] = useState<string | null>(null);
 
-  async function download(kind: "companies" | "contacts") {
+  async function handleDownload(kind: "companies" | "contacts") {
     setExportError(null);
     try {
-      const response = await fetch(exportUrl(workspaceId, kind), {
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error();
-      saveFile(await response.blob(), `${kind}.csv`);
+      saveFile(await fetchExport(workspaceId, kind), `${kind}.csv`);
     } catch {
       setExportError("The export could not be created. Try again.");
     }
@@ -58,10 +53,10 @@ export function DataPage({
             </p>
           )}
           <div className="settings-actions">
-            <Button onClick={() => void download("companies")}>
+            <Button onClick={() => void handleDownload("companies")}>
               Download companies
             </Button>
-            <Button onClick={() => void download("contacts")}>
+            <Button onClick={() => void handleDownload("contacts")}>
               Download contacts
             </Button>
           </div>
