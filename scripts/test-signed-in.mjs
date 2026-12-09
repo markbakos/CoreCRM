@@ -343,6 +343,7 @@ try {
     await page.screenshot({
       path: join(process.env.SCREENSHOT_DIR, "contacts-desktop.png"),
     });
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Sign in to CoreCRM" }),
@@ -355,7 +356,7 @@ try {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Sign out", exact: true }),
+    page.getByRole("button", { name: "Account menu" }),
   ).toBeVisible();
   await page.context().clearCookies();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));

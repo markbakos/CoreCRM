@@ -11,6 +11,7 @@ try {
   const owner = await harness.newPage();
   await harness.signIn(owner, "owner@example.test");
   const go = async (page, name) => {
+    await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("link", { name, exact: true }).click();
   };
   const settingsTab = async (page, name) => {
@@ -119,7 +120,9 @@ try {
   await expect(
     sam.getByRole("heading", { name: "Pipeline", exact: true }),
   ).toBeVisible();
-  await expect(sam.locator(".profile")).toContainText("Sam Seller");
+  await expect(sam.getByRole("button", { name: "Account menu" })).toContainText(
+    "Sam Seller",
+  );
   const reused = await harness.newPage();
   await reused.goto(link);
   await expect(

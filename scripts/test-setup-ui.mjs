@@ -48,7 +48,9 @@ try {
   await expect(
     page.getByRole("region", { name: "Lead", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".profile")).toContainText("Nora Founder");
+  await expect(
+    page.getByRole("button", { name: "Account menu" }),
+  ).toContainText("Nora Founder");
 
   // Getting-started checklist: derived from real data, hideable, remembered.
   const panel = page.getByRole("region", { name: "Getting started" });
@@ -70,6 +72,7 @@ try {
   ).toHaveCount(0);
 
   // After setup the entry point is a plain sign-in, never setup again.
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Sign in to CoreCRM" }),

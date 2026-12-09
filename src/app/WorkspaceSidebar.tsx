@@ -4,12 +4,13 @@ import {
   Building2,
   Columns3,
   Layers2,
+  LogOut,
   Settings as SettingsIcon,
   Users,
 } from "lucide-react";
 import type { Session } from "../features/auth";
 import { Avatar } from "../shared/ui/Avatar";
-import { Button } from "../shared/ui/Button";
+import { ActionMenu } from "../shared/ui/ActionMenu";
 import { isLocalMode } from "../shared/lib/appMode";
 import type { WorkspacePage } from "./workspaceRoute";
 
@@ -20,19 +21,16 @@ function NavLink({
   current,
   workspaceId,
   icon,
-  className,
   children,
 }: {
   page: WorkspacePage;
   current: WorkspacePage;
   workspaceId: string;
   icon: ReactNode;
-  className?: string;
   children: ReactNode;
 }) {
   return (
     <a
-      className={className}
       href={`#${page}?workspace=${workspaceId}`}
       aria-current={page === current ? "page" : undefined}
     >
@@ -106,41 +104,51 @@ export function WorkspaceSidebar({
         </NavLink>
       </nav>
       <div className="sidebar-bottom">
-        <NavLink
-          page="data"
-          icon={<ArrowUpDown size={18} />}
-          className="sidebar-link"
-          {...link}
-        >
-          Import and export
-        </NavLink>
-        <NavLink
-          page="settings"
-          icon={<SettingsIcon size={18} />}
-          className="sidebar-link"
-          {...link}
-        >
-          Settings
-        </NavLink>
-        {isLocalMode ? (
+        {isLocalMode && (
           <p className="local-note">
             <strong>Saved in this browser only.</strong> Back it up from{" "}
             <a href={`#data?workspace=${workspace.id}`}>Import and export</a>.
           </p>
-        ) : (
-          <>
-            <Button onClick={onSignOut} disabled={isSigningOut}>
-              {isSigningOut ? "Signing out…" : "Sign out"}
-            </Button>
-            <div className="profile">
-              <Avatar name={session.user.name} className="profile-avatar" />
-              <span>
-                {session.user.name}
-                <small>{session.user.email}</small>
-              </span>
-            </div>
-          </>
         )}
+        <ActionMenu
+          label="Account menu"
+          trigger={
+            <>
+              <Avatar name={session.user.name} className="profile-avatar" />
+              <span className="profile-name">
+                {session.user.name}
+                <small>
+                  {isLocalMode ? "This browser" : session.user.email}
+                </small>
+              </span>
+            </>
+          }
+          items={[
+            {
+              id: "data",
+              label: "Import and export",
+              icon: <ArrowUpDown size={16} aria-hidden="true" />,
+              href: `#data?workspace=${workspace.id}`,
+            },
+            {
+              id: "settings",
+              label: "Settings",
+              icon: <SettingsIcon size={16} aria-hidden="true" />,
+              href: `#settings?workspace=${workspace.id}`,
+            },
+            ...(isLocalMode
+              ? []
+              : [
+                  {
+                    id: "sign-out",
+                    label: isSigningOut ? "Signing out…" : "Sign out",
+                    icon: <LogOut size={16} aria-hidden="true" />,
+                    onSelect: onSignOut,
+                    isDisabled: isSigningOut,
+                  },
+                ]),
+          ]}
+        />
       </div>
     </>
   );

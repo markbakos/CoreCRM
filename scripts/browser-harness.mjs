@@ -93,7 +93,7 @@ export async function startHarness({
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await expect(
-        page.getByRole("button", { name: "Sign out", exact: true }),
+        page.getByRole("button", { name: "Account menu" }),
       ).toBeVisible();
     }
     async function addMember(email, name, role = "member") {

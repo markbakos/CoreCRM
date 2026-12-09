@@ -27,6 +27,7 @@ import { useDealBoard } from "./useDealBoard";
 import { Notice, StatusMessage } from "../../shared/ui/Notice";
 import { EmptyState, ErrorState } from "../../shared/ui/EmptyState";
 import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
+import { CheckboxMenu } from "../../shared/ui/CheckboxMenu";
 import { CheckboxField, InlineField } from "../../shared/ui/ToolbarFields";
 
 type Editing =
@@ -53,7 +54,8 @@ export function DealsWorkspace({
 }: DealsWorkspaceProps) {
   const board = useDealBoard(api);
   const [view, setView] = useState<"board" | "table">("board");
-  const [showClosed, setShowClosed] = useState(false);
+  // Per-stage choices the user made; stages without one follow the default (open stages shown).
+  const [stageChoices, setStageChoices] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<Editing | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [failure, setFailure] = useState<number | null>(null);
@@ -80,9 +82,9 @@ export function DealsWorkspace({
     );
 
   const stages = [...pipeline.stages].sort((a, b) => a.position - b.position);
-  const visibleStages = stages.filter(
-    (stage) => showClosed || stage.kind === "open",
-  );
+  const isStageShown = (stage: (typeof stages)[number]) =>
+    stageChoices[stage.id] ?? stage.kind === "open";
+  const visibleStages = stages.filter(isStageShown);
   const visibleIds = new Set(visibleStages.map((stage) => stage.id));
   const shown = board.deals.filter((deal) => visibleIds.has(deal.stageId));
   const stageName = (id: string) =>
@@ -247,10 +249,19 @@ export function DealsWorkspace({
           </div>
         </div>
         <div className="results-line">
-          <CheckboxField
-            label="Include won & lost"
-            checked={showClosed}
-            onChange={(event) => setShowClosed(event.target.checked)}
+          <CheckboxMenu
+            label="Stages"
+            options={stages.map(({ id, name }) => ({ id, label: name }))}
+            selectedIds={new Set(visibleStages.map((stage) => stage.id))}
+            onToggle={(id, isSelected) =>
+              setStageChoices({ ...stageChoices, [id]: isSelected })
+            }
+            onSelectAll={() =>
+              setStageChoices(
+                Object.fromEntries(stages.map((stage) => [stage.id, true])),
+              )
+            }
+            onReset={() => setStageChoices({})}
           />
           <CheckboxField
             label="Include archived"

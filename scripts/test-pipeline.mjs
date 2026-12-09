@@ -187,7 +187,8 @@ try {
   await closing.getByLabel("Destination stage").selectOption({ label: "Won" });
   await closing.getByRole("button", { name: "Move deal", exact: true }).click();
   await expect(card("Won", "Retry deal")).toHaveCount(0);
-  await page.getByLabel("Include won & lost").check();
+  await page.getByRole("button", { name: /^Stages/ }).click();
+  await page.getByRole("dialog", { name: "Stages" }).getByLabel("Won").check();
   await expect(card("Won", "Retry deal")).toBeVisible();
   await card("Qualified", "Dollar deal").click();
   editor = page.getByRole("dialog", { name: "Dollar deal", exact: true });

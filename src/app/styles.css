@@ -96,18 +96,14 @@
   background: transparent;
   color: var(--muted);
 }
-.profile {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  border-top: 1px solid var(--line);
-  padding: var(--space-4) var(--space-2) 0;
-  margin-top: var(--space-3);
+.profile-name {
+  display: grid;
+  min-width: 0;
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
-.profile small {
-  font-size: var(--text-sm);
-  margin-top: var(--space-1);
+.profile-name small {
+  color: var(--muted);
 }
 .avatar {
   display: grid;
@@ -959,25 +955,6 @@
 }
 .editor-body > .auth-form {
   padding: var(--space-5);
-}
-.sidebar-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3);
-  min-height: var(--control-lg);
-  color: var(--text-secondary);
-  border-radius: var(--radius-md);
-  text-decoration: none;
-}
-.sidebar-link:hover {
-  background: var(--surface-pressed);
-  color: var(--text);
-}
-.sidebar-link[aria-current] {
-  background: var(--surface-active);
-  color: var(--text-heading);
-  font-weight: var(--weight-semibold);
 }
 .getting-started {
   display: flex;

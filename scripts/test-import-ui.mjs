@@ -8,6 +8,7 @@ try {
   const { admin, errors } = harness;
   const page = await harness.newPage();
   await harness.signIn(page, "owner@example.test");
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page
     .getByRole("link", { name: "Import and export", exact: true })
     .click();
@@ -119,6 +120,7 @@ try {
   ).toContainText("2 of 4 done");
 
   // Export round trip.
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page
     .getByRole("link", { name: "Import and export", exact: true })
     .click();

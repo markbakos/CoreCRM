@@ -115,6 +115,7 @@ try {
   ).toContainText("£1,200");
 
   // No team features without accounts.
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(
     page
@@ -123,8 +124,10 @@ try {
   ).toHaveText(["General", "Pipelines"]);
 
   // Import a spreadsheet, then export it again.
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page
-    .locator("a.sidebar-link", { hasText: "Import and export" })
+    .getByRole("dialog", { name: "Account menu" })
+    .getByRole("link", { name: "Import and export" })
     .click();
   await page.getByLabel("CSV file").setInputFiles({
     name: "people.csv",
