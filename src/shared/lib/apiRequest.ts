@@ -11,11 +11,16 @@ export class RequestError extends Error {
 export type ApiRequestOptions = Omit<
   RequestInit,
   "body" | "headers" | "credentials" | "cache"
-> & { body?: unknown };
+> & {
+  body?: unknown;
+  // Use the server's own message for rule violations (never for sign-in expiry).
+  // Only enable for endpoints whose messages are written for people.
+  trustServerMessage?: boolean;
+};
 export async function apiRequest<T>(
   path: string,
   schema: z.ZodType<T>,
-  { body, ...options }: ApiRequestOptions = {},
+  { body, trustServerMessage = false, ...options }: ApiRequestOptions = {},
 ): Promise<T> {
   if (!path.startsWith("/api/"))
     throw new Error("Expected an application API path.");
@@ -49,9 +54,26 @@ export async function apiRequest<T>(
       409: "This record changed. Your draft is preserved. Load the latest version to review it before saving again.",
       429: "Too many attempts. Wait a minute before trying again.",
     };
+    let serverMessage: string | undefined;
+    if (trustServerMessage && response.status !== 401) {
+      try {
+        const detail: unknown = await response.json();
+        if (
+          typeof detail === "object" &&
+          detail !== null &&
+          "message" in detail &&
+          typeof detail.message === "string" &&
+          detail.message.length <= 300
+        )
+          serverMessage = detail.message;
+      } catch {
+        // Fall back to the generic message.
+      }
+    }
     throw new RequestError(
       response.status,
-      messages[response.status] ??
+      serverMessage ??
+        messages[response.status] ??
         "The request could not be completed. Try again.",
     );
   }

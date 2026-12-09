@@ -85,11 +85,13 @@ export function createServerDealsApi(workspaceId: string): DealsApi {
       apiRequest(`${base}/pipelines`, items(pipelineSchema), { signal }),
     createPipeline: (name) =>
       apiRequest(`${base}/pipelines`, pipelineSchema, {
+        trustServerMessage: true,
         method: "POST",
         body: { name },
       }),
     updatePipeline: (id, body) =>
       apiRequest(`${base}/pipelines/${id}`, pipelineSchema, {
+        trustServerMessage: true,
         method: "PUT",
         body,
       }),

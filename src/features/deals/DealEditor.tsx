@@ -10,7 +10,7 @@ import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { CompanyPicker } from "../relationships/CompanyPicker";
 import { ContactPicker } from "../relationships/ContactPicker";
 import type { DealFields } from "./api";
-import { CurrencySelect } from "./CurrencySelect";
+import { CurrencySelect } from "../../shared/ui/CurrencySelect";
 import {
   amountToText,
   parseAmount,

@@ -1,0 +1,115 @@
+import { useState } from "react";
+import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
+import { Button } from "../../shared/ui/Button";
+import { FormField } from "../../shared/ui/FormField";
+import type { CreatedInvitation, InviteRole, TeamApi } from "./api";
+
+export type InviteFormProps = {
+  api: TeamApi;
+  onInvited: () => void;
+};
+
+export function InviteForm({ api, onInvited }: InviteFormProps) {
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<InviteRole>("member");
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedInvitation | null>(null);
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  const { isPending, submit } = useAsyncSubmit();
+
+  async function copy(link: string) {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied("yes");
+    } catch {
+      setCopied("no");
+    }
+  }
+
+  return (
+    <section aria-labelledby="invite-heading" className="settings-block">
+      <h3 id="invite-heading">Invite someone</h3>
+      <form
+        className="settings-inline"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setError(null);
+          setCreated(null);
+          setCopied(null);
+          await submit(async () => {
+            try {
+              const invitation = await api.invite(email.trim(), role);
+              setCreated(invitation);
+              setEmail("");
+              onInvited();
+              return true;
+            } catch (failure) {
+              setError(
+                failure instanceof Error
+                  ? failure.message
+                  : "Could not create the invitation.",
+              );
+              return false;
+            }
+          });
+        }}
+      >
+        <FormField label="Email address">
+          <input
+            required
+            type="email"
+            maxLength={254}
+            autoComplete="off"
+            disabled={isPending}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </FormField>
+        <FormField label="Role">
+          <select
+            disabled={isPending}
+            value={role}
+            onChange={(event) =>
+              setRole(event.target.value === "admin" ? "admin" : "member")
+            }
+          >
+            <option value="member">Member</option>
+            <option value="admin">Admin</option>
+          </select>
+        </FormField>
+        <Button variant="primary" type="submit" disabled={isPending || !email}>
+          {isPending ? "Creating…" : "Create invitation link"}
+        </Button>
+      </form>
+      <p className="field-hint">
+        Members work with companies, contacts and deals. Admins also manage
+        pipelines, settings and the team. The link only works for this email
+        address, once, for seven days.
+      </p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {created && (
+        <div role="status" className="invite-result">
+          <p>
+            Invitation for <strong>{created.email}</strong> is ready. Share this
+            link privately; it is shown only now.
+          </p>
+          <input
+            readOnly
+            aria-label="Invitation link"
+            value={created.link}
+            onFocus={(event) => event.target.select()}
+          />
+          <Button onClick={() => void copy(created.link)}>Copy link</Button>
+          {copied === "yes" && <span> Copied.</span>}
+          {copied === "no" && (
+            <span> Copy failed. Select the link and copy it manually.</span>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

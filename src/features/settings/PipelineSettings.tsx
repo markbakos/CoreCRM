@@ -1,0 +1,339 @@
+import { useState } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
+import { useUnsavedGuard } from "../../shared/hooks/useUnsavedGuard";
+import { RequestError } from "../../shared/lib/apiRequest";
+import { Button, IconButton } from "../../shared/ui/Button";
+import { FormField } from "../../shared/ui/FormField";
+import type { DealsApi, Pipeline, StageDraft } from "../deals";
+
+type Row = StageDraft & { key: string };
+const kinds = [
+  { value: "open", label: "Open" },
+  { value: "won", label: "Won" },
+  { value: "lost", label: "Lost" },
+] as const;
+
+function toRows(pipeline: Pipeline): Row[] {
+  return [...pipeline.stages]
+    .sort((a, b) => a.position - b.position)
+    .map((stage) => ({
+      key: stage.id,
+      id: stage.id,
+      name: stage.name,
+      kind: stage.kind,
+    }));
+}
+function rowsFingerprint(name: string, rows: readonly Row[]) {
+  return JSON.stringify([
+    name,
+    rows.map(({ id, name, kind }) => [id, name, kind]),
+  ]);
+}
+
+export type PipelineSettingsProps = {
+  api: DealsApi;
+  pipelines: readonly Pipeline[];
+  canEdit: boolean;
+  onChanged: () => void;
+};
+
+export function PipelineSettings({
+  api,
+  pipelines,
+  canEdit,
+  onChanged,
+}: PipelineSettingsProps) {
+  const [selectedId, setSelectedId] = useState(pipelines[0]?.id ?? "");
+  const pipeline =
+    pipelines.find((item) => item.id === selectedId) ?? pipelines[0];
+  if (!pipeline)
+    return (
+      <p className="list-message">
+        No active pipeline. Create one below to start tracking deals.
+      </p>
+    );
+  return (
+    <PipelineEditor
+      key={`${pipeline.id}:${pipeline.version}`}
+      api={api}
+      pipeline={pipeline}
+      pipelines={pipelines}
+      canEdit={canEdit}
+      onSelect={setSelectedId}
+      onChanged={onChanged}
+    />
+  );
+}
+
+function PipelineEditor({
+  api,
+  pipeline,
+  pipelines,
+  canEdit,
+  onSelect,
+  onChanged,
+}: Omit<PipelineSettingsProps, never> & {
+  pipeline: Pipeline;
+  onSelect: (id: string) => void;
+}) {
+  const initialRows = toRows(pipeline);
+  const [name, setName] = useState(pipeline.name);
+  const [rows, setRows] = useState<Row[]>(initialRows);
+  const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [newName, setNewName] = useState("");
+  const { isPending, submit } = useAsyncSubmit();
+  const isDirty =
+    rowsFingerprint(name, rows) !== rowsFingerprint(pipeline.name, initialRows);
+  useUnsavedGuard(isDirty, isPending);
+
+  function move(index: number, by: -1 | 1) {
+    const next = [...rows];
+    const target = index + by;
+    const [row] = next.splice(index, 1);
+    if (!row || target < 0 || target > rows.length - 1) return;
+    next.splice(target, 0, row);
+    setRows(next);
+  }
+  function update(index: number, change: Partial<StageDraft>) {
+    setRows(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  }
+  async function run(action: () => Promise<unknown>, success?: () => void) {
+    setError(null);
+    setConflict(false);
+    return submit(async () => {
+      try {
+        await action();
+        success?.();
+        onChanged();
+        return true;
+      } catch (failure) {
+        setError(
+          failure instanceof Error ? failure.message : "Could not save.",
+        );
+        setConflict(failure instanceof RequestError && failure.status === 409);
+        return false;
+      }
+    });
+  }
+  const validation = !rows.length
+    ? "Add at least one stage."
+    : !rows.some((row) => row.kind === "open")
+      ? "Keep at least one open stage."
+      : rows.some((row) => !row.name.trim())
+        ? "Every stage needs a name."
+        : new Set(rows.map((row) => row.name.trim().toLowerCase())).size !==
+            rows.length
+          ? "Stage names must be different."
+          : null;
+
+  return (
+    <div className="settings-form">
+      <h2>Pipelines</h2>
+      {pipelines.length > 1 && (
+        <FormField label="Pipeline">
+          <select
+            disabled={isPending}
+            value={pipeline.id}
+            onChange={(event) => {
+              if (!isDirty || window.confirm("Discard unsaved changes?"))
+                onSelect(event.target.value);
+            }}
+          >
+            {pipelines.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      )}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (validation) return setError(validation);
+          void run(() =>
+            api.updatePipeline(pipeline.id, {
+              name: name.trim(),
+              archivedAt: null,
+              expectedVersion: pipeline.version,
+              stages: rows.map(({ id, name, kind }) => ({
+                ...(id ? { id } : {}),
+                name: name.trim(),
+                kind,
+              })),
+            }),
+          );
+        }}
+      >
+        <FormField label="Pipeline name">
+          <input
+            required
+            maxLength={100}
+            disabled={!canEdit || isPending}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </FormField>
+        <fieldset className="stage-editor" disabled={!canEdit || isPending}>
+          <legend>Stages, in order</legend>
+          <ol>
+            {rows.map((row, index) => (
+              <li key={row.key}>
+                <input
+                  aria-label={`Stage ${index + 1} name`}
+                  required
+                  maxLength={60}
+                  value={row.name}
+                  onChange={(event) =>
+                    update(index, { name: event.target.value })
+                  }
+                />
+                <select
+                  aria-label={`Stage ${index + 1} type`}
+                  value={row.kind}
+                  onChange={(event) =>
+                    update(index, {
+                      kind: kinds.find(
+                        (kind) => kind.value === event.target.value,
+                      )?.value,
+                    })
+                  }
+                >
+                  {kinds.map((kind) => (
+                    <option key={kind.value} value={kind.value}>
+                      {kind.label}
+                    </option>
+                  ))}
+                </select>
+                <IconButton
+                  aria-label={`Move ${row.name || `stage ${index + 1}`} up`}
+                  disabled={index === 0}
+                  onClick={() => move(index, -1)}
+                >
+                  <ArrowUp size={14} aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  aria-label={`Move ${row.name || `stage ${index + 1}`} down`}
+                  disabled={index === rows.length - 1}
+                  onClick={() => move(index, 1)}
+                >
+                  <ArrowDown size={14} aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  aria-label={`Remove ${row.name || `stage ${index + 1}`}`}
+                  onClick={() => setRows(rows.filter((_, i) => i !== index))}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </IconButton>
+              </li>
+            ))}
+          </ol>
+          <Button
+            onClick={() =>
+              setRows([
+                ...rows,
+                { key: crypto.randomUUID(), name: "", kind: "open" },
+              ])
+            }
+          >
+            <Plus size={14} aria-hidden="true" /> Add stage
+          </Button>
+          <p className="field-hint">
+            Won and lost stages close a deal. A stage that still holds deals
+            cannot be removed; move those deals first.
+          </p>
+        </fieldset>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {canEdit ? (
+          <div className="settings-actions">
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={!isDirty || isPending}
+            >
+              {isPending ? "Saving…" : "Save pipeline"}
+            </Button>
+            <Button
+              disabled={!isDirty || isPending}
+              onClick={() => {
+                setName(pipeline.name);
+                setRows(toRows(pipeline));
+                setError(null);
+              }}
+            >
+              Discard changes
+            </Button>
+            {conflict && (
+              <Button onClick={onChanged}>Load latest version</Button>
+            )}
+            {pipelines.length > 1 && (
+              <Button
+                disabled={isPending || isDirty}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Archive ${pipeline.name}? Its deals stay saved but it disappears from the pipeline view.`,
+                    )
+                  )
+                    void run(
+                      () =>
+                        api.updatePipeline(pipeline.id, {
+                          name: pipeline.name,
+                          archivedAt: new Date().toISOString(),
+                          expectedVersion: pipeline.version,
+                          stages: toRows(pipeline).map(
+                            ({ id, name, kind }) => ({
+                              ...(id ? { id } : {}),
+                              name,
+                              kind,
+                            }),
+                          ),
+                        }),
+                      () => onSelect(""),
+                    );
+                }}
+              >
+                Archive pipeline
+              </Button>
+            )}
+          </div>
+        ) : (
+          <p className="field-hint">
+            Only workspace owners and admins can edit pipelines.
+          </p>
+        )}
+      </form>
+      {canEdit && (
+        <form
+          className="settings-inline"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!newName.trim()) return;
+            void run(
+              () => api.createPipeline(newName.trim()),
+              () => setNewName(""),
+            );
+          }}
+        >
+          <FormField label="New pipeline name">
+            <input
+              maxLength={100}
+              disabled={isPending}
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+            />
+          </FormField>
+          <Button type="submit" disabled={isPending || !newName.trim()}>
+            Create pipeline
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+}

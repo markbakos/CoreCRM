@@ -1,6 +1,6 @@
 # Local self-hosted evaluation
 
-This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment. The identity service supports installer-created accounts and database sessions, and the signed-in screens save companies and contacts through workspace-scoped APIs with conflict checks. Deals, pipeline persistence, team management and reminders are not connected yet; the fictional browser-local workspace remains available only in demo mode.
+This packaging runs CoreCRM and PostgreSQL on your own machine for evaluation. It is not a production deployment. The identity service supports installer-created accounts and database sessions, and the signed-in screens save companies and contacts through workspace-scoped APIs with conflict checks. Deals, pipelines and team management also run on the server; reminders, import/export and reports are not available yet, and the fictional browser-local workspace remains available only in demo mode.
 
 Install Node.js 24 and Docker with Compose, then run from the repository root:
 
@@ -71,3 +71,15 @@ All routes live under `/api/workspaces/:workspaceId` and require current members
 - `GET /deals?pipelineId=…` (optional `q`, `ownerId`, `archived=include`; up to 1000 deals, `truncated` reports more), `POST /deals`, `GET/PATCH /deals/:id`, `POST /deals/:id/move` with `{ stageId, beforeId }`. Each deal has its own currency; amounts are integers in the currency's minor units, and values in different currencies are never added together. Creates accept a `requestId` for safe retries. Updates use `expectedVersion`; moves and reordering do not change other deals' versions.
 
 `npm run test:db:deals`, with an installer `DATABASE_URL` and the server built, exercises these routes against a temporary database.
+
+## Team, roles and invitations
+
+Each workspace has exactly one owner, plus admins and members. Members work with companies, contacts and deals. Admins also edit settings and pipelines, invite people, change roles and remove members (never the owner). Only the owner can transfer ownership, which requires the owner's password again; the previous owner becomes an admin.
+
+Owners and admins create invitation links under Settings → Team. A link is tied to one email address and role, works once, expires after seven days, and is shown only when created. Only a hash is stored. The secret sits in the URL fragment, so it is not sent to the server or in referrers, and the page removes it from the address bar. Creating a new link for the same address replaces the earlier one; links can also be revoked. Someone without an account chooses a password when opening the link; someone with an account signs in first, using the invited address. There is no public sign-up. Invitation lookups and acceptance are rate limited per client address.
+
+Removing a member takes effect immediately. Their deals are given to another member or left unassigned, and their records and history stay. A member can leave a workspace unless they are its owner.
+
+The web database login cannot create accounts or edit memberships directly. Accepting an invitation, changing roles, removing members and transferring ownership run through database functions that enforce these rules, including the single owner.
+
+`npm run test:db:team` exercises the invitation and membership rules against a temporary database, and `npm run test:team` drives the same flows in a browser with two people.

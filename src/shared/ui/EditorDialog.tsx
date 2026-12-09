@@ -1,4 +1,4 @@
-import { guardNavigation } from "../lib/navigationGuard";
+import { useUnsavedGuard } from "../hooks/useUnsavedGuard";
 import {
   useEffect,
   useId,
@@ -54,21 +54,7 @@ export function EditorDialog({
     };
   }, []);
 
-  useEffect(() => {
-    if (!isDirty && !isBusy) return;
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", warn);
-    const removeGuard = guardNavigation(
-      () => !isBusy && window.confirm("Discard unsaved changes?"),
-    );
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      removeGuard();
-    };
-  }, [isDirty, isBusy]);
+  useUnsavedGuard(isDirty, isBusy);
 
   function handleClose() {
     if (isBusy) return;

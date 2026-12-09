@@ -34,6 +34,26 @@ create table public.workspace_members (
 );
 
 create index workspace_members_user_idx on public.workspace_members (user_id, workspace_id);
+create unique index workspace_one_owner_idx on public.workspace_members (workspace_id) where role = 'owner';
+
+create table public.workspace_invitations (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    email text not null check (char_length(email) <= 254 and email = lower(email)),
+    role text not null check (role in ('admin', 'member')),
+    token_hash text not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
+    invited_by text not null references public.auth_users (id),
+    expires_at timestamptz not null,
+    accepted_at timestamptz,
+    accepted_by text references public.auth_users (id),
+    revoked_at timestamptz,
+    created_at timestamptz not null default statement_timestamp(),
+    check (accepted_at is null or revoked_at is null)
+);
+
+-- Resending replaces the pending invitation, so only one can be open per address.
+create unique index workspace_invitations_pending_idx on public.workspace_invitations (workspace_id, email)
+    where accepted_at is null and revoked_at is null;
 
 create table public.companies (
     id uuid primary key default gen_random_uuid(),
@@ -232,8 +252,134 @@ $$;
 create trigger set_updated_at before update on public.deals
 for each row when (old.* is distinct from new.*) execute function public.set_deal_updated_at();
 
+-- The runtime login cannot create identities or edit memberships directly. These functions
+-- are the only paths, and each enforces the invariants itself (single owner, no owner edits).
+create function public.accept_invitation(p_token_hash text, p_user_id text, p_name text, p_password_hash text)
+returns uuid language plpgsql security definer set search_path = pg_catalog as $$
+declare
+    invitation public.workspace_invitations;
+begin
+    select * into invitation from public.workspace_invitations where token_hash = p_token_hash for update;
+    if not found or invitation.accepted_at is not null or invitation.revoked_at is not null
+       or invitation.expires_at <= statement_timestamp() then
+        raise exception 'invitation_invalid' using errcode = 'P0001';
+    end if;
+    begin
+        insert into public.auth_users (id, name, email, "emailVerified", "createdAt", "updatedAt")
+        values (p_user_id, p_name, invitation.email, false, now(), now());
+    exception when unique_violation then
+        raise exception 'account_exists' using errcode = 'P0001';
+    end;
+    insert into public.auth_accounts (id, "userId", "accountId", "providerId", password, "createdAt", "updatedAt")
+    values (gen_random_uuid()::text, p_user_id, p_user_id, 'credential', p_password_hash, now(), now());
+    insert into public.workspace_members (workspace_id, user_id, role)
+    values (invitation.workspace_id, p_user_id, invitation.role);
+    update public.workspace_invitations set accepted_at = statement_timestamp(), accepted_by = p_user_id
+    where id = invitation.id;
+    return invitation.workspace_id;
+end;
+$$;
+
+create function public.accept_invitation_existing(p_token_hash text, p_user_id text)
+returns uuid language plpgsql security definer set search_path = pg_catalog as $$
+declare
+    invitation public.workspace_invitations;
+    account_email text;
+begin
+    select * into invitation from public.workspace_invitations where token_hash = p_token_hash for update;
+    if not found or invitation.accepted_at is not null or invitation.revoked_at is not null
+       or invitation.expires_at <= statement_timestamp() then
+        raise exception 'invitation_invalid' using errcode = 'P0001';
+    end if;
+    select lower(email) into account_email from public.auth_users where id = p_user_id;
+    if account_email is distinct from invitation.email then
+        raise exception 'invitation_email_mismatch' using errcode = 'P0001';
+    end if;
+    if exists (select 1 from public.workspace_members where workspace_id = invitation.workspace_id and user_id = p_user_id) then
+        raise exception 'already_member' using errcode = 'P0001';
+    end if;
+    insert into public.workspace_members (workspace_id, user_id, role)
+    values (invitation.workspace_id, p_user_id, invitation.role);
+    update public.workspace_invitations set accepted_at = statement_timestamp(), accepted_by = p_user_id
+    where id = invitation.id;
+    return invitation.workspace_id;
+end;
+$$;
+
+create function public.change_member_role(p_workspace uuid, p_actor text, p_target text, p_role text)
+returns void language plpgsql security definer set search_path = pg_catalog as $$
+declare
+    actor_role text;
+    target_role text;
+begin
+    select role into actor_role from public.workspace_members where workspace_id = p_workspace and user_id = p_actor for update;
+    if actor_role is null or actor_role = 'member' then
+        raise exception 'forbidden' using errcode = 'P0001';
+    end if;
+    select role into target_role from public.workspace_members where workspace_id = p_workspace and user_id = p_target for update;
+    if target_role is null then
+        raise exception 'not_found' using errcode = 'P0001';
+    end if;
+    if target_role = 'owner' or p_role not in ('admin', 'member') then
+        raise exception 'invalid_change' using errcode = 'P0001';
+    end if;
+    update public.workspace_members set role = p_role where workspace_id = p_workspace and user_id = p_target;
+end;
+$$;
+
+create function public.remove_member(p_workspace uuid, p_actor text, p_target text, p_reassign text)
+returns void language plpgsql security definer set search_path = pg_catalog as $$
+declare
+    actor_role text;
+    target_role text;
+begin
+    select role into actor_role from public.workspace_members where workspace_id = p_workspace and user_id = p_actor for update;
+    if actor_role is null then
+        raise exception 'forbidden' using errcode = 'P0001';
+    end if;
+    select role into target_role from public.workspace_members where workspace_id = p_workspace and user_id = p_target for update;
+    if target_role is null then
+        raise exception 'not_found' using errcode = 'P0001';
+    end if;
+    if target_role = 'owner' then
+        raise exception 'owner_cannot_leave' using errcode = 'P0001';
+    end if;
+    if p_actor <> p_target and (actor_role = 'member' or (actor_role = 'admin' and target_role <> 'member')) then
+        raise exception 'forbidden' using errcode = 'P0001';
+    end if;
+    if p_reassign is not null and (p_reassign = p_target or not exists (
+        select 1 from public.workspace_members where workspace_id = p_workspace and user_id = p_reassign)) then
+        raise exception 'invalid_reassign' using errcode = 'P0001';
+    end if;
+    update public.deals set owner_id = p_reassign where workspace_id = p_workspace and owner_id = p_target;
+    delete from public.workspace_members where workspace_id = p_workspace and user_id = p_target;
+end;
+$$;
+
+create function public.transfer_ownership(p_workspace uuid, p_actor text, p_target text)
+returns void language plpgsql security definer set search_path = pg_catalog as $$
+declare
+    actor_role text;
+    target_role text;
+begin
+    select role into actor_role from public.workspace_members where workspace_id = p_workspace and user_id = p_actor for update;
+    if actor_role is distinct from 'owner' then
+        raise exception 'forbidden' using errcode = 'P0001';
+    end if;
+    select role into target_role from public.workspace_members where workspace_id = p_workspace and user_id = p_target for update;
+    if target_role is null or target_role = 'owner' then
+        raise exception 'invalid_change' using errcode = 'P0001';
+    end if;
+    update public.workspace_members set role = 'admin' where workspace_id = p_workspace and user_id = p_actor;
+    update public.workspace_members set role = 'owner' where workspace_id = p_workspace and user_id = p_target;
+end;
+$$;
+
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
-    public.pipelines, public.pipeline_stages from public;
+    public.pipelines, public.pipeline_stages, public.workspace_invitations from public;
+revoke execute on function public.accept_invitation(text, text, text, text),
+    public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
+    public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text) from public;
 revoke execute on function public.check_deal_contact_company(), public.check_contact_deal_companies(),
     public.set_updated_at(), public.set_deal_updated_at() from public;
 
@@ -246,6 +392,10 @@ end $$;
 revoke all on table public.auth_users, public.auth_accounts, public.auth_sessions,
     public.auth_verifications, public.auth_rate_limits, public.workspace_members from public;
 grant usage on schema public to corecrm_runtime;
+grant execute on function public.accept_invitation(text, text, text, text),
+    public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
+    public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text) to corecrm_runtime;
+grant select, insert, update on public.workspace_invitations to corecrm_runtime;
 grant select on public.auth_users, public.auth_accounts, public.workspace_members,
     public.workspaces to corecrm_runtime;
 grant select, insert, update, delete on public.auth_sessions, public.auth_rate_limits to corecrm_runtime;

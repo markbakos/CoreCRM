@@ -24,7 +24,7 @@ npm run setup:local
 docker compose up --build -d --wait
 ```
 
-Open http://localhost:3000. The stack runs the application service and PostgreSQL with private generated configuration and a restricted app database login. `docker compose run --rm owner` provisions the first account through a local masked prompt. The default build requires sign-in and stores companies and contacts in PostgreSQL per workspace, with search, sorting, pagination, archive/restore and conflict handling. Deals, pipeline, teams and reminders are not connected to the server yet; the browser-local evaluation workspace is available separately in demo mode. See [self-hosting instructions and limits](docs/self-hosting.md).
+Open http://localhost:3000. The stack runs the application service and PostgreSQL with private generated configuration and a restricted app database login. `docker compose run --rm owner` provisions the first account through a local masked prompt. The default build requires sign-in and stores companies and contacts in PostgreSQL per workspace, with search, sorting, pagination, archive/restore and conflict handling. Deals and pipelines also run on the server: configurable stages, per-deal currency, owners from your team, and totals shown per currency. Owners and admins invite teammates by link and manage roles under Settings. Reminders, import/export and reports are not available yet; the browser-local evaluation workspace is available separately in demo mode. See [self-hosting instructions and limits](docs/self-hosting.md).
 
 ## Verify and build
 

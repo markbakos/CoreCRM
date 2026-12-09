@@ -8,6 +8,24 @@ export type SessionState =
   | { status: "ready"; session: Session }
   | { status: "error"; message: string };
 
+function toFailureState(error: unknown): SessionState {
+  if (error instanceof RequestError && error.status === 401)
+    return { status: "signedOut" };
+  if (error instanceof RequestError && error.status === 403)
+    return {
+      status: "error",
+      message:
+        "Your account has no active workspace membership. Ask your workspace owner for access.",
+    };
+  return {
+    status: "error",
+    message:
+      error instanceof RequestError
+        ? error.message
+        : "Could not load your session. Refresh and try again.",
+  };
+}
+
 export function useSession() {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [revision, setRevision] = useState(0);
@@ -23,24 +41,7 @@ export function useSession() {
         if (!request.signal.aborted) setState({ status: "ready", session });
       })
       .catch((error: unknown) => {
-        if (request.signal.aborted) return;
-        if (error instanceof RequestError && error.status === 401) {
-          setState({ status: "signedOut" });
-        } else if (error instanceof RequestError && error.status === 403) {
-          setState({
-            status: "error",
-            message:
-              "Your account has no active workspace membership. Ask your workspace owner for access.",
-          });
-        } else {
-          setState({
-            status: "error",
-            message:
-              error instanceof RequestError
-                ? error.message
-                : "Could not load your session. Refresh and try again.",
-          });
-        }
+        if (!request.signal.aborted) setState(toFailureState(error));
       });
 
     return () => {
@@ -53,6 +54,20 @@ export function useSession() {
     controller.current?.abort();
     setState({ status: "loading" });
     setRevision((value) => value + 1);
+  }, []);
+  // Replaces the session without a loading state, for changes the user just made.
+  const refresh = useCallback(() => {
+    getSession().then(
+      (session) => setState({ status: "ready", session }),
+      (error: unknown) => {
+        // A network blip keeps the current session; only access changes replace it.
+        if (
+          error instanceof RequestError &&
+          (error.status === 401 || error.status === 403)
+        )
+          setState(toFailureState(error));
+      },
+    );
   }, []);
   const clear = useCallback(() => {
     controller.current?.abort();
@@ -94,5 +109,5 @@ export function useSession() {
     };
   }, []);
 
-  return { state, reload, clear };
+  return { state, reload, clear, refresh };
 }

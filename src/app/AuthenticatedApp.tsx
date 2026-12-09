@@ -1,5 +1,11 @@
-import { useMemo, useRef, useState } from "react";
-import { Building2, Columns3, Users, Layers2 } from "lucide-react";
+import { Suspense, lazy, useMemo, useRef, useState } from "react";
+import {
+  Building2,
+  Columns3,
+  Layers2,
+  Settings as SettingsIcon,
+  Users,
+} from "lucide-react";
 import { WorkspaceShell } from "../shared/ui/WorkspaceShell";
 import { Avatar } from "../shared/ui/Avatar";
 import { Button } from "../shared/ui/Button";
@@ -14,26 +20,47 @@ import {
 } from "../features/auth";
 import { RelationshipWorkspace } from "../features/relationships";
 import { DealsWorkspace, createServerDealsApi } from "../features/deals";
+import type { SettingsSection } from "../features/settings";
+import { JoinInvitation } from "../features/team";
 import { useHashNavigation } from "./useHashNavigation";
+import { useInvitationToken } from "./useInvitationToken";
+
+// Settings is only needed by people managing the workspace, so it loads on demand.
+const SettingsPage = lazy(() =>
+  import("../features/settings").then((module) => ({
+    default: module.SettingsPage,
+  })),
+);
 
 function SignedInWorkspace({
   session,
   onSignedOut,
+  onSessionChanged,
 }: {
   session: Session;
   onSignedOut: () => void;
+  onSessionChanged: () => void;
 }) {
   const { hash, replaceHash } = useHashNavigation();
   const [rawPage, query = ""] = hash.replace(/^#/, "").split("?");
-  const page =
-    rawPage === "contacts" || rawPage === "companies" ? rawPage : "pipeline";
   const params = new URLSearchParams(query);
+  const page =
+    rawPage === "contacts" || rawPage === "companies" || rawPage === "settings"
+      ? rawPage
+      : "pipeline";
+  const section: SettingsSection =
+    params.get("section") === "team"
+      ? "team"
+      : params.get("section") === "pipelines"
+        ? "pipelines"
+        : "general";
   const workspace =
     session.workspaces.find((item) => item.id === params.get("workspace")) ??
     session.workspaces[0];
+  const workspaceId = workspace?.id;
   const dealsApi = useMemo(
-    () => (workspace ? createServerDealsApi(workspace.id) : null),
-    [workspace],
+    () => (workspaceId ? createServerDealsApi(workspaceId) : null),
+    [workspaceId],
   );
   const [reauthenticate, setReauthenticate] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -51,7 +78,7 @@ function SignedInWorkspace({
         : ("exclude" as const),
   };
   function updateFilters(next: typeof filters) {
-    if (!workspace || page === "pipeline") return;
+    if (!workspace || page === "pipeline" || page === "settings") return;
     replaceHash(
       `#${page}?${new URLSearchParams({ ...next, workspace: workspace.id })}`,
     );
@@ -148,6 +175,14 @@ function SignedInWorkspace({
               </a>
             </nav>
             <div className="sidebar-bottom">
+              <a
+                className="sidebar-link"
+                href={`#settings?workspace=${workspace.id}`}
+                aria-current={page === "settings" ? "page" : undefined}
+              >
+                <SettingsIcon size={18} />
+                Settings
+              </a>
               <Button
                 onClick={() => void handleSignOut()}
                 disabled={isSigningOut}
@@ -185,6 +220,26 @@ function SignedInWorkspace({
               api={dealsApi}
               onReauthenticate={() => setReauthenticate(true)}
             />
+          ) : page === "settings" ? (
+            <Suspense
+              fallback={
+                <p role="status" className="list-message">
+                  Loading settings…
+                </p>
+              }
+            >
+              <SettingsPage
+                key={`${session.user.id}:${workspace.id}`}
+                workspaceId={workspace.id}
+                currentUserId={session.user.id}
+                api={dealsApi}
+                section={section}
+                sectionHref={(next) =>
+                  `#settings?section=${next}&workspace=${workspace.id}`
+                }
+                onSessionChanged={onSessionChanged}
+              />
+            </Suspense>
           ) : (
             <RelationshipWorkspace
               key={`${session.user.id}:${workspace.id}:${page}`}
@@ -213,7 +268,28 @@ function SignedInWorkspace({
   );
 }
 export function AuthenticatedApp() {
-  const { state, reload, clear } = useSession();
+  const { state, reload, clear, refresh } = useSession();
+  const invitation = useInvitationToken();
+  if (invitation.token && state.status !== "loading") {
+    const token = invitation.token;
+    return (
+      <main className="auth-page">
+        <section className="auth-panel">
+          <JoinInvitation
+            token={token}
+            user={state.status === "ready" ? state.session.user : null}
+            onSignOut={() => {
+              void signOut().then(clear, clear);
+            }}
+            onFinished={() => {
+              invitation.clear();
+              reload();
+            }}
+          />
+        </section>
+      </main>
+    );
+  }
   if (state.status === "loading")
     return (
       <main className="auth-page">
@@ -237,6 +313,7 @@ export function AuthenticatedApp() {
       key={state.session.user.id}
       session={state.session}
       onSignedOut={clear}
+      onSessionChanged={refresh}
     />
   );
 }

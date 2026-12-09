@@ -1,35 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDebouncedValue } from "../../shared/hooks/useDebouncedValue";
 import type { DealFilters, DealsApi } from "./api";
-import {
-  moveDealInList,
-  type Deal,
-  type DealMove,
-  type Member,
-  type Pipeline,
-  type WorkspaceSettings,
-} from "./model";
+import { moveDealInList, type Deal, type DealMove } from "./model";
+import { messageOf, useWorkspaceSetup } from "./useWorkspaceSetup";
 
-export type BoardSetup = {
-  settings: WorkspaceSettings;
-  members: Member[];
-  pipelines: Pipeline[];
-};
 export type BoardNotice = { kind: "info" | "error"; text: string };
-type Loadable<T> =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; value: T };
-
-function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
 
 export function useDealBoard(api: DealsApi) {
-  const [setup, setSetup] = useState<Loadable<BoardSetup>>({
-    status: "loading",
-  });
-  const [setupRevision, setSetupRevision] = useState(0);
+  const { setup, reload: reloadSetup } = useWorkspaceSetup(api);
   const [pipelineId, setPipelineId] = useState<string | null>(null);
   const [filters, setFilters] = useState<DealFilters>({
     q: "",
@@ -54,30 +32,15 @@ export function useDealBoard(api: DealsApi) {
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    setSetup({ status: "loading" });
-    Promise.all([
-      api.getSettings(controller.signal),
-      api.getMembers(controller.signal),
-      api.getPipelines(controller.signal),
-    ]).then(
-      ([settings, members, pipelines]) => {
-        if (controller.signal.aborted) return;
-        setSetup({ status: "ready", value: { settings, members, pipelines } });
-        setPipelineId(
-          (current) =>
-            pipelines.find((item) => item.id === current)?.id ??
-            pipelines[0]?.id ??
-            null,
-        );
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted)
-          setSetup({ status: "error", message: messageOf(error) });
-      },
+    if (setup.status !== "ready") return;
+    const { pipelines } = setup.value;
+    setPipelineId(
+      (current) =>
+        pipelines.find((item) => item.id === current)?.id ??
+        pipelines[0]?.id ??
+        null,
     );
-    return () => controller.abort();
-  }, [api, setupRevision]);
+  }, [setup]);
 
   useEffect(() => {
     if (!pipelineId) return;
@@ -126,11 +89,6 @@ export function useDealBoard(api: DealsApi) {
     () => setDealsRevision((value) => value + 1),
     [],
   );
-  const reloadSetup = useCallback(
-    () => setSetupRevision((value) => value + 1),
-    [],
-  );
-
   // Applies the move immediately, then confirms it on the server in order.
   function moveDeal(move: DealMove, stageName: string) {
     const next = moveDealInList(dealsRef.current, move);

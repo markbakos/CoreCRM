@@ -26,8 +26,10 @@
     "test:db:identity": "node scripts/test-identity.mjs",
     "test:db:records": "node scripts/test-records.mjs",
     "test:db:deals": "node scripts/test-deals.mjs",
+    "test:db:team": "node scripts/test-team.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",
     "test:pipeline": "node scripts/test-pipeline.mjs",
+    "test:team": "node scripts/test-team-ui.mjs",
     "dev:demo": "vite --host 127.0.0.1 --mode demo"
   },
   "dependencies": {
