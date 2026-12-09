@@ -36,3 +36,7 @@ npm run test:e2e
 Browser tests use Chromium at `CHROMIUM_PATH` (default `/opt/brave-bin/brave`). Set it to your installed Chromium executable. `npm run build:all` builds the frontend and server. `npm run build` produces static files in `dist`; `npm run preview` serves the production build locally. Production hosting and secure team deployment have not been validated.
 
 See [product direction](docs/product.md), [delivery readiness](docs/readiness.md), and [application structure](docs/architecture.md). Licensing and supported deployment environments remain undecided.
+
+## License
+
+CoreCRM is released under the [MIT License](LICENSE).

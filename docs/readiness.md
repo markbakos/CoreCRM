@@ -16,6 +16,6 @@ CoreCRM currently provides a local evaluation workspace for deal management and 
 
 ## Choices still open
 
-The first-release feature subset, license, supported deployment environments, identity and recovery model, money and currency policy, export limits and consistency, retention and permanent deletion policy, and measured capacity targets need resolution during development. Technology and architecture have not been selected.
+The first-release feature subset, supported deployment environments, identity and recovery model, money and currency policy, export limits and consistency, retention and permanent deletion policy, and measured capacity targets need resolution during development. Technology and architecture have not been selected.
 
 No setup commands, hosting guarantees, release date, or performance figures are published before they are verified.
