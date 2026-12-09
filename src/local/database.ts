@@ -1,9 +1,42 @@
 import { PGlite } from "@electric-sql/pglite";
 // The same bootstrap schema the server uses, so rules and constraints are identical.
 import schema from "../../server/schema.sql?raw";
+import {
+  latestVersion,
+  parseMigrations,
+  pendingMigrations,
+} from "../../server/src/migrations";
+
+const migrations = parseMigrations(
+  import.meta.glob("../../server/migrations/*.sql", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>,
+);
 
 const dataDir = "idb://corecrm-local";
 const databaseName = "/pglite/corecrm-local";
+
+// Data saved by an earlier release is moved forward the same way the server does it.
+async function upgradeLocalDatabase(db: PGlite) {
+  await db.exec(
+    "create table if not exists public.schema_version (version integer not null); insert into public.schema_version (version) select 1 where not exists (select 1 from public.schema_version)",
+  );
+  const { rows } = await db.query<{ version: number }>(
+    "select version from public.schema_version",
+  );
+  const current = Number(rows[0]?.version);
+  if (current > latestVersion(migrations))
+    throw new Error("These saved records come from a newer CoreCRM.");
+  for (const migration of pendingMigrations(migrations, current))
+    await db.transaction(async (tx) => {
+      await tx.exec(migration.sql);
+      await tx.query("update public.schema_version set version = $1", [
+        migration.version,
+      ]);
+    });
+}
 
 let opened: Promise<PGlite> | undefined;
 
@@ -15,6 +48,7 @@ export function openLocalDatabase() {
       "select to_regclass('public.workspaces') is not null as ready",
     );
     if (!installed.rows[0]?.ready) await db.exec(schema);
+    else await upgradeLocalDatabase(db);
     return db;
   })();
   return opened;

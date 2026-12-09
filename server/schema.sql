@@ -1,4 +1,5 @@
--- Editable pre-release bootstrap for a fresh database.
+-- The complete current schema, used to create a new database. Upgrades of existing
+-- databases are the numbered files in server/migrations (see the README there).
 begin;
 
 -- Core schema generated for the pinned authentication library; applied only at bootstrap.
@@ -438,5 +439,11 @@ grant select, insert, update on public.companies, public.contacts, public.deals,
     public.pipelines to corecrm_runtime;
 grant select, insert, update, delete on public.pipeline_stages to corecrm_runtime;
 grant update (name, default_currency) on public.workspaces to corecrm_runtime;
+
+-- Which schema version this database is at. Migrations move it forward.
+create table public.schema_version (version integer not null);
+create unique index schema_version_single_row on public.schema_version ((true));
+insert into public.schema_version (version) values (1);
+revoke all on table public.schema_version from public;
 
 commit;

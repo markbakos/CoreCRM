@@ -2,7 +2,7 @@
 
 CoreCRM runs as one web application plus PostgreSQL. For a step by step guide to installing it on your computer, a server with your own domain, or a hosting platform, read [deploy.md](deploy.md). This page covers how the pieces behave once it is running.
 
-Deals, pipelines, teams, first-run setup, the getting-started checklist and CSV import and export all run on the server. Reminders and reports are not available yet. The browser-only edition (a static build with no server) is described in [deploy.md](deploy.md#e-this-browser-only); it has no accounts, teams or invitations.
+Deals, pipelines, teams, first-run setup, the getting-started checklist and CSV import and export all run on the server. Reminders and reports are not included. The browser-only edition (a static build with no server) is described in [deploy.md](deploy.md#e-this-browser-only); it has no accounts, teams or invitations.
 
 ## Configuration
 
@@ -19,7 +19,7 @@ The application reads these environment variables. `./install.sh` creates the fi
 
 The app refuses to prepare a database that already holds other tables, so give CoreCRM its own database. Health endpoints: `/api/health/live` for the process and `/api/health/ready` for the database. Readiness reports `"setup": "pending"` until the first owner exists and `"complete"` afterwards, and returns HTTP 503 when the database is unavailable.
 
-The web process uses a restricted database login with no permission to change the schema, create accounts directly or edit memberships. Those operations run through narrowly scoped database functions. Editing `server/schema.sql` affects only new databases. There are no versioned migrations yet, so see the upgrade notes in [deploy.md](deploy.md).
+The web process uses a restricted database login with no permission to change the schema, create accounts directly or edit memberships. Those operations run through narrowly scoped database functions. Schema changes arrive as numbered migrations that the server applies on start (see [deploy.md](deploy.md#updating)); with a plain `DATABASE_URL` and no `DATABASE_ADMIN_URL` the server does not change the schema, so apply the files in `server/migrations` yourself.
 
 ## Backups
 
@@ -47,7 +47,7 @@ docker compose run --rm owner --recover
 docker compose up -d app
 ```
 
-Enter the existing email and replacement password. Existing sessions are revoked in the same transaction. Email recovery is not yet configured; reset endpoints are unavailable. This command is the current recovery path, with no permanent network backdoor. Keep host access private.
+Enter the existing email and replacement password. Existing sessions are revoked in the same transaction. Email recovery is not part of CoreCRM; reset endpoints are unavailable. This command is the current recovery path, with no permanent network backdoor. Keep host access private.
 
 The service exposes only email sign-in and sign-out under `/api/auth/`, plus `/api/session` for current user and membership information. Cookie-authenticated POSTs require the exact `APP_ORIGIN`. Sessions live in PostgreSQL, expire after seven days without sliding renewal, use HttpOnly same-site cookies and are checked without a browser cookie cache. HTTPS origins use Secure cookies. The service does not trust forwarded IP headers; a reverse-proxy installation currently shares the proxy's rate-limit address. External hosting, SMTP and team workflows remain unvalidated.
 

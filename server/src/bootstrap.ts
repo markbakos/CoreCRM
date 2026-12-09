@@ -1,6 +1,14 @@
 import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { Pool } from "pg";
+import { readdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { Pool, type PoolClient } from "pg";
+import {
+  baselineVersion,
+  latestVersion,
+  parseMigrations,
+  pendingMigrations,
+} from "./migrations.js";
 
 const bootstrapLock = 19401730;
 const runtimeLogin = "corecrm_app";
@@ -31,8 +39,61 @@ export function runtimeUrlFor(adminUrl: string, secret: string) {
   return url.toString();
 }
 
+async function readMigrations(folder: URL) {
+  const names = await readdir(fileURLToPath(folder)).catch(() => []);
+  const files: Record<string, string> = {};
+  for (const name of names)
+    if (name.endsWith(".sql"))
+      files[name] = await readFile(new URL(name, folder), "utf8");
+  return parseMigrations(files);
+}
+
 // Prepares an empty database with the application tables and creates the
 // restricted login the running application uses. Safe to run on every start.
+// Brings an existing database up to the version this release expects, one
+// numbered migration at a time, each in its own transaction.
+async function upgradeDatabase(client: PoolClient, schemaFile: URL) {
+  const migrations = await readMigrations(new URL("migrations/", schemaFile));
+  // Databases created before versions were recorded are at the baseline.
+  await client.query(
+    "create table if not exists public.schema_version (version integer not null)",
+  );
+  await client.query(
+    "create unique index if not exists schema_version_single_row on public.schema_version ((true))",
+  );
+  await client.query(
+    "insert into public.schema_version (version) select $1 where not exists (select 1 from public.schema_version)",
+    [baselineVersion],
+  );
+  const current = Number(
+    (
+      await client.query<{ version: number }>(
+        "select version from public.schema_version",
+      )
+    ).rows[0]?.version,
+  );
+  if (current > latestVersion(migrations))
+    throw new BootstrapError(
+      "This database was created by a newer version of CoreCRM. Install the newer version instead of an older one.",
+    );
+  for (const migration of pendingMigrations(migrations, current)) {
+    try {
+      await client.query("begin");
+      await client.query(migration.sql);
+      await client.query("update public.schema_version set version = $1", [
+        migration.version,
+      ]);
+      await client.query("commit");
+      console.log(`Upgraded the database to version ${migration.version}.`);
+    } catch {
+      await client.query("rollback").catch(() => undefined);
+      throw new BootstrapError(
+        `Upgrading the database to version ${migration.version} (${migration.name}) failed and was undone. Restore a backup or report this.`,
+      );
+    }
+  }
+}
+
 export async function bootstrapDatabase(
   adminUrl: string,
   secret: string,
@@ -70,6 +131,7 @@ export async function bootstrapDatabase(
       await client.query(schema);
       created = true;
     }
+    if (!created) await upgradeDatabase(client, schemaFile);
     const password = deriveRuntimePassword(secret);
     try {
       const exists = await client.query(

@@ -1,6 +1,6 @@
 # Product direction
 
-CoreCRM is intended for companies and sales teams that want an approachable CRM they can deploy and control themselves. The name is confirmed; the scope below describes product direction rather than a completed feature set or a fixed implementation design.
+CoreCRM is intended for companies and sales teams that want an approachable CRM they can deploy and control themselves. The name is confirmed; this page states what it is for and where it is going.
 
 ## Ownership and operation
 
@@ -23,11 +23,11 @@ The model is open source under the MIT License, with core features available pub
 - Import existing customer records with preview, validation, duplicate handling, and recoverable row errors; export records and relationships for ownership and continuity.
 - Configure the workspace, team, pipelines, and operational settings.
 
-## Where this stands
+## What is included
 
-Built: secure sign-in, teams with roles and invitation links, shared companies and contacts, configurable pipelines with per-deal currency, CSV import and export, first-run setup, and installation on a computer, a server or a hosting platform. Not built: tasks, reminders and notifications, change history, reports, and email. Currency is set per workspace and per deal, and totals are never combined across currencies.
+Included: secure sign-in, teams with roles and invitation links, shared companies and contacts, configurable pipelines with per-deal currency, CSV import and export, first-run setup, and installation on a computer, a server or a hosting platform. Not included: tasks, reminders and notifications, change history, reports, and email. Currency is set per workspace and per deal, and totals are never combined across currencies.
 
-The exact first-release subset and priorities are open. Calendar views, recurring tasks, tags, custom fields, external integrations, and external email reminders are candidates for later scope. Attachments, offline editing, advanced record permissions, and automatic provisioning need separate evaluation rather than an assumed commitment.
+Next candidates: calendar views, recurring tasks, tags, custom fields, external integrations, and external email reminders. Attachments, offline editing, advanced record permissions, and automatic provisioning need separate evaluation rather than an assumed commitment.
 
 ## Experience and correctness
 

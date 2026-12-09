@@ -50,6 +50,13 @@ export async function buildServer({
   }
 
   const app = Fastify({ logger: false });
+  // The application is never meant to be shown inside another site.
+  app.addHook("onRequest", async (_request, reply) => {
+    reply.header("x-frame-options", "DENY");
+    reply.header("content-security-policy", "frame-ancestors 'none'");
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "no-referrer");
+  });
   if (identity) {
     registerAuthRoutes(app, identity.auth, identity.pool, identity.origin);
     const access = createWorkspaceAccess(identity.auth, identity.pool);

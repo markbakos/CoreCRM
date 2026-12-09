@@ -4,6 +4,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { cp, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 
 // Starts the real server process with only the minimal configuration.
@@ -11,7 +15,7 @@ if (!process.env.DATABASE_URL)
   throw new Error("Set an installer DATABASE_URL.");
 const installer = new Pool({ connectionString: process.env.DATABASE_URL });
 const suffix = randomUUID().replaceAll("-", "");
-const names = [`boot_a_${suffix}`, `boot_b_${suffix}`];
+const names = [`boot_a_${suffix}`, `boot_b_${suffix}`, `boot_c_${suffix}`];
 const secret = randomBytes(32).toString("hex");
 const port = 43183;
 const origin = `http://127.0.0.1:${port}`;
@@ -149,8 +153,69 @@ try {
   assert.match(run.output(), /already contains other tables/);
   assert.ok(!run.output().includes(secret), "secrets never appear in logs");
   await stop(run);
+  // Upgrades: a database from before versions were recorded is adopted at the baseline, and pending migrations apply once, in order, undone entirely when one fails.
+  const { bootstrapDatabase } = await import(
+    new URL("../server/dist/bootstrap.js", import.meta.url)
+  );
+  const work = await mkdtemp(join(tmpdir(), "corecrm-migrations-"));
+  try {
+    await mkdir(join(work, "migrations"));
+    await cp(
+      new URL("../server/schema.sql", import.meta.url),
+      join(work, "schema.sql"),
+    );
+    const schemaFile = pathToFileURL(join(work, "schema.sql"));
+    const target = urlFor(names[2]);
+    assert.equal(
+      (await bootstrapDatabase(target, secret, schemaFile)).created,
+      true,
+    );
+    const upgraded = new Pool({ connectionString: target });
+    const version = async () =>
+      (await upgraded.query("select version from public.schema_version"))
+        .rows[0].version;
+    assert.equal(await version(), 1);
+    await upgraded.query("drop table public.schema_version");
+    await writeFile(
+      join(work, "migrations", "0002-add-note.sql"),
+      "alter table public.companies add column migration_note text;",
+    );
+    assert.equal(
+      (await bootstrapDatabase(target, secret, schemaFile)).created,
+      false,
+    );
+    assert.equal(await version(), 2);
+    await upgraded.query("select migration_note from public.companies limit 1");
+    // Running again changes nothing.
+    await bootstrapDatabase(target, secret, schemaFile);
+    assert.equal(await version(), 2);
+    // A failing migration leaves the database exactly as it was.
+    await writeFile(
+      join(work, "migrations", "0003-broken.sql"),
+      "alter table public.companies add column half_done text; select nonexistent_column from public.companies;",
+    );
+    await assert.rejects(
+      bootstrapDatabase(target, secret, schemaFile),
+      /version 3 \(broken\) failed/,
+    );
+    assert.equal(await version(), 2);
+    const half = await upgraded.query(
+      "select 1 from information_schema.columns where table_name = 'companies' and column_name = 'half_done'",
+    );
+    assert.equal(half.rowCount, 0);
+    // An older release refuses a database that a newer one has upgraded.
+    await rm(join(work, "migrations", "0003-broken.sql"));
+    await rm(join(work, "migrations", "0002-add-note.sql"));
+    await assert.rejects(
+      bootstrapDatabase(target, secret, schemaFile),
+      /newer version of CoreCRM/,
+    );
+    await upgraded.end();
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
   console.log(
-    "Bootstrap integration passed: empty database prepared from one secret, setup code printed and enforced, restricted login created, restart keeps data, re-keying works, non-empty database refused, health reports setup state.",
+    "Bootstrap integration passed: upgrades apply once, in order, and roll back on failure; empty database prepared from one secret, setup code printed and enforced, restricted login created, restart keeps data, re-keying works, non-empty database refused, health reports setup state.",
   );
 } finally {
   for (const name of names) {

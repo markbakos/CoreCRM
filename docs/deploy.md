@@ -125,7 +125,11 @@ Things to know: clearing site data, a private window or another browser means st
 
 ## Updating
 
-CoreCRM is pre-release and does not have database migrations yet. Running the installer again (the same command you used first) downloads the newest image, or rebuilds when run from a clone, and restarts the application, which is safe when the new version needs the same database layout. When a release changes the layout it will say so, and the safe route is: export companies and contacts from Import and export, take a backup with `./backup.sh`, install the new version on a fresh database, then import. Always take a backup before updating.
+1. Take a backup with `./backup.sh`.
+2. Run the installer again (the same command you used first). It downloads the newest image, or rebuilds when run from a clone, and restarts the application.
+3. If the new version changes the database layout, it upgrades the database itself the first time it starts and logs `Upgraded the database to version N.` An upgrade that fails is undone completely and the application stays on the old data; restore the backup if you need to roll back. The changelog lists what each version changes.
+
+On Render and Railway, deploy the new version from the platform and take its database backup first. The browser-only edition upgrades its own saved data when it opens.
 
 ## When something is wrong
 
@@ -141,6 +145,6 @@ CoreCRM is pre-release and does not have database migrations yet. Running the in
 
 ## Notes for maintainers
 
-- `.github/workflows/publish-image.yml` builds and publishes the container image to `ghcr.io/<owner>/corecrm` on every push to `main` and on version tags. After the first run, open the package's settings on GitHub and make it public so installs can download it without signing in.
-- `.github/workflows/browser-edition.yml` publishes the browser-only edition to GitHub Pages. Turn it on once: under the repository's Settings, Pages, choose Source: GitHub Actions, then add a repository variable named `ENABLE_PAGES` with the value `true` (Settings, Secrets and variables, Actions, Variables). Until then the workflow is skipped.
+- `.github/workflows/publish-image.yml` builds and publishes the container image to `ghcr.io/<owner>/corecrm` on every push to `main` and on version tags (`v1.0.0` publishes the `1.0.0` image). After the first run, open the package's settings on GitHub and make it public so installs can download it without signing in.
+- `.github/workflows/browser-edition.yml` publishes the browser-only edition to GitHub Pages. On a fork, turn it on once: Settings, Pages, Source: GitHub Actions, then add a repository variable named `ENABLE_PAGES` with the value `true`. Until then the workflow is skipped.
 - The installer downloads its files from `https://raw.githubusercontent.com/markbakos/CoreCRM/main`. For a fork, set `CORECRM_RAW` to your own raw address and `CORECRM_IMAGE` to your image.

@@ -38,7 +38,7 @@ A small `isLocalMode` flag (`src/shared/lib/appMode.ts`) hides what the browser-
 
 The web process uses a non-owner login with explicit grants only. It cannot change the schema, create accounts or edit memberships directly. Those operations are narrowly scoped functions (`setup_first_owner`, `accept_invitation`, `change_member_role`, `remove_member`, `transfer_ownership`) that enforce the rules, including exactly one owner per workspace. Invitation tokens are stored only as hashes.
 
-Until the first stable release there are no versioned migrations: editing the schema affects new databases only, and the documented way to move between versions is backup, export, fresh install. See [deploy](deploy.md#updating).
+Schema changes ship as numbered migrations in `server/migrations`; `schema.sql` always holds the current full schema and its version. On start the server (with `DATABASE_ADMIN_URL`) and the browser-only edition apply pending migrations in order, each in one transaction, and refuse a database newer than themselves. See [migrations](../server/migrations/README.md) and [deploy](deploy.md#updating).
 
 ## Packaging
 

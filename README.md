@@ -2,9 +2,9 @@
 
 A CRM for companies that want to deploy, operate and own their customer relationships and data. Open source under the MIT License.
 
-**Status: pre-release.** It runs a real shared workspace end to end, but it has not had a security review or load testing, and database upgrades between versions are not migrated yet. Use it for evaluation and small teams who accept that, and keep backups.
+**Try it now, nothing to install:** [markbakos.github.io/CoreCRM](https://markbakos.github.io/CoreCRM/) runs the single-user browser edition and keeps your data in your browser.
 
-## What it does today
+## What it does
 
 - **Pipeline:** deals on a drag-and-drop board or table, with configurable stages and several pipelines, an amount and currency per deal (totals are shown per currency, never mixed), owners from your team, next actions and notes, and keyboard-accessible moves.
 - **Companies and contacts:** search, sort, archive and restore, link contacts to companies and deals, with conflict detection so one person's edit never silently overwrites another's.
@@ -13,13 +13,15 @@ A CRM for companies that want to deploy, operate and own their customer relation
 - **Your data in and out:** CSV import with column matching, a preview, duplicate handling and a downloadable list of rows that were left out; CSV export of companies and contacts.
 - **Where it runs:** on your computer, on your own server with your own domain, on a hosting platform, or as a single-user edition that needs no server and keeps data in your browser.
 
-Not available yet: reminders and notifications, reports, email delivery, and database migrations.
+Not included: reminders and notifications, tasks, reports and email. See [limits](docs/limits.md) for the full picture.
+
+Upgrades are automatic: a new version brings an existing database forward the first time it starts. Take a backup first.
 
 ## Install
 
 Pick the easiest for you; details and troubleshooting are in [docs/deploy.md](docs/deploy.md).
 
-- **Try it with nothing to install:** the browser edition keeps everything in your browser (`npm run local` runs it from a copy of this repository).
+- **Try it with nothing to install:** open the [browser edition](https://markbakos.github.io/CoreCRM/); everything stays in your browser. `npm run local` runs it from a copy of this repository.
 - **On your computer** (needs Docker): `curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh | bash`. It prints the address and a setup code; open the address, enter the code and create your workspace.
 - **Online on your own domain:** create a small Ubuntu server and paste [deploy/cloud-init.yaml](deploy/cloud-init.yaml) into its user-data box, or run the same command with `--domain crm.example.com` on the server. HTTPS is automatic.
 - **On Render:** [Deploy to Render](https://render.com/deploy?repo=https://github.com/markbakos/CoreCRM).
@@ -72,7 +74,7 @@ Integration and browser suites need a throwaway PostgreSQL that can create datab
 
 - [Install and deploy guide](docs/deploy.md), including backups, upgrades and troubleshooting
 - [How it behaves when running](docs/self-hosting.md): configuration, health checks, roles, invitations, import and export
-- [Product direction](docs/product.md), [delivery readiness](docs/readiness.md) and [application structure](docs/architecture.md)
+- [Product direction](docs/product.md), [limits and what to know](docs/limits.md), [security reporting](SECURITY.md), the [changelog](CHANGELOG.md) and [application structure](docs/architecture.md)
 
 ## License
 
