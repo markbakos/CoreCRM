@@ -31,7 +31,7 @@ function rowsFingerprint(name: string, rows: readonly Row[]) {
   ]);
 }
 
-export type PipelineSettingsProps = {
+type PipelineSettingsProps = {
   api: DealsApi;
   pipelines: readonly Pipeline[];
   canEdit: boolean;

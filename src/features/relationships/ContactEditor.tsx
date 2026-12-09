@@ -8,12 +8,12 @@ import {
 } from "../../shared/ui/EditorDialog";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { contactSchema, type Contact, type Company } from "./model";
-export type CompanyFieldProps = {
+type CompanyFieldProps = {
   value: string | null;
   onChange: (value: string | null) => void;
   disabled: boolean;
 };
-export type ContactEditorProps = {
+type ContactEditorProps = {
   contact: Contact;
   contacts: readonly Contact[];
   companies: readonly Company[];

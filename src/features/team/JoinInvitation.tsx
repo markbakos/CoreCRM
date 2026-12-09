@@ -5,7 +5,7 @@ import { FormField } from "../../shared/ui/FormField";
 import { SignInForm, signIn } from "../auth";
 import { invitationLinks, type InvitationPreview } from "./api";
 
-export type JoinInvitationProps = {
+type JoinInvitationProps = {
   token: string;
   // The signed-in user, if any.
   user: { name: string; email: string } | null;

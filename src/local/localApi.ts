@@ -36,7 +36,7 @@ const setupSchema = z.object({
   template: z.enum(pipelineTemplateIds),
 });
 
-export const localUser = {
+const localUser = {
   id: "local-user",
   email: "you@this-browser.invalid",
 };

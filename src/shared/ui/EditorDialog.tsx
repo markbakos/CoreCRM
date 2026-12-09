@@ -10,7 +10,7 @@ import {
 import { X } from "lucide-react";
 import { IconButton } from "./Button";
 
-export type EditorDialogProps = Omit<
+type EditorDialogProps = Omit<
   ComponentPropsWithoutRef<"dialog">,
   "children" | "title" | "open" | "onClose" | "onCancel"
 > & {
@@ -136,7 +136,7 @@ export function EditorDialog({
   );
 }
 
-export type EditorFooterProps = ComponentPropsWithoutRef<"footer"> & {
+type EditorFooterProps = ComponentPropsWithoutRef<"footer"> & {
   error?: string | null;
 };
 
@@ -158,7 +158,7 @@ export function EditorFooter({
   );
 }
 
-export type EditorContentProps = ComponentPropsWithoutRef<"div">;
+type EditorContentProps = ComponentPropsWithoutRef<"div">;
 
 export function EditorContent({
   className = "",

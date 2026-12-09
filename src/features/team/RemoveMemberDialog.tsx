@@ -10,7 +10,7 @@ import { FormField } from "../../shared/ui/FormField";
 import type { TeamApi } from "./api";
 import type { TeamMember } from "./TeamPanel";
 
-export type RemoveMemberDialogProps = {
+type RemoveMemberDialogProps = {
   api: TeamApi;
   target: TeamMember;
   isSelf: boolean;

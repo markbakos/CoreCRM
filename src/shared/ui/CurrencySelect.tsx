@@ -27,7 +27,7 @@ function label(code: string) {
   return `${code} · ${names.of(code) ?? code}`;
 }
 
-export type CurrencySelectProps = Omit<
+type CurrencySelectProps = Omit<
   ComponentPropsWithoutRef<"select">,
   "value" | "onChange" | "children"
 > & {

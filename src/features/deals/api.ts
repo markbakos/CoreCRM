@@ -22,8 +22,8 @@ export type DealFields = {
   nextAction: string;
   notes: string;
 };
-export type NewDeal = DealFields & { stageId: string; requestId: string };
-export type DealUpdate = DealFields & {
+type NewDeal = DealFields & { stageId: string; requestId: string };
+type DealUpdate = DealFields & {
   archivedAt: string | null;
   expectedVersion: number;
 };
@@ -37,7 +37,7 @@ export type DealFilters = {
   ownerId: string;
   archived: "exclude" | "include";
 };
-export type DealList = { items: Deal[]; truncated: boolean };
+type DealList = { items: Deal[]; truncated: boolean };
 
 // The screens depend on this interface, not on HTTP, so another storage
 // implementation (for example browser storage) can supply the same operations.

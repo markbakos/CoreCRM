@@ -1,15 +1,7 @@
 import { useState } from "react";
+import { saveFile } from "../shared/lib/saveFile";
 import { Button } from "../shared/ui/Button";
 import { createBackup, eraseLocalData, restoreBackup } from "./database";
-
-function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 // Backup, restore and erase for the data kept in this browser.
 export default function BrowserDataPanel() {
@@ -60,7 +52,7 @@ export default function BrowserDataPanel() {
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              download(
+              saveFile(
                 await createBackup(),
                 `corecrm-backup-${new Date().toISOString().slice(0, 10)}.tar.gz`,
               );

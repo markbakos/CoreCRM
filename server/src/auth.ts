@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import type { Pool } from "pg";
 
-export interface AuthConfig {
+interface AuthConfig {
   pool: Pool;
   origin: string;
   secret: string;

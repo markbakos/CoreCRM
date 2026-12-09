@@ -13,7 +13,7 @@ export const ownerInputSchema = z
   })
   .strict();
 
-export const recoveryInputSchema = ownerInputSchema.pick({
+const recoveryInputSchema = ownerInputSchema.pick({
   email: true,
   password: true,
 });

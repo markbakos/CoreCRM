@@ -8,7 +8,7 @@ import {
 } from "../../shared/ui/EditorDialog";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { companySchema, type Company } from "./model";
-export type CompanyEditorProps = {
+type CompanyEditorProps = {
   company: Company;
   companies: readonly Company[];
   relatedContacts: number;

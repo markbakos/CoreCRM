@@ -5,7 +5,7 @@ import { getWorkspaceProgress, type WorkspaceProgress } from "./api";
 import { buildChecklist } from "./checklist";
 import { useDismissed } from "./useDismissed";
 
-export type GettingStartedProps = {
+type GettingStartedProps = {
   workspaceId: string;
   userId: string;
   workspaceName: string;

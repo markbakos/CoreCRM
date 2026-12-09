@@ -57,7 +57,7 @@ export type DealMove = {
   beforeId: string | null;
 };
 
-export function minorDigits(currency: string) {
+function minorDigits(currency: string) {
   return (
     new Intl.NumberFormat("en", {
       style: "currency",
@@ -83,7 +83,7 @@ export function amountToText(amountMinor: number | null, currency: string) {
   return (amountMinor / 10 ** digits).toFixed(digits);
 }
 
-export type ParsedAmount =
+type ParsedAmount =
   { ok: true; amountMinor: number | null } | { ok: false; error: string };
 
 export function parseAmount(text: string, currency: string): ParsedAmount {
@@ -108,7 +108,7 @@ export function parseAmount(text: string, currency: string): ParsedAmount {
   return { ok: true, amountMinor: minor };
 }
 
-export type CurrencyTotal = { currency: string; amountMinor: number };
+type CurrencyTotal = { currency: string; amountMinor: number };
 
 // Totals are kept per currency; amounts in different currencies are never added.
 export function totalsByCurrency(deals: readonly Deal[]): CurrencyTotal[] {

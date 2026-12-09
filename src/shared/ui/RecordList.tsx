@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { Button } from "./Button";
 import { DataTable } from "./DataTable";
 import { PageHeading } from "./PageHeading";
-export type RecordListProps<T> = {
+type RecordListProps<T> = {
   title: string;
   description?: string;
   icon?: ReactNode;

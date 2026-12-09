@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-export type ButtonProps = ComponentProps<"button"> & {
+type ButtonProps = ComponentProps<"button"> & {
   variant?: "default" | "primary" | "text";
 };
 export function Button({
@@ -16,7 +16,7 @@ export function Button({
     />
   );
 }
-export type IconButtonProps = Omit<ButtonProps, "aria-label" | "variant"> & {
+type IconButtonProps = Omit<ButtonProps, "aria-label" | "variant"> & {
   "aria-label": string;
 };
 export function IconButton({ className = "", ...props }: IconButtonProps) {

@@ -1,9 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
-export type DataTableProps<T> = Omit<
-  ComponentPropsWithoutRef<"table">,
-  "children"
-> & {
+type DataTableProps<T> = Omit<ComponentPropsWithoutRef<"table">, "children"> & {
   items: readonly T[];
   getId: (item: T) => string;
   columns: readonly {

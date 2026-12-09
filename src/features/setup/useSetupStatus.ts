@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getSetupStatus, type SetupStatus } from "./api";
 
-export type SetupState =
+type SetupState =
   | { status: "loading" }
   | { status: "error" }
   | { status: "ready"; value: SetupStatus };

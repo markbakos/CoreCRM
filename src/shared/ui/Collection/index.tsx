@@ -4,11 +4,11 @@ export type RootProps = ComponentProps<"section">;
 export function Root({ className = "", ...props }: RootProps) {
   return <section {...props} className={`record-list ${className}`.trim()} />;
 }
-export type ToolbarProps = ComponentProps<"div">;
+type ToolbarProps = ComponentProps<"div">;
 export function Toolbar({ className = "", ...props }: ToolbarProps) {
   return <div {...props} className={`pipeline-toolbar ${className}`.trim()} />;
 }
-export type PaginationProps = ComponentProps<"footer"> & {
+type PaginationProps = ComponentProps<"footer"> & {
   canPrevious: boolean;
   canNext: boolean;
   onPrevious: () => void;

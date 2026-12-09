@@ -6,7 +6,7 @@ import * as Board from "../../shared/ui/Board";
 import * as Sortable from "../../shared/ui/Sortable";
 import { DealCard } from "./DealCard";
 import { formatMoney, stages, type Deal, type DealMove } from "./model";
-export type PipelineBoardProps = {
+type PipelineBoardProps = {
   deals: readonly Deal[];
   showClosed: boolean;
   onMove: (move: DealMove) => MutationResult;

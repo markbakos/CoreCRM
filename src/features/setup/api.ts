@@ -8,7 +8,7 @@ const statusSchema = z.object({
 export type SetupStatus = z.infer<typeof statusSchema>;
 
 export type PipelineTemplate = "sales" | "simple" | "services";
-export type SetupInput = {
+type SetupInput = {
   workspace: string;
   name: string;
   email: string;

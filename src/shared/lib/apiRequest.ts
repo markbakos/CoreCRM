@@ -8,7 +8,7 @@ export class RequestError extends Error {
     super(message);
   }
 }
-export type ApiRequestOptions = Omit<
+type ApiRequestOptions = Omit<
   RequestInit,
   "body" | "headers" | "credentials" | "cache"
 > & {

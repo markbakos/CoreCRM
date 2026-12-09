@@ -3,13 +3,13 @@ import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 
 const bootstrapLock = 19401730;
-export const runtimeLogin = "corecrm_app";
+const runtimeLogin = "corecrm_app";
 
 export class BootstrapError extends Error {}
 
 // The restricted login's password is derived from AUTH_SECRET, so a deployment
 // needs one secret, and the login cannot be used without the application's secret.
-export function deriveRuntimePassword(secret: string) {
+function deriveRuntimePassword(secret: string) {
   return createHmac("sha256", secret)
     .update("corecrm-runtime-login")
     .digest("hex");

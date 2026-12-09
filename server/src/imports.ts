@@ -31,7 +31,7 @@ const contactBody = z.strictObject({
   ...options,
 });
 
-export type RowStatus =
+type RowStatus =
   | { index: number; status: "create" }
   | { index: number; status: "duplicate" | "invalid"; reason: string };
 
@@ -40,7 +40,7 @@ const clean = (value: string) => value.trim();
 const key = (value: string) => value.trim().toLowerCase();
 
 // Accepts "https://www.Example.com/about" and keeps "example.com".
-export function normalizeDomain(value: string) {
+function normalizeDomain(value: string) {
   const host = value
     .trim()
     .toLowerCase()
@@ -49,6 +49,57 @@ export function normalizeDomain(value: string) {
     .split(/[/?#]/)[0]
     ?.replace(/:\d+$/, "");
   return host ?? "";
+}
+
+type Limit = readonly [value: string, max: number, message: string];
+/** The first message whose text is over its limit, or null. */
+function firstTooLong(limits: readonly Limit[]) {
+  return limits.find(([value, max]) => value.length > max)?.[2] ?? null;
+}
+
+type CompanyDraft = {
+  name: string;
+  domain: string;
+  industry: string;
+  notes: string;
+};
+function companyProblem(row: CompanyDraft) {
+  if (!row.name) return "Name is required.";
+  return (
+    firstTooLong([[row.name, 100, "Name is longer than 100 characters."]]) ??
+    (row.domain && (row.domain.length > 253 || !domainPattern.test(row.domain))
+      ? "Website is not a valid domain."
+      : null) ??
+    firstTooLong([
+      [row.industry, 100, "Industry is longer than 100 characters."],
+      [row.notes, 5000, "Notes are longer than 5000 characters."],
+    ])
+  );
+}
+
+type ContactDraft = {
+  name: string;
+  email: string;
+  phone: string;
+  jobTitle: string;
+  companyName: string;
+  notes: string;
+};
+function contactProblem(row: ContactDraft) {
+  if (!row.name) return "Name is required.";
+  return (
+    firstTooLong([[row.name, 100, "Name is longer than 100 characters."]]) ??
+    (row.email &&
+    (row.email.length > 254 || !z.email().safeParse(row.email).success)
+      ? "Email address is not valid."
+      : null) ??
+    firstTooLong([
+      [row.phone, 50, "Phone is longer than 50 characters."],
+      [row.jobTitle, 100, "Job title is longer than 100 characters."],
+      [row.companyName, 100, "Company name is longer than 100 characters."],
+      [row.notes, 5000, "Notes are longer than 5000 characters."],
+    ])
+  );
 }
 
 type Counted = {
@@ -104,39 +155,9 @@ export function registerImportRoutes(
       const statuses: RowStatus[] = [];
       const toInsert: typeof rows = [];
       rows.forEach((row, index) => {
-        if (!row.name)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Name is required.",
-          });
-        if (row.name.length > 100)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Name is longer than 100 characters.",
-          });
-        if (
-          row.domain &&
-          (row.domain.length > 253 || !domainPattern.test(row.domain))
-        )
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Website is not a valid domain.",
-          });
-        if (row.industry.length > 100)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Industry is longer than 100 characters.",
-          });
-        if (row.notes.length > 5000)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Notes are longer than 5000 characters.",
-          });
+        const problem = companyProblem(row);
+        if (problem)
+          return statuses.push({ index, status: "invalid", reason: problem });
         const duplicateOf = names.has(key(row.name))
           ? "A company with this name already exists."
           : row.domain && domains.has(row.domain)
@@ -201,51 +222,9 @@ export function registerImportRoutes(
       const statuses: RowStatus[] = [];
       const toInsert: typeof rows = [];
       rows.forEach((row, index) => {
-        if (!row.name)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Name is required.",
-          });
-        if (row.name.length > 100)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Name is longer than 100 characters.",
-          });
-        if (
-          row.email &&
-          (row.email.length > 254 || !z.email().safeParse(row.email).success)
-        )
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Email address is not valid.",
-          });
-        if (row.phone.length > 50)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Phone is longer than 50 characters.",
-          });
-        if (row.jobTitle.length > 100)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Job title is longer than 100 characters.",
-          });
-        if (row.companyName.length > 100)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Company name is longer than 100 characters.",
-          });
-        if (row.notes.length > 5000)
-          return statuses.push({
-            index,
-            status: "invalid",
-            reason: "Notes are longer than 5000 characters.",
-          });
+        const problem = contactProblem(row);
+        if (problem)
+          return statuses.push({ index, status: "invalid", reason: problem });
         const isDuplicate = row.email !== "" && emails.has(key(row.email));
         if (row.email) emails.add(key(row.email));
         if (isDuplicate && input.duplicates === "skip")

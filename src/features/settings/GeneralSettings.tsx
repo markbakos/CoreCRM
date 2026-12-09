@@ -6,7 +6,7 @@ import { CurrencySelect } from "../../shared/ui/CurrencySelect";
 import { FormField } from "../../shared/ui/FormField";
 import type { DealsApi, WorkspaceSettings } from "../deals";
 
-export type GeneralSettingsProps = {
+type GeneralSettingsProps = {
   api: DealsApi;
   settings: WorkspaceSettings;
   onSaved: () => void;

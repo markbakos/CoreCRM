@@ -11,8 +11,8 @@ import {
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import { SortableKeyboardPlugin } from "@dnd-kit/dom/sortable";
 
-export type SortableGroup = { id: string; itemIds: readonly string[] };
-export type SortableMove = {
+type SortableGroup = { id: string; itemIds: readonly string[] };
+type SortableMove = {
   itemId: string;
   groupId: string;
   beforeId: string | null;
@@ -99,7 +99,7 @@ export function Root({ groups, onMove, children, renderOverlay }: RootProps) {
   );
 }
 
-export type GroupProps = Omit<ComponentProps<"div">, "ref"> & {
+type GroupProps = Omit<ComponentProps<"div">, "ref"> & {
   groupId: string;
 };
 export function Group({ groupId, className = "", ...props }: GroupProps) {
@@ -120,7 +120,7 @@ export function Group({ groupId, className = "", ...props }: GroupProps) {
   );
 }
 
-export type ItemProps = Omit<ComponentProps<"div">, "children" | "ref"> & {
+type ItemProps = Omit<ComponentProps<"div">, "children" | "ref"> & {
   itemId: string;
   groupId: string;
   index: number;

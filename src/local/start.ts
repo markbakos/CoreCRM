@@ -1,7 +1,7 @@
 import { claimBrowserLock, openLocalDatabase } from "./database";
 import { createLocalApi, installLocalApi } from "./localApi";
 
-export type LocalStart = "ready" | "open-elsewhere" | "unsupported";
+type LocalStart = "ready" | "open-elsewhere" | "unsupported";
 
 // Opens this browser's database and makes the app's /api requests use it.
 export async function startLocalMode(): Promise<LocalStart> {

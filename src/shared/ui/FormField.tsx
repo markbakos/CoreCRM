@@ -1,9 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
-export type FormFieldProps = Omit<
-  ComponentPropsWithoutRef<"label">,
-  "children"
-> & {
+type FormFieldProps = Omit<ComponentPropsWithoutRef<"label">, "children"> & {
   label: string;
   children: ReactNode;
   hint?: string;
@@ -26,7 +23,7 @@ export function FormField({
   );
 }
 
-export type FormSectionProps = ComponentPropsWithoutRef<"section"> & {
+type FormSectionProps = ComponentPropsWithoutRef<"section"> & {
   heading: string;
 };
 
@@ -44,7 +41,7 @@ export function FormSection({
   );
 }
 
-export type FormPairProps = ComponentPropsWithoutRef<"div">;
+type FormPairProps = ComponentPropsWithoutRef<"div">;
 
 export function FormPair({ className = "", ...props }: FormPairProps) {
   return <div {...props} className={`form-pair ${className}`.trim()} />;

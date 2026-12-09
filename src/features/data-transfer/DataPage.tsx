@@ -1,25 +1,17 @@
 import { ArrowUpDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../shared/ui/Button";
+import { saveFile } from "../../shared/lib/saveFile";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { exportUrl } from "./api";
 import { ImportWizard } from "./ImportWizard";
 
-export type DataPageProps = {
+type DataPageProps = {
   workspaceId: string;
   onImported: () => void;
   // Extra controls for where the data lives, e.g. backup of browser storage.
   storagePanel?: ReactNode;
 };
-
-function saveFile(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export function DataPage({
   workspaceId,

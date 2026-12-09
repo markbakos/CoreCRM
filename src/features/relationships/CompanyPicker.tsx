@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RecordPicker } from "../../shared/ui/RecordPicker";
 import { getCompanies, getCompany, type CompanyRecord } from "./api";
 
-export type CompanyPickerProps = {
+type CompanyPickerProps = {
   workspaceId: string;
   value: string | null;
   // The name is known when the record already carries it (for example a deal).

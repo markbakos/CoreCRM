@@ -7,8 +7,7 @@ import {
   EditorFooter,
 } from "../../shared/ui/EditorDialog";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
-import { CompanyPicker } from "../relationships/CompanyPicker";
-import { ContactPicker } from "../relationships/ContactPicker";
+import { CompanyPicker, ContactPicker } from "../relationships";
 import type { DealFields } from "./api";
 import { CurrencySelect } from "../../shared/ui/CurrencySelect";
 import {

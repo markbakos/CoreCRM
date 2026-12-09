@@ -7,12 +7,12 @@ import { FormField } from "../../shared/ui/FormField";
 import { signIn } from "../auth";
 import { completeSetup, type PipelineTemplate, type SetupStatus } from "./api";
 
-export type SetupPageProps = {
+type SetupPageProps = {
   status: SetupStatus;
   onFinished: () => void;
 };
 
-export const pipelineTemplateOptions: readonly {
+const pipelineTemplateOptions: readonly {
   id: PipelineTemplate;
   title: string;
   stages: string;

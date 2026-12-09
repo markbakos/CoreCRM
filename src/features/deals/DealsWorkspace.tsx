@@ -29,7 +29,7 @@ type Editing =
   | { kind: "new"; stageId: string; requestId: string }
   | { kind: "existing"; deal: Deal };
 
-export type DealsWorkspaceProps = {
+type DealsWorkspaceProps = {
   workspaceId: string;
   currentUserId: string;
   api: DealsApi;

@@ -4,7 +4,7 @@ import { Button } from "../../shared/ui/Button";
 import { FormField } from "../../shared/ui/FormField";
 import type { CreatedInvitation, InviteRole, TeamApi } from "./api";
 
-export type InviteFormProps = {
+type InviteFormProps = {
   api: TeamApi;
   onInvited: () => void;
 };

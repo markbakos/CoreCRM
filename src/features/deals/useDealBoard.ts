@@ -4,7 +4,7 @@ import type { DealFilters, DealsApi } from "./api";
 import { moveDealInList, type Deal, type DealMove } from "./model";
 import { messageOf, useWorkspaceSetup } from "./useWorkspaceSetup";
 
-export type BoardNotice = { kind: "info" | "error"; text: string };
+type BoardNotice = { kind: "info" | "error"; text: string };
 
 export function useDealBoard(api: DealsApi) {
   const { setup, reload: reloadSetup } = useWorkspaceSetup(api);

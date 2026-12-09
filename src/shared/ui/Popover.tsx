@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-export type PopoverProps = ComponentProps<"div"> & {
+type PopoverProps = ComponentProps<"div"> & {
   id: string;
   "aria-label": string;
 };

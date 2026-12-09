@@ -13,7 +13,7 @@ import {
   type Stage,
 } from "./model";
 
-export type DealBoardProps = {
+type DealBoardProps = {
   stages: readonly Stage[];
   // Every stage a deal can be moved to, including stages hidden from the board.
   moveTargets: readonly Stage[];

@@ -10,7 +10,7 @@ import { FormField } from "../../shared/ui/FormField";
 import type { TeamApi } from "./api";
 import type { TeamMember } from "./TeamPanel";
 
-export type TransferOwnershipDialogProps = {
+type TransferOwnershipDialogProps = {
   api: TeamApi;
   target: TeamMember;
   onTransferred: () => void;

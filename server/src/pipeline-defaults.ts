@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 
-export const defaultStages = [
+const defaultStages = [
   { name: "New", kind: "open" },
   { name: "Qualified", kind: "open" },
   { name: "Proposal", kind: "open" },
@@ -67,7 +67,7 @@ export const pipelineTemplates = {
   { name: string; stages: readonly StageInput[] }
 >;
 
-export type PipelineTemplateId = keyof typeof pipelineTemplates;
+type PipelineTemplateId = keyof typeof pipelineTemplates;
 export const pipelineTemplateIds = Object.keys(pipelineTemplates) as [
   PipelineTemplateId,
   ...PipelineTemplateId[],

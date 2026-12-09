@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-export type WorkspaceShellProps = {
+type WorkspaceShellProps = {
   sidebar: ReactNode;
   children: ReactNode;
   className?: string;

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "./Button";
-export type ViewSwitcherProps<T extends string> = {
+type ViewSwitcherProps<T extends string> = {
   label: string;
   value: T;
   options: readonly { value: T; label: string; icon?: ReactNode }[];

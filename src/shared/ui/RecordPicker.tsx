@@ -7,8 +7,8 @@ import { FormField } from "./FormField";
 import { Popover } from "./Popover";
 import { SearchField } from "./SearchField";
 
-export type PickerOption = { id: string; name: string };
-export type RecordPickerProps<T extends PickerOption> = {
+type PickerOption = { id: string; name: string };
+type RecordPickerProps<T extends PickerOption> = {
   label: string;
   noneLabel: string;
   searchPlaceholder: string;

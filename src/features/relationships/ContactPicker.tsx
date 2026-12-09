@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { RecordPicker } from "../../shared/ui/RecordPicker";
 import { getContacts, type ContactRecord } from "./api";
 
-export type ContactPickerProps = {
+type ContactPickerProps = {
   workspaceId: string;
   value: string | null;
   knownName: string | null;

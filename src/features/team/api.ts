@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiRequest } from "../../shared/lib/apiRequest";
 
-export const invitationSchema = z.object({
+const invitationSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   role: z.enum(["admin", "member"]),

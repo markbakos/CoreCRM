@@ -1,6 +1,6 @@
 import type { WorkspaceProgress } from "./api";
 
-export type ChecklistStep = {
+type ChecklistStep = {
   id: "company" | "contact" | "deal" | "teammate";
   label: string;
   hint: string;

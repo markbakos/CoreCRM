@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-export type PageHeadingProps = {
+type PageHeadingProps = {
   title: string;
   description?: string;
   icon?: ReactNode;

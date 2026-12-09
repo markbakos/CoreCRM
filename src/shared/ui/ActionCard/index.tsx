@@ -35,11 +35,11 @@ export function Footer({ className = "", ...props }: ComponentProps<"span">) {
   );
 }
 
-export type FrameProps = ComponentProps<"div">;
+type FrameProps = ComponentProps<"div">;
 export function Frame({ className = "", ...props }: FrameProps) {
   return <div {...props} className={`action-card-frame ${className}`.trim()} />;
 }
-export type ActionsProps = ComponentProps<"div">;
+type ActionsProps = ComponentProps<"div">;
 export function Actions({ className = "", ...props }: ActionsProps) {
   return (
     <div {...props} className={`action-card-actions ${className}`.trim()} />

@@ -4,7 +4,7 @@ import { IconButton } from "../Button";
 export function Root({ className = "", ...props }: ComponentProps<"div">) {
   return <div className={`board ${className}`.trim()} {...props} />;
 }
-export type ColumnProps = Omit<ComponentProps<"section">, "title"> & {
+type ColumnProps = Omit<ComponentProps<"section">, "title"> & {
   title: string;
   count: number;
   summary: ReactNode;

@@ -11,12 +11,12 @@ const timestamp = z.iso
   .datetime({ offset: true })
   .transform((value) => new Date(value).toISOString())
   .nullable();
-export const companyRecordSchema = companySchema.extend({
+const companyRecordSchema = companySchema.extend({
   archivedAt: timestamp,
   version: z.number().int().positive(),
   contactCount: z.number().int().nonnegative(),
 });
-export const contactRecordSchema = contactSchema.extend({
+const contactRecordSchema = contactSchema.extend({
   archivedAt: timestamp,
   version: z.number().int().positive(),
   companyName: z.string().nullable(),

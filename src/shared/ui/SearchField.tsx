@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { Search } from "lucide-react";
-export type SearchFieldProps = Omit<ComponentProps<"input">, "type"> & {
+type SearchFieldProps = Omit<ComponentProps<"input">, "type"> & {
   "aria-label": string;
   containerClassName?: string;
 };

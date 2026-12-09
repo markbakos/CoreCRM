@@ -1,5 +1,9 @@
 export type ImportKind = "companies" | "contacts";
-export type FieldKey =
+export const kindLabel = {
+  companies: "companies",
+  contacts: "contacts",
+} as const;
+type FieldKey =
   | "name"
   | "email"
   | "phone"
@@ -9,7 +13,7 @@ export type FieldKey =
   | "industry"
   | "notes";
 
-export type FieldSpec = {
+type FieldSpec = {
   key: FieldKey;
   label: string;
   required?: boolean;

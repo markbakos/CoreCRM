@@ -11,7 +11,7 @@ export type TeamMember = {
   email: string;
   role: "owner" | "admin" | "member";
 };
-export type TeamPanelProps = {
+type TeamPanelProps = {
   api: TeamApi;
   members: readonly TeamMember[];
   currentUserId: string;

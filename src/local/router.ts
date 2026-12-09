@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { describeError } from "../../server/src/http-errors";
 
-export type LocalRequest = {
+type LocalRequest = {
   params: Record<string, string>;
   query: Record<string, string>;
   body: unknown;
@@ -18,7 +18,7 @@ type Route = {
   handler: Handler;
 };
 
-export class LocalReply {
+class LocalReply {
   status = 200;
   readonly headers = new Headers();
   payload: unknown = undefined;

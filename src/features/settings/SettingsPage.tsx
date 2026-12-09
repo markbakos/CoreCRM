@@ -9,7 +9,7 @@ import { GeneralSettings } from "./GeneralSettings";
 import { PipelineSettings } from "./PipelineSettings";
 
 export type SettingsSection = "general" | "pipelines" | "team";
-export const settingsSections: readonly {
+const settingsSections: readonly {
   id: SettingsSection;
   label: string;
 }[] = [
@@ -18,7 +18,7 @@ export const settingsSections: readonly {
   { id: "team", label: "Team" },
 ];
 
-export type SettingsPageProps = {
+type SettingsPageProps = {
   workspaceId: string;
   currentUserId: string;
   api: DealsApi;

@@ -17,7 +17,7 @@ import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
 import { registerSetupRoutes } from "./setup.js";
 import { registerImportRoutes } from "./imports.js";
 
-export interface BuildServerOptions {
+interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
   staticRoot?: string;
   identity?: {

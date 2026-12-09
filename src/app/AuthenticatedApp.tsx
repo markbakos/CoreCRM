@@ -1,17 +1,7 @@
 import { Suspense, lazy, useMemo, useRef, useState } from "react";
-import {
-  ArrowUpDown,
-  Building2,
-  Columns3,
-  Layers2,
-  Settings as SettingsIcon,
-  Users,
-} from "lucide-react";
 import { WorkspaceShell } from "../shared/ui/WorkspaceShell";
-import { Avatar } from "../shared/ui/Avatar";
 import { Button } from "../shared/ui/Button";
 import { EditorDialog } from "../shared/ui/EditorDialog";
-import { canNavigate } from "../shared/lib/navigationGuard";
 import {
   SignInForm,
   SignInPage,
@@ -20,15 +10,16 @@ import {
   type Session,
 } from "../features/auth";
 import { DataPage } from "../features/data-transfer";
-import { isLocalMode } from "../shared/lib/appMode";
 import { GettingStarted } from "../features/onboarding";
 import { RelationshipWorkspace } from "../features/relationships";
 import { DealsWorkspace, createServerDealsApi } from "../features/deals";
-import type { SettingsSection } from "../features/settings";
 import { SetupPage, useSetupStatus } from "../features/setup";
 import { JoinInvitation } from "../features/team";
 import { useHashNavigation } from "./useHashNavigation";
 import { useInvitationToken } from "./useInvitationToken";
+import { useSignOut } from "./useSignOut";
+import { WorkspaceSidebar } from "./WorkspaceSidebar";
+import { parseWorkspaceRoute, type ListFilters } from "./workspaceRoute";
 
 // Settings is only needed by people managing the workspace, so it loads on demand.
 // Written inline so ordinary builds leave the browser-database code out entirely.
@@ -52,75 +43,30 @@ function SignedInWorkspace({
   onSessionChanged: () => void;
 }) {
   const { hash, replaceHash } = useHashNavigation();
-  const [rawPage, query = ""] = hash.replace(/^#/, "").split("?");
-  const params = new URLSearchParams(query);
-  const page =
-    rawPage === "contacts" ||
-    rawPage === "companies" ||
-    rawPage === "settings" ||
-    rawPage === "data"
-      ? rawPage
-      : "pipeline";
-  const section: SettingsSection =
-    params.get("section") === "team" && !isLocalMode
-      ? "team"
-      : params.get("section") === "pipelines"
-        ? "pipelines"
-        : "general";
+  const { page, section, workspaceId, filters } = parseWorkspaceRoute(hash);
   const workspace =
-    session.workspaces.find((item) => item.id === params.get("workspace")) ??
+    session.workspaces.find((item) => item.id === workspaceId) ??
     session.workspaces[0];
-  const workspaceId = workspace?.id;
   const dealsApi = useMemo(
-    () => (workspaceId ? createServerDealsApi(workspaceId) : null),
-    [workspaceId],
+    () => (workspace ? createServerDealsApi(workspace.id) : null),
+    [workspace],
   );
   const [reauthenticate, setReauthenticate] = useState(false);
   const [progressRevision, setProgressRevision] = useState(0);
-  const [logoutError, setLogoutError] = useState<string | null>(null);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const logoutPending = useRef(false);
+  const {
+    isSigningOut,
+    error: logoutError,
+    handleSignOut,
+  } = useSignOut(onSignedOut);
   const main = useRef<HTMLElement>(null);
   if (!workspace || !dealsApi)
     return <p role="alert">Your account has no workspace access.</p>;
-  const filters = {
-    q: (params.get("q") ?? "").slice(0, 100),
-    sort: params.get("sort") === "desc" ? ("desc" as const) : ("asc" as const),
-    archived:
-      params.get("archived") === "include"
-        ? ("include" as const)
-        : ("exclude" as const),
-  };
-  function updateFilters(next: typeof filters) {
-    if (
-      !workspace ||
-      page === "pipeline" ||
-      page === "settings" ||
-      page === "data"
-    )
-      return;
+  const currentWorkspaceId = workspace.id;
+  function handleFiltersChange(next: ListFilters) {
+    if (page !== "companies" && page !== "contacts") return;
     replaceHash(
-      `#${page}?${new URLSearchParams({ ...next, workspace: workspace.id })}`,
+      `#${page}?${new URLSearchParams({ ...next, workspace: currentWorkspaceId })}`,
     );
-  }
-  async function handleSignOut() {
-    if (logoutPending.current || !canNavigate()) return;
-    logoutPending.current = true;
-    setIsSigningOut(true);
-    setLogoutError(null);
-    try {
-      await signOut();
-      onSignedOut();
-    } catch (error) {
-      setLogoutError(
-        error instanceof Error
-          ? error.message
-          : "Could not sign out. Try again.",
-      );
-    } finally {
-      logoutPending.current = false;
-      setIsSigningOut(false);
-    }
   }
   return (
     <>
@@ -136,111 +82,13 @@ function SignedInWorkspace({
       </a>
       <WorkspaceShell
         sidebar={
-          <>
-            <a className="brand" href={`#pipeline?workspace=${workspace.id}`}>
-              <span className="brand-symbol">
-                <Layers2 size={22} />
-              </span>
-              CoreCRM
-            </a>
-            <div className="workspace-label">
-              <span className="workspace-icon">
-                {workspace.name.slice(0, 1).toUpperCase()}
-              </span>
-              <span>
-                {workspace.name}
-                <small>{workspace.role}</small>
-              </span>
-            </div>
-            {session.workspaces.length > 1 && (
-              <label>
-                Workspace
-                <select
-                  aria-label="Workspace"
-                  value={workspace.id}
-                  onChange={(event) => {
-                    location.hash = `${page}?workspace=${event.target.value}`;
-                  }}
-                >
-                  {session.workspaces.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <p className="nav-label">WORKSPACE</p>
-            <nav aria-label="Main navigation">
-              <a
-                href={`#pipeline?workspace=${workspace.id}`}
-                aria-current={page === "pipeline" ? "page" : undefined}
-              >
-                <Columns3 size={18} />
-                Pipeline
-              </a>
-              <a
-                href={`#companies?workspace=${workspace.id}`}
-                aria-current={page === "companies" ? "page" : undefined}
-              >
-                <Building2 size={18} />
-                Companies
-              </a>
-              <a
-                href={`#contacts?workspace=${workspace.id}`}
-                aria-current={page === "contacts" ? "page" : undefined}
-              >
-                <Users size={18} />
-                Contacts
-              </a>
-            </nav>
-            <div className="sidebar-bottom">
-              <a
-                className="sidebar-link"
-                href={`#data?workspace=${workspace.id}`}
-                aria-current={page === "data" ? "page" : undefined}
-              >
-                <ArrowUpDown size={18} />
-                Import and export
-              </a>
-              <a
-                className="sidebar-link"
-                href={`#settings?workspace=${workspace.id}`}
-                aria-current={page === "settings" ? "page" : undefined}
-              >
-                <SettingsIcon size={18} />
-                Settings
-              </a>
-              {isLocalMode ? (
-                <p className="local-note">
-                  <strong>Saved in this browser only.</strong> Back it up from{" "}
-                  <a href={`#data?workspace=${workspace.id}`}>
-                    Import and export
-                  </a>
-                  .
-                </p>
-              ) : (
-                <>
-                  <Button
-                    onClick={() => void handleSignOut()}
-                    disabled={isSigningOut}
-                  >
-                    {isSigningOut ? "Signing out…" : "Sign out"}
-                  </Button>
-                  <div className="profile">
-                    <Avatar
-                      name={session.user.name}
-                      className="profile-avatar"
-                    />
-                    <span>
-                      {session.user.name}
-                      <small>{session.user.email}</small>
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-          </>
+          <WorkspaceSidebar
+            session={session}
+            workspace={workspace}
+            page={page}
+            isSigningOut={isSigningOut}
+            onSignOut={() => void handleSignOut()}
+          />
         }
       >
         <main
@@ -312,7 +160,7 @@ function SignedInWorkspace({
               workspaceId={workspace.id}
               resource={page}
               filters={filters}
-              onFiltersChange={updateFilters}
+              onFiltersChange={handleFiltersChange}
               onReauthenticate={() => setReauthenticate(true)}
             />
           )}

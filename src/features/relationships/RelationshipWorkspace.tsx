@@ -29,7 +29,7 @@ type Resource = "companies" | "contacts";
 type Editable =
   | { kind: "company"; record: Company; version?: number; contactCount: number }
   | { kind: "contact"; record: Contact; version?: number };
-export type RelationshipWorkspaceProps = {
+type RelationshipWorkspaceProps = {
   workspaceId: string;
   resource: Resource;
   filters: RelationshipFilters;
