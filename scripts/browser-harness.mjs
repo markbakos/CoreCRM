@@ -10,7 +10,11 @@ import { buildServer } from "../server/dist/server.js";
 import { provisionOwner } from "../server/dist/provision-owner.js";
 
 // Starts a temporary database, the built server and a browser for end-to-end checks.
-export async function startHarness({ port = 43176 } = {}) {
+export async function startHarness({
+  port = 43176,
+  provision = true,
+  setupCode,
+} = {}) {
   if (!process.env.DATABASE_URL)
     throw new Error(
       "Set an installer DATABASE_URL. This test uses a uniquely named temporary database.",
@@ -32,17 +36,20 @@ export async function startHarness({ port = 43176 } = {}) {
     await admin.query(
       await readFile(new URL("../server/schema.sql", import.meta.url), "utf8"),
     );
-    await provisionOwner(admin, {
-      workspace: "Acme workspace",
-      name: "Test Owner",
-      email: "owner@example.test",
-      password,
-    });
-    const { workspace_id: workspaceId, user_id: ownerId } = (
-      await admin.query(
-        "select workspace_id, user_id from public.workspace_members",
-      )
-    ).rows[0];
+    if (provision)
+      await provisionOwner(admin, {
+        workspace: "Acme workspace",
+        name: "Test Owner",
+        email: "owner@example.test",
+        password,
+      });
+    const { workspace_id: workspaceId, user_id: ownerId } = provision
+      ? (
+          await admin.query(
+            "select workspace_id, user_id from public.workspace_members",
+          )
+        ).rows[0]
+      : {};
     await installer.query(
       `create role ${login} login password '${dbPassword}'`,
     );
@@ -61,6 +68,7 @@ export async function startHarness({ port = 43176 } = {}) {
         }),
         pool: resources.runtime,
         origin,
+        setupCode,
       },
     });
     await resources.app.listen({ host: "127.0.0.1", port });

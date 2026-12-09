@@ -15,11 +15,17 @@ import { registerPipelineRoutes } from "./pipelines.js";
 import { registerDealRoutes } from "./deals.js";
 import { registerWorkspaceRoutes } from "./workspace-settings.js";
 import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
+import { registerSetupRoutes } from "./setup.js";
 
 export interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
   staticRoot?: string;
-  identity?: { auth: Auth; pool: Pool; origin: string };
+  identity?: {
+    auth: Auth;
+    pool: Pool;
+    origin: string;
+    setupCode?: string | undefined;
+  };
 }
 
 export class MissingStaticIndexError extends Error {
@@ -53,6 +59,7 @@ export async function buildServer({
     registerDealRoutes(app, access);
     registerTeamRoutes(app, access, identity.origin);
     registerInvitationRoutes(app, identity.auth, identity.pool);
+    registerSetupRoutes(app, identity.pool, identity.setupCode);
   }
 
   app.get("/api/health/live", async (_request, reply) => {

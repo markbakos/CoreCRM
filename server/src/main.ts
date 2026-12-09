@@ -47,6 +47,7 @@ function readConfig() {
     connectionString,
     origin,
     secret,
+    setupCode: process.env.SETUP_CODE || undefined,
     host: process.env.HOST ?? "127.0.0.1",
     port,
   };
@@ -73,7 +74,12 @@ async function start(): Promise<void> {
       secret: config.secret,
     });
     app = await buildServer({
-      identity: { auth, pool, origin: config.origin },
+      identity: {
+        auth,
+        pool,
+        origin: config.origin,
+        setupCode: config.setupCode,
+      },
       checkDatabase: async () => {
         const result = await pool.query<{ ready: boolean }>(
           "SELECT count(*) = 13 AS ready FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[]) AND (SELECT count(*) = 4 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ANY(ARRAY['companies', 'contacts', 'deals', 'pipelines']) AND column_name = 'version')",

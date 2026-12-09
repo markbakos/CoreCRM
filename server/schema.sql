@@ -306,6 +306,39 @@ begin
 end;
 $$;
 
+create function public.setup_first_owner(
+    p_user_id text, p_name text, p_email text, p_password_hash text,
+    p_workspace text, p_currency text, p_pipeline text, p_stages jsonb)
+returns uuid language plpgsql security definer set search_path = pg_catalog as $$
+declare
+    workspace_id uuid;
+    pipeline_id uuid;
+    stage jsonb;
+    stage_position int := 0;
+begin
+    -- Same lock as the owner command, so the two can never both succeed.
+    perform pg_advisory_xact_lock(19401731);
+    if exists (select 1 from public.auth_users) or exists (select 1 from public.workspaces) then
+        raise exception 'setup_closed' using errcode = 'P0001';
+    end if;
+    insert into public.auth_users (id, name, email, "emailVerified", "createdAt", "updatedAt")
+    values (p_user_id, p_name, p_email, false, now(), now());
+    insert into public.auth_accounts (id, "userId", "accountId", "providerId", password, "createdAt", "updatedAt")
+    values (gen_random_uuid()::text, p_user_id, p_user_id, 'credential', p_password_hash, now(), now());
+    insert into public.workspaces (name, default_currency) values (p_workspace, p_currency)
+    returning id into workspace_id;
+    insert into public.workspace_members (workspace_id, user_id, role) values (workspace_id, p_user_id, 'owner');
+    insert into public.pipelines (workspace_id, name, position) values (workspace_id, p_pipeline, 0)
+    returning id into pipeline_id;
+    for stage in select * from jsonb_array_elements(p_stages) loop
+        insert into public.pipeline_stages (workspace_id, pipeline_id, name, kind, position)
+        values (workspace_id, pipeline_id, stage ->> 'name', stage ->> 'kind', stage_position);
+        stage_position := stage_position + 1;
+    end loop;
+    return workspace_id;
+end;
+$$;
+
 create function public.change_member_role(p_workspace uuid, p_actor text, p_target text, p_role text)
 returns void language plpgsql security definer set search_path = pg_catalog as $$
 declare
@@ -379,7 +412,8 @@ revoke all on table public.workspaces, public.companies, public.contacts, public
     public.pipelines, public.pipeline_stages, public.workspace_invitations from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
-    public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text) from public;
+    public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text),
+    public.setup_first_owner(text, text, text, text, text, text, text, jsonb) from public;
 revoke execute on function public.check_deal_contact_company(), public.check_contact_deal_companies(),
     public.set_updated_at(), public.set_deal_updated_at() from public;
 
@@ -394,7 +428,8 @@ revoke all on table public.auth_users, public.auth_accounts, public.auth_session
 grant usage on schema public to corecrm_runtime;
 grant execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
-    public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text) to corecrm_runtime;
+    public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text),
+    public.setup_first_owner(text, text, text, text, text, text, text, jsonb) to corecrm_runtime;
 grant select, insert, update on public.workspace_invitations to corecrm_runtime;
 grant select on public.auth_users, public.auth_accounts, public.workspace_members,
     public.workspaces to corecrm_runtime;

@@ -39,3 +39,36 @@ export async function insertPipeline(
     );
   return id;
 }
+
+export const pipelineTemplates = {
+  sales: { name: "Sales", stages: defaultStages },
+  simple: {
+    name: "Pipeline",
+    stages: [
+      { name: "Lead", kind: "open" },
+      { name: "In conversation", kind: "open" },
+      { name: "Won", kind: "won" },
+      { name: "Lost", kind: "lost" },
+    ],
+  },
+  services: {
+    name: "Projects",
+    stages: [
+      { name: "Enquiry", kind: "open" },
+      { name: "Discovery call", kind: "open" },
+      { name: "Quote sent", kind: "open" },
+      { name: "Negotiation", kind: "open" },
+      { name: "Booked", kind: "won" },
+      { name: "Declined", kind: "lost" },
+    ],
+  },
+} as const satisfies Record<
+  string,
+  { name: string; stages: readonly StageInput[] }
+>;
+
+export type PipelineTemplateId = keyof typeof pipelineTemplates;
+export const pipelineTemplateIds = Object.keys(pipelineTemplates) as [
+  PipelineTemplateId,
+  ...PipelineTemplateId[],
+];

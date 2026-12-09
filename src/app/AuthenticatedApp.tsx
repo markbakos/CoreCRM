@@ -21,6 +21,7 @@ import {
 import { RelationshipWorkspace } from "../features/relationships";
 import { DealsWorkspace, createServerDealsApi } from "../features/deals";
 import type { SettingsSection } from "../features/settings";
+import { SetupPage, useSetupStatus } from "../features/setup";
 import { JoinInvitation } from "../features/team";
 import { useHashNavigation } from "./useHashNavigation";
 import { useInvitationToken } from "./useInvitationToken";
@@ -270,6 +271,7 @@ function SignedInWorkspace({
 export function AuthenticatedApp() {
   const { state, reload, clear, refresh } = useSession();
   const invitation = useInvitationToken();
+  const setup = useSetupStatus(state.status === "signedOut");
   if (invitation.token && state.status !== "loading") {
     const token = invitation.token;
     return (
@@ -296,7 +298,17 @@ export function AuthenticatedApp() {
         <p role="status">Loading workspace…</p>
       </main>
     );
-  if (state.status === "signedOut") return <SignInPage onSignedIn={reload} />;
+  if (state.status === "signedOut") {
+    if (setup.status === "loading")
+      return (
+        <main className="auth-page">
+          <p role="status">Loading…</p>
+        </main>
+      );
+    if (setup.status === "ready" && setup.value.needsSetup)
+      return <SetupPage status={setup.value} onFinished={reload} />;
+    return <SignInPage onSignedIn={reload} />;
+  }
   if (state.status === "error")
     return (
       <main className="auth-page">

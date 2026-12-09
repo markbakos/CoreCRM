@@ -83,3 +83,11 @@ Removing a member takes effect immediately. Their deals are given to another mem
 The web database login cannot create accounts or edit memberships directly. Accepting an invitation, changing roles, removing members and transferring ownership run through database functions that enforce these rules, including the single owner.
 
 `npm run test:db:team` exercises the invitation and membership rules against a temporary database, and `npm run test:team` drives the same flows in a browser with two people.
+
+## First-run setup in the browser
+
+On a new installation, opening CoreCRM shows a one-time setup form: workspace name, your name, email and password, default currency and a starting pipeline (Sales, Services and projects, or Keep it simple). It creates the owner account and signs you in. Once any account exists the form is gone for good, so it cannot be used to take over a running installation.
+
+Until setup is finished, whoever reaches the address first can complete it. If the address is public, set `SETUP_CODE` to a secret value before starting the server; the form then asks for it. Setup attempts are rate limited. The terminal command `npm run owner` still works as an alternative and for account recovery, and the two cannot both succeed.
+
+`npm run test:db:setup` and `npm run test:setup` check the setup rules and the form.

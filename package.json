@@ -30,6 +30,8 @@
     "test:signed-in": "node scripts/test-signed-in.mjs",
     "test:pipeline": "node scripts/test-pipeline.mjs",
     "test:team": "node scripts/test-team-ui.mjs",
+    "test:db:setup": "node scripts/test-setup.mjs",
+    "test:setup": "node scripts/test-setup-ui.mjs",
     "dev:demo": "vite --host 127.0.0.1 --mode demo"
   },
   "dependencies": {
