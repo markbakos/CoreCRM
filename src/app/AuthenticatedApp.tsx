@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Building2, Users, Layers2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Building2, Columns3, Users, Layers2 } from "lucide-react";
 import { WorkspaceShell } from "../shared/ui/WorkspaceShell";
 import { Avatar } from "../shared/ui/Avatar";
 import { Button } from "../shared/ui/Button";
@@ -13,6 +13,7 @@ import {
   type Session,
 } from "../features/auth";
 import { RelationshipWorkspace } from "../features/relationships";
+import { DealsWorkspace, createServerDealsApi } from "../features/deals";
 import { useHashNavigation } from "./useHashNavigation";
 
 function SignedInWorkspace({
@@ -24,17 +25,22 @@ function SignedInWorkspace({
 }) {
   const { hash, replaceHash } = useHashNavigation();
   const [rawPage, query = ""] = hash.replace(/^#/, "").split("?");
-  const resource = rawPage === "contacts" ? "contacts" : "companies";
+  const page =
+    rawPage === "contacts" || rawPage === "companies" ? rawPage : "pipeline";
   const params = new URLSearchParams(query);
   const workspace =
     session.workspaces.find((item) => item.id === params.get("workspace")) ??
     session.workspaces[0];
+  const dealsApi = useMemo(
+    () => (workspace ? createServerDealsApi(workspace.id) : null),
+    [workspace],
+  );
   const [reauthenticate, setReauthenticate] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const logoutPending = useRef(false);
   const main = useRef<HTMLElement>(null);
-  if (!workspace)
+  if (!workspace || !dealsApi)
     return <p role="alert">Your account has no workspace access.</p>;
   const filters = {
     q: (params.get("q") ?? "").slice(0, 100),
@@ -45,9 +51,9 @@ function SignedInWorkspace({
         : ("exclude" as const),
   };
   function updateFilters(next: typeof filters) {
-    if (!workspace) return;
+    if (!workspace || page === "pipeline") return;
     replaceHash(
-      `#${resource}?${new URLSearchParams({ ...next, workspace: workspace.id })}`,
+      `#${page}?${new URLSearchParams({ ...next, workspace: workspace.id })}`,
     );
   }
   async function handleSignOut() {
@@ -84,7 +90,7 @@ function SignedInWorkspace({
       <WorkspaceShell
         sidebar={
           <>
-            <a className="brand" href="#companies">
+            <a className="brand" href={`#pipeline?workspace=${workspace.id}`}>
               <span className="brand-symbol">
                 <Layers2 size={22} />
               </span>
@@ -106,7 +112,7 @@ function SignedInWorkspace({
                   aria-label="Workspace"
                   value={workspace.id}
                   onChange={(event) => {
-                    location.hash = `${resource}?workspace=${event.target.value}`;
+                    location.hash = `${page}?workspace=${event.target.value}`;
                   }}
                 >
                   {session.workspaces.map((item) => (
@@ -120,15 +126,22 @@ function SignedInWorkspace({
             <p className="nav-label">WORKSPACE</p>
             <nav aria-label="Main navigation">
               <a
+                href={`#pipeline?workspace=${workspace.id}`}
+                aria-current={page === "pipeline" ? "page" : undefined}
+              >
+                <Columns3 size={18} />
+                Pipeline
+              </a>
+              <a
                 href={`#companies?workspace=${workspace.id}`}
-                aria-current={resource === "companies" ? "page" : undefined}
+                aria-current={page === "companies" ? "page" : undefined}
               >
                 <Building2 size={18} />
                 Companies
               </a>
               <a
                 href={`#contacts?workspace=${workspace.id}`}
-                aria-current={resource === "contacts" ? "page" : undefined}
+                aria-current={page === "contacts" ? "page" : undefined}
               >
                 <Users size={18} />
                 Contacts
@@ -164,14 +177,24 @@ function SignedInWorkspace({
               {logoutError}
             </p>
           )}
-          <RelationshipWorkspace
-            key={`${session.user.id}:${workspace.id}:${resource}`}
-            workspaceId={workspace.id}
-            resource={resource}
-            filters={filters}
-            onFiltersChange={updateFilters}
-            onReauthenticate={() => setReauthenticate(true)}
-          />
+          {page === "pipeline" ? (
+            <DealsWorkspace
+              key={`${session.user.id}:${workspace.id}`}
+              workspaceId={workspace.id}
+              currentUserId={session.user.id}
+              api={dealsApi}
+              onReauthenticate={() => setReauthenticate(true)}
+            />
+          ) : (
+            <RelationshipWorkspace
+              key={`${session.user.id}:${workspace.id}:${page}`}
+              workspaceId={workspace.id}
+              resource={page}
+              filters={filters}
+              onFiltersChange={updateFilters}
+              onReauthenticate={() => setReauthenticate(true)}
+            />
+          )}
         </main>
       </WorkspaceShell>
       {reauthenticate && (

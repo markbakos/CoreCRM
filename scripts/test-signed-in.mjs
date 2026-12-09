@@ -89,6 +89,10 @@ try {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
+    page.getByRole("heading", { name: "Pipeline", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Companies", exact: true }).click();
+  await expect(
     page.getByRole("heading", { name: "Companies", exact: true }),
   ).toBeVisible();
   await expect(

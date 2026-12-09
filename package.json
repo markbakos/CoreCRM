@@ -27,6 +27,7 @@
     "test:db:records": "node scripts/test-records.mjs",
     "test:db:deals": "node scripts/test-deals.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",
+    "test:pipeline": "node scripts/test-pipeline.mjs",
     "dev:demo": "vite --host 127.0.0.1 --mode demo"
   },
   "dependencies": {
