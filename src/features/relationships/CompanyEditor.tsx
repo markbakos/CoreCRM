@@ -8,6 +8,7 @@ import {
 } from "../../shared/ui/EditorDialog";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { companySchema, type Company } from "./model";
+import { Hint, Notice } from "../../shared/ui/Notice";
 type CompanyEditorProps = {
   company: Company;
   companies: readonly Company[];
@@ -110,19 +111,19 @@ export function CompanyEditor({
               </FormField>
             </FormPair>
             {duplicate && (
-              <p className="record-notice" role="status">
+              <Notice variant="warning">
                 Another company uses this domain. Check for a duplicate before
                 saving.
-              </p>
+              </Notice>
             )}
           </FormSection>
           <FormSection heading="Relationships">
-            <p className="field-hint">
+            <Hint>
               {relatedContacts} linked{" "}
               {relatedContacts === 1 ? "contact" : "contacts"}
               {" · "}
               {relatedDeals} linked {relatedDeals === 1 ? "deal" : "deals"}
-            </p>
+            </Hint>
           </FormSection>
           <FormSection heading="Notes">
             <textarea
@@ -139,7 +140,7 @@ export function CompanyEditor({
           </FormSection>
           {!isDirty && children}
           <FormSection heading="Status">
-            <p className="field-hint" role="status">
+            <Hint role="status">
               {company.archivedAt ? "Archived" : "Active"}
               {isArchiveChangePending && (
                 <>
@@ -149,7 +150,7 @@ export function CompanyEditor({
                     : "Save company to restore it."}
                 </>
               )}
-            </p>
+            </Hint>
             <Button
               disabled={isPending}
               onClick={() =>

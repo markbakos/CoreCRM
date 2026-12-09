@@ -4,6 +4,8 @@ import { Button } from "../../shared/ui/Button";
 import { getWorkspaceProgress, type WorkspaceProgress } from "./api";
 import { buildChecklist } from "./checklist";
 import { useDismissed } from "./useDismissed";
+import { Hint } from "../../shared/ui/Notice";
+import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
 
 type GettingStartedProps = {
   workspaceId: string;
@@ -82,16 +84,16 @@ export function GettingStarted({
               <span aria-hidden="true">{step.isDone ? "✓" : "○"}</span>
               <a href={step.href}>{step.label}</a>
               <small>
-                {step.isDone ? <span className="sr-only">Done. </span> : null}
+                {step.isDone ? <VisuallyHidden>Done. </VisuallyHidden> : null}
                 {step.hint}
               </small>
             </li>
           ))}
         </ol>
-        <p className="field-hint">
+        <Hint>
           Already have a spreadsheet?{" "}
           <a href={`#data?workspace=${workspaceId}`}>Import it</a>.
-        </p>
+        </Hint>
       </div>
       <Button onClick={dismiss}>{allDone ? "Hide" : "Hide for now"}</Button>
     </section>

@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import { Button } from "../../shared/ui/Button";
-import { FormField } from "../../shared/ui/FormField";
+import { Form, FormField, FormRow } from "../../shared/ui/FormField";
 import type { CreatedInvitation, InviteRole, TeamApi } from "./api";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { Panel } from "../../shared/ui/Panel";
+import { Section } from "../../shared/ui/Stack";
 
 type InviteFormProps = {
   api: TeamApi;
@@ -27,10 +30,9 @@ export function InviteForm({ api, onInvited }: InviteFormProps) {
   }
 
   return (
-    <section aria-labelledby="invite-heading" className="settings-block">
+    <Section aria-labelledby="invite-heading">
       <h3 id="invite-heading">Invite someone</h3>
-      <form
-        className="settings-inline"
+      <Form
         onSubmit={async (event) => {
           event.preventDefault();
           setError(null);
@@ -54,45 +56,47 @@ export function InviteForm({ api, onInvited }: InviteFormProps) {
           });
         }}
       >
-        <FormField label="Email address">
-          <input
-            required
-            type="email"
-            maxLength={254}
-            autoComplete="off"
-            disabled={isPending}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </FormField>
-        <FormField label="Role">
-          <select
-            disabled={isPending}
-            value={role}
-            onChange={(event) =>
-              setRole(event.target.value === "admin" ? "admin" : "member")
-            }
+        <FormRow>
+          <FormField label="Email address">
+            <input
+              required
+              type="email"
+              maxLength={254}
+              autoComplete="off"
+              disabled={isPending}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </FormField>
+          <FormField label="Role">
+            <select
+              disabled={isPending}
+              value={role}
+              onChange={(event) =>
+                setRole(event.target.value === "admin" ? "admin" : "member")
+              }
+            >
+              <option value="member">Member</option>
+              <option value="admin">Admin</option>
+            </select>
+          </FormField>
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={isPending || !email}
           >
-            <option value="member">Member</option>
-            <option value="admin">Admin</option>
-          </select>
-        </FormField>
-        <Button variant="primary" type="submit" disabled={isPending || !email}>
-          {isPending ? "Creating…" : "Create invitation link"}
-        </Button>
-      </form>
-      <p className="field-hint">
+            {isPending ? "Creating…" : "Create invitation link"}
+          </Button>
+        </FormRow>
+      </Form>
+      <Hint>
         Members work with companies, contacts and deals. Admins also manage
         pipelines, settings and the team. The link only works for this email
         address, once, for seven days.
-      </p>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      </Hint>
+      {error && <Notice variant="error">{error}</Notice>}
       {created && (
-        <div role="status" className="invite-result">
+        <Panel role="status">
           <p>
             Invitation for <strong>{created.email}</strong> is ready. Share this
             link privately; it is shown only now.
@@ -108,8 +112,8 @@ export function InviteForm({ api, onInvited }: InviteFormProps) {
           {copied === "no" && (
             <span> Copy failed. Select the link and copy it manually.</span>
           )}
-        </div>
+        </Panel>
       )}
-    </section>
+    </Section>
   );
 }

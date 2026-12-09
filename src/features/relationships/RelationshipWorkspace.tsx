@@ -24,6 +24,9 @@ import {
   type RelationshipFilters,
 } from "./api";
 import type { Company, Contact } from "./model";
+import { Notice, StatusMessage } from "../../shared/ui/Notice";
+import { EmptyState, ErrorState } from "../../shared/ui/EmptyState";
+import { CheckboxField, InlineField } from "../../shared/ui/ToolbarFields";
 
 type Resource = "companies" | "contacts";
 type Editable =
@@ -159,8 +162,7 @@ export function RelationshipWorkspace({
     <Button onClick={onReauthenticate}>Sign in again</Button>
   );
   const empty = (
-    <div className="empty">
-      <h2>{filters.q ? "No matching records" : "No records yet"}</h2>
+    <EmptyState title={filters.q ? "No matching records" : "No records yet"}>
       {filters.q ? (
         <Button onClick={() => onFiltersChange({ ...filters, q: "" })}>
           Clear search
@@ -170,7 +172,7 @@ export function RelationshipWorkspace({
           New {resource === "companies" ? "company" : "contact"}
         </Button>
       )}
-    </div>
+    </EmptyState>
   );
   return (
     <>
@@ -201,8 +203,7 @@ export function RelationshipWorkspace({
               onFiltersChange({ ...filters, q: event.target.value })
             }
           />
-          <label className="record-sort">
-            Sort by name
+          <InlineField label="Sort by name">
             <select
               aria-label="Sort by name"
               value={filters.sort}
@@ -216,41 +217,34 @@ export function RelationshipWorkspace({
               <option value="asc">A–Z</option>
               <option value="desc">Z–A</option>
             </select>
-          </label>
-          <label className="archive-filter">
-            <input
-              type="checkbox"
-              checked={filters.archived === "include"}
-              onChange={(event) =>
-                onFiltersChange({
-                  ...filters,
-                  archived: event.target.checked ? "include" : "exclude",
-                })
-              }
-            />
-            Include archived
-          </label>
+          </InlineField>
+          <CheckboxField
+            label="Include archived"
+            checked={filters.archived === "include"}
+            onChange={(event) =>
+              onFiltersChange({
+                ...filters,
+                archived: event.target.checked ? "include" : "exclude",
+              })
+            }
+          />
           <Button onClick={page.refresh} disabled={page.isLoading}>
             Refresh
           </Button>
         </Collection.Toolbar>
         {notice && (
-          <p role="status" className="record-notice">
+          <Notice variant="success" isPageLevel>
             {notice}
-          </p>
+          </Notice>
         )}
         {page.isLoading ? (
-          <p role="status" className="list-message">
-            Loading {title.toLowerCase()}…
-          </p>
+          <StatusMessage>Loading {title.toLowerCase()}…</StatusMessage>
         ) : page.error ? (
-          <div role="alert" className="list-message">
-            <p>{page.error.message}</p>
-            <Button onClick={page.refresh}>Retry</Button>
+          <ErrorState message={page.error.message} onRetry={page.refresh}>
             {page.error instanceof RequestError &&
               page.error.status === 401 &&
               reauthentication}
-          </div>
+          </ErrorState>
         ) : (
           <DataTable
             items={page.data?.items ?? []}

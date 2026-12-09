@@ -20,6 +20,10 @@ import {
   type Deal,
   type DealMove,
 } from "./model";
+import { InlineField, CheckboxField } from "../../shared/ui/ToolbarFields";
+import { TableScroll } from "../../shared/ui/TableScroll";
+import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
+import { EmptyState } from "../../shared/ui/EmptyState";
 export function PipelinePage({
   deals,
   onOpen,
@@ -89,8 +93,9 @@ export function PipelinePage({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <label className="owner-filter">
-              <SlidersHorizontal size={14} />
+            <InlineField
+              icon={<SlidersHorizontal size={14} aria-hidden="true" />}
+            >
               <select
                 aria-label="Filter by owner"
                 value={owner}
@@ -100,18 +105,15 @@ export function PipelinePage({
                 <option>Alex Morgan</option>
                 <option>Jamie Chen</option>
               </select>
-            </label>
+            </InlineField>
           </div>
         </div>
         <div className="results-line">
-          <label>
-            <input
-              type="checkbox"
-              checked={showClosed}
-              onChange={(event) => setShowClosed(event.target.checked)}
-            />{" "}
-            Include won & lost
-          </label>
+          <CheckboxField
+            label="Include won & lost"
+            checked={showClosed}
+            onChange={(event) => setShowClosed(event.target.checked)}
+          />
           <span className="pipeline-summary">
             <strong>{formatMoney(summary.openValue)}</strong> open value{" "}
             <span aria-hidden="true">·</span> {summary.missingAction} without a
@@ -120,18 +122,17 @@ export function PipelinePage({
             <span className="summary-currency">USD</span>
           </span>
         </div>
-        <p className="sr-only" role="status">
-          {notice}
-        </p>
+        <VisuallyHidden role="status">{notice}</VisuallyHidden>
         {filtered.length === 0 ? (
-          <div className="empty">
-            <Search size={26} />
-            <h2>No deals found</h2>
-            <p>
-              {deals.length
+          <EmptyState
+            icon={<Search size={26} aria-hidden="true" />}
+            title="No deals found"
+            description={
+              deals.length
                 ? "Try a different search or owner filter."
-                : "Create a deal to start your pipeline."}
-            </p>
+                : "Create a deal to start your pipeline."
+            }
+          >
             <Button
               onClick={() => {
                 setQuery("");
@@ -140,7 +141,7 @@ export function PipelinePage({
             >
               Clear filters
             </Button>
-          </div>
+          </EmptyState>
         ) : view === "board" ? (
           <PipelineBoard
             deals={filtered}
@@ -150,7 +151,7 @@ export function PipelinePage({
             onMove={handleMove}
           />
         ) : (
-          <div className="table-scroll">
+          <TableScroll>
             <table>
               <thead>
                 <tr>
@@ -182,7 +183,7 @@ export function PipelinePage({
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
       </section>
     </>

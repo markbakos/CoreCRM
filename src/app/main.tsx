@@ -5,6 +5,8 @@ const App =
   import.meta.env.MODE === "demo"
     ? lazy(() => import("./App").then((module) => ({ default: module.App })))
     : AuthenticatedApp;
+import "../shared/ui/tokens.css";
+import "../shared/ui/base.css";
 import "./styles.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("Application root is missing");

@@ -24,6 +24,10 @@ import {
   type Deal,
 } from "./model";
 import { useDealBoard } from "./useDealBoard";
+import { Notice, StatusMessage } from "../../shared/ui/Notice";
+import { EmptyState, ErrorState } from "../../shared/ui/EmptyState";
+import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
+import { CheckboxField, InlineField } from "../../shared/ui/ToolbarFields";
 
 type Editing =
   | { kind: "new"; stageId: string; requestId: string }
@@ -55,31 +59,24 @@ export function DealsWorkspace({
   const [failure, setFailure] = useState<number | null>(null);
 
   if (board.setup.status === "loading")
-    return (
-      <p role="status" className="list-message">
-        Loading pipeline…
-      </p>
-    );
+    return <StatusMessage>Loading pipeline…</StatusMessage>;
   if (board.setup.status === "error")
     return (
-      <div role="alert" className="list-message">
-        <p>{board.setup.message}</p>
-        <Button onClick={board.reloadSetup}>Retry</Button>
-      </div>
+      <ErrorState message={board.setup.message} onRetry={board.reloadSetup} />
     );
 
   const { settings, members, pipelines } = board.setup.value;
   const pipeline = pipelines.find((item) => item.id === board.pipelineId);
   if (!pipeline)
     return (
-      <div className="empty">
-        <h2>No pipeline yet</h2>
-        <p>
-          {settings.role === "member"
+      <EmptyState
+        title="No pipeline yet"
+        description={
+          settings.role === "member"
             ? "Ask a workspace owner or admin to create a pipeline."
-            : "Create a pipeline in workspace settings to start tracking deals."}
-        </p>
-      </div>
+            : "Create a pipeline in workspace settings to start tracking deals."
+        }
+      />
     );
 
   const stages = [...pipeline.stages].sort((a, b) => a.position - b.position);
@@ -224,8 +221,9 @@ export function DealsWorkspace({
                 board.setFilters({ ...board.filters, q: event.target.value })
               }
             />
-            <label className="owner-filter">
-              <SlidersHorizontal size={14} aria-hidden="true" />
+            <InlineField
+              icon={<SlidersHorizontal size={14} aria-hidden="true" />}
+            >
               <select
                 aria-label="Filter by owner"
                 value={board.filters.ownerId}
@@ -245,31 +243,25 @@ export function DealsWorkspace({
                   </option>
                 ))}
               </select>
-            </label>
+            </InlineField>
           </div>
         </div>
         <div className="results-line">
-          <label>
-            <input
-              type="checkbox"
-              checked={showClosed}
-              onChange={(event) => setShowClosed(event.target.checked)}
-            />{" "}
-            Include won & lost
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={board.filters.archived === "include"}
-              onChange={(event) =>
-                board.setFilters({
-                  ...board.filters,
-                  archived: event.target.checked ? "include" : "exclude",
-                })
-              }
-            />{" "}
-            Include archived
-          </label>
+          <CheckboxField
+            label="Include won & lost"
+            checked={showClosed}
+            onChange={(event) => setShowClosed(event.target.checked)}
+          />
+          <CheckboxField
+            label="Include archived"
+            checked={board.filters.archived === "include"}
+            onChange={(event) =>
+              board.setFilters({
+                ...board.filters,
+                archived: event.target.checked ? "include" : "exclude",
+              })
+            }
+          />
           <span className="pipeline-summary">
             <strong>{formatTotals(totalsByCurrency(open))}</strong> open value{" "}
             <span aria-hidden="true">·</span>{" "}
@@ -278,48 +270,44 @@ export function DealsWorkspace({
             <span aria-live="polite">{shown.length} shown</span>
           </span>
         </div>
-        {board.notice && (
-          <p
-            role={board.notice.kind === "error" ? "alert" : "status"}
-            className={board.notice.kind === "error" ? "error" : "sr-only"}
-          >
-            {board.notice.text}
-          </p>
-        )}
+        {board.notice &&
+          (board.notice.kind === "error" ? (
+            <Notice variant="error" isPageLevel>
+              {board.notice.text}
+            </Notice>
+          ) : (
+            <VisuallyHidden role="status">{board.notice.text}</VisuallyHidden>
+          ))}
         {board.isTruncated && (
-          <p role="status" className="record-notice">
+          <Notice variant="warning" isPageLevel>
             Showing the first 1,000 deals. Narrow the search or owner filter to
             see the rest.
-          </p>
+          </Notice>
         )}
         {board.dealsState === "loading" ? (
-          <p role="status" className="list-message">
-            Loading deals…
-          </p>
+          <StatusMessage>Loading deals…</StatusMessage>
         ) : board.dealsState === "error" ? (
-          <div role="alert" className="list-message">
-            <p>{board.dealsError}</p>
-            <Button onClick={board.reloadDeals}>Retry</Button>
-          </div>
+          <ErrorState message={board.dealsError} onRetry={board.reloadDeals} />
         ) : shown.length === 0 && view === "table" ? (
-          <div className="empty">
-            <Search size={26} aria-hidden="true" />
-            <h2>No deals found</h2>
-            <p>
-              {filtering
+          <EmptyState
+            icon={<Search size={26} aria-hidden="true" />}
+            title="No deals found"
+            description={
+              filtering
                 ? "Try a different search or owner filter."
-                : "Create a deal to start your pipeline."}
-            </p>
+                : "Create a deal to start your pipeline."
+            }
+          >
             <Button onClick={() => createDeal()}>New deal</Button>
-          </div>
+          </EmptyState>
         ) : view === "board" ? (
           <>
             {board.deals.length === 0 && (
-              <p className="list-message">
+              <StatusMessage>
                 {filtering
                   ? "No deals match this search."
                   : "No deals yet. Add one to a stage to begin."}
-              </p>
+              </StatusMessage>
             )}
             <DealBoard
               stages={visibleStages}

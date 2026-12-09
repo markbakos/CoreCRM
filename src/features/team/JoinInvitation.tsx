@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import { Button } from "../../shared/ui/Button";
-import { FormField } from "../../shared/ui/FormField";
+import { Form, FormField } from "../../shared/ui/FormField";
 import { SignInForm, signIn } from "../auth";
 import { invitationLinks, type InvitationPreview } from "./api";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { Actions } from "../../shared/ui/Stack";
 
 type JoinInvitationProps = {
   token: string;
@@ -48,13 +50,15 @@ export function JoinInvitation({
   }, [token]);
 
   if (view.status === "loading")
-    return <p role="status">Checking your invitation…</p>;
+    return <Hint role="status">Checking your invitation…</Hint>;
   if (view.status === "invalid")
     return (
       <>
         <h1>Invitation unavailable</h1>
-        <p role="alert">{view.message}</p>
-        <Button onClick={() => onFinished(false)}>Continue to CoreCRM</Button>
+        <Notice variant="error">{view.message}</Notice>
+        <Actions>
+          <Button onClick={() => onFinished(false)}>Continue to CoreCRM</Button>
+        </Actions>
       </>
     );
   const { preview } = view;
@@ -71,12 +75,14 @@ export function JoinInvitation({
     return (
       <>
         {heading}
-        <p role="alert">
+        <Notice variant="warning">
           You are signed in as {user.email}. This invitation is for{" "}
           {preview.email}. Sign out, then open the link again.
-        </p>
-        <Button onClick={onSignOut}>Sign out</Button>
-        <Button onClick={() => onFinished(false)}>Not now</Button>
+        </Notice>
+        <Actions>
+          <Button onClick={onSignOut}>Sign out</Button>
+          <Button onClick={() => onFinished(false)}>Not now</Button>
+        </Actions>
       </>
     );
   if (user)
@@ -94,7 +100,7 @@ export function JoinInvitation({
     return (
       <>
         {heading}
-        <p>You already have an account. Sign in to accept.</p>
+        <Hint>You already have an account. Sign in to accept.</Hint>
         <SignInForm
           email={preview.email}
           onSignedIn={() => {
@@ -127,13 +133,10 @@ function AcceptSignedIn({
   const { isPending, submit } = useAsyncSubmit();
   return (
     <>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {error && <Notice variant="error">{error}</Notice>}
       <Button
         variant="primary"
+        size="lg"
         disabled={isPending}
         onClick={async () => {
           setError(null);
@@ -172,8 +175,7 @@ function CreateAccount({
   const [error, setError] = useState<string | null>(null);
   const { isPending, submit } = useAsyncSubmit();
   return (
-    <form
-      className="auth-form"
+    <Form
       onSubmit={async (event) => {
         event.preventDefault();
         if (password.length < 12)
@@ -237,14 +239,10 @@ function CreateAccount({
           onChange={(event) => setConfirm(event.target.value)}
         />
       </FormField>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      <Button type="submit" variant="primary" disabled={isPending}>
+      {error && <Notice variant="error">{error}</Notice>}
+      <Button type="submit" variant="primary" size="lg" disabled={isPending}>
         {isPending ? "Creating account…" : "Create account and join"}
       </Button>
-    </form>
+    </Form>
   );
 }

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { IconButton } from "./Button";
+import { Notice } from "./Notice";
 
 type EditorDialogProps = Omit<
   ComponentPropsWithoutRef<"dialog">,
@@ -148,11 +149,7 @@ export function EditorFooter({
 }: EditorFooterProps) {
   return (
     <footer {...props} className={`editor-footer ${className}`.trim()}>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {error && <Notice variant="error">{error}</Notice>}
       {children}
     </footer>
   );

@@ -3,8 +3,10 @@ import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import { useUnsavedGuard } from "../../shared/hooks/useUnsavedGuard";
 import { Button } from "../../shared/ui/Button";
 import { CurrencySelect } from "../../shared/ui/CurrencySelect";
-import { FormField } from "../../shared/ui/FormField";
+import { Form, FormField } from "../../shared/ui/FormField";
 import type { DealsApi, WorkspaceSettings } from "../deals";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { Actions } from "../../shared/ui/Stack";
 
 type GeneralSettingsProps = {
   api: DealsApi;
@@ -27,8 +29,7 @@ export function GeneralSettings({
     name !== settings.name || currency !== settings.defaultCurrency;
   useUnsavedGuard(isDirty, isPending);
   return (
-    <form
-      className="settings-form"
+    <Form
       onSubmit={async (event) => {
         event.preventDefault();
         setError(null);
@@ -74,18 +75,14 @@ export function GeneralSettings({
         />
       </FormField>
       {!canEdit && (
-        <p className="field-hint">
-          Only workspace owners and admins can change these settings.
-        </p>
+        <Hint>Only workspace owners and admins can change these settings.</Hint>
       )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+      {error && <Notice variant="error">{error}</Notice>}
+      {isSaved && !isDirty && (
+        <Notice variant="success">Settings saved.</Notice>
       )}
-      {isSaved && !isDirty && <p role="status">Settings saved.</p>}
       {canEdit && (
-        <div className="settings-actions">
+        <Actions>
           <Button
             variant="primary"
             type="submit"
@@ -93,8 +90,8 @@ export function GeneralSettings({
           >
             {isPending ? "Saving…" : "Save settings"}
           </Button>
-        </div>
+        </Actions>
       )}
-    </form>
+    </Form>
   );
 }

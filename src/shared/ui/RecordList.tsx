@@ -5,6 +5,8 @@ import { Plus } from "lucide-react";
 import { Button } from "./Button";
 import { DataTable } from "./DataTable";
 import { PageHeading } from "./PageHeading";
+import { EmptyState } from "./EmptyState";
+import { CheckboxField, InlineField } from "./ToolbarFields";
 type RecordListProps<T> = {
   title: string;
   description?: string;
@@ -75,8 +77,7 @@ export function RecordList<T>({
               setPage(0);
             }}
           />
-          <label className="record-sort">
-            Sort by name
+          <InlineField label="Sort by name">
             <select
               aria-label="Sort by name"
               value={direction}
@@ -88,18 +89,15 @@ export function RecordList<T>({
               <option value="asc">A–Z</option>
               <option value="desc">Z–A</option>
             </select>
-          </label>
-          <label className="archive-filter">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(event) => {
-                setShowArchived(event.target.checked);
-                setPage(0);
-              }}
-            />{" "}
-            Include archived
-          </label>
+          </InlineField>
+          <CheckboxField
+            label="Include archived"
+            checked={showArchived}
+            onChange={(event) => {
+              setShowArchived(event.target.checked);
+              setPage(0);
+            }}
+          />
         </Collection.Toolbar>
         <DataTable
           items={filtered.slice(
@@ -110,13 +108,14 @@ export function RecordList<T>({
           columns={columns}
           caption={`${filtered.length} ${title.toLowerCase()} · ${showArchived ? "active and archived" : "active only"}`}
           empty={
-            <div className="empty">
-              <h2>{query ? "No matching records" : "No records yet"}</h2>
-              <p>
-                {query
+            <EmptyState
+              title={query ? "No matching records" : "No records yet"}
+              description={
+                query
                   ? "Try a different search or clear your filters."
-                  : `Use ${createLabel.toLowerCase()} to add your first record.`}
-              </p>
+                  : `Use ${createLabel.toLowerCase()} to add your first record.`
+              }
+            >
               {query && (
                 <Button
                   onClick={() => {
@@ -127,7 +126,7 @@ export function RecordList<T>({
                   Clear search
                 </Button>
               )}
-            </div>
+            </EmptyState>
           }
         />
         <Collection.Pagination

@@ -4,8 +4,11 @@ import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import { useUnsavedGuard } from "../../shared/hooks/useUnsavedGuard";
 import { RequestError } from "../../shared/lib/apiRequest";
 import { Button, IconButton } from "../../shared/ui/Button";
-import { FormField } from "../../shared/ui/FormField";
+import { Form, FormField, FormRow } from "../../shared/ui/FormField";
 import type { DealsApi, Pipeline, StageDraft } from "../deals";
+import { Hint, Notice, StatusMessage } from "../../shared/ui/Notice";
+import { Actions, Stack } from "../../shared/ui/Stack";
+import { ControlList, ControlRow, FieldGroup } from "../../shared/ui/Panel";
 
 type Row = StageDraft & { key: string };
 const kinds = [
@@ -49,9 +52,9 @@ export function PipelineSettings({
     pipelines.find((item) => item.id === selectedId) ?? pipelines[0];
   if (!pipeline)
     return (
-      <p className="list-message">
+      <StatusMessage>
         No active pipeline. Create one below to start tracking deals.
-      </p>
+      </StatusMessage>
     );
   return (
     <PipelineEditor
@@ -131,7 +134,7 @@ function PipelineEditor({
           : null;
 
   return (
-    <div className="settings-form">
+    <Stack>
       <h2>Pipelines</h2>
       {pipelines.length > 1 && (
         <FormField label="Pipeline">
@@ -151,7 +154,7 @@ function PipelineEditor({
           </select>
         </FormField>
       )}
-      <form
+      <Form
         onSubmit={(event) => {
           event.preventDefault();
           if (validation) return setError(validation);
@@ -178,11 +181,10 @@ function PipelineEditor({
             onChange={(event) => setName(event.target.value)}
           />
         </FormField>
-        <fieldset className="stage-editor" disabled={!canEdit || isPending}>
-          <legend>Stages, in order</legend>
-          <ol>
+        <FieldGroup legend="Stages, in order" disabled={!canEdit || isPending}>
+          <ControlList isOrdered>
             {rows.map((row, index) => (
-              <li key={row.key}>
+              <ControlRow key={row.key}>
                 <input
                   aria-label={`Stage ${index + 1} name`}
                   required
@@ -229,9 +231,9 @@ function PipelineEditor({
                 >
                   <Trash2 size={14} aria-hidden="true" />
                 </IconButton>
-              </li>
+              </ControlRow>
             ))}
-          </ol>
+          </ControlList>
           <Button
             onClick={() =>
               setRows([
@@ -242,18 +244,14 @@ function PipelineEditor({
           >
             <Plus size={14} aria-hidden="true" /> Add stage
           </Button>
-          <p className="field-hint">
+          <Hint>
             Won and lost stages close a deal. A stage that still holds deals
             cannot be removed; move those deals first.
-          </p>
-        </fieldset>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
+          </Hint>
+        </FieldGroup>
+        {error && <Notice variant="error">{error}</Notice>}
         {canEdit ? (
-          <div className="settings-actions">
+          <Actions>
             <Button
               variant="primary"
               type="submit"
@@ -304,16 +302,13 @@ function PipelineEditor({
                 Archive pipeline
               </Button>
             )}
-          </div>
+          </Actions>
         ) : (
-          <p className="field-hint">
-            Only workspace owners and admins can edit pipelines.
-          </p>
+          <Hint>Only workspace owners and admins can edit pipelines.</Hint>
         )}
-      </form>
+      </Form>
       {canEdit && (
-        <form
-          className="settings-inline"
+        <Form
           onSubmit={(event) => {
             event.preventDefault();
             if (!newName.trim()) return;
@@ -323,19 +318,21 @@ function PipelineEditor({
             );
           }}
         >
-          <FormField label="New pipeline name">
-            <input
-              maxLength={100}
-              disabled={isPending}
-              value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-            />
-          </FormField>
-          <Button type="submit" disabled={isPending || !newName.trim()}>
-            Create pipeline
-          </Button>
-        </form>
+          <FormRow>
+            <FormField label="New pipeline name">
+              <input
+                maxLength={100}
+                disabled={isPending}
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+              />
+            </FormField>
+            <Button type="submit" disabled={isPending || !newName.trim()}>
+              Create pipeline
+            </Button>
+          </FormRow>
+        </Form>
       )}
-    </div>
+    </Stack>
   );
 }

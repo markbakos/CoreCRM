@@ -1,0 +1,238 @@
+/* Element defaults. Every native control looks the same wherever it appears. */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.025em;
+  line-height: var(--leading-tight);
+}
+h2 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+h3 {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+p {
+  line-height: var(--leading-normal);
+}
+small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+svg {
+  flex-shrink: 0;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+a:hover {
+  color: var(--accent);
+}
+::selection {
+  background: var(--selection);
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: var(--space-1);
+}
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* Buttons */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-md);
+  padding: 0 var(--control-padding-x);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font-weight: var(--weight-regular);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+button:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+button[aria-busy="true"] {
+  cursor: progress;
+}
+.ui-button-primary {
+  background: var(--solid);
+  border-color: var(--solid);
+  color: var(--surface);
+  font-weight: var(--weight-medium);
+}
+.ui-button-primary:hover {
+  background: var(--solid-hover);
+  border-color: var(--solid-hover);
+}
+.ui-button-text {
+  min-height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  text-align: left;
+  justify-content: flex-start;
+}
+.ui-button-text:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.ui-size-sm {
+  min-height: var(--control-sm);
+  padding: 0 var(--space-2);
+}
+.ui-size-lg {
+  min-height: var(--control-lg);
+}
+.ui-icon-button {
+  min-width: var(--control-md);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+/* Fields */
+input:where(:not([type="checkbox"], [type="radio"], [type="file"])),
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-md);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font-weight: var(--weight-regular);
+  caret-color: var(--accent);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+input:where(:not([type="checkbox"], [type="radio"], [type="file"])):hover,
+select:hover,
+textarea:hover {
+  border-color: var(--border-hover);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+}
+input[readonly] {
+  background: var(--surface-readonly);
+  color: var(--muted);
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--surface-readonly);
+  cursor: not-allowed;
+}
+textarea {
+  padding-block: var(--space-2);
+  line-height: var(--leading-normal);
+  resize: vertical;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--solid);
+}
+.ui-size-lg-field {
+  min-height: var(--control-lg);
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: var(--text-md);
+}
+th,
+td {
+  padding: var(--space-3) var(--page-padding);
+  border-bottom: 1px solid var(--line);
+}
+th {
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+td {
+  height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+tbody tr:hover {
+  background: var(--surface-subtle);
+}
+caption {
+  padding: var(--space-3) var(--page-padding);
+  text-align: left;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* 16 px stops mobile browsers zooming into a focused field. */
+@media (pointer: coarse) {
+  input:where(:not([type="checkbox"], [type="radio"], [type="file"])),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

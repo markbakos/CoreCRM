@@ -4,6 +4,8 @@ import type { ImportReport } from "./api";
 import { kindLabel, type ImportKind } from "./mapping";
 import { buildProblemReport } from "./problemReport";
 import type { LoadedFile } from "./ImportFileStep";
+import { Actions, Stack } from "../../shared/ui/Stack";
+import { ButtonLink } from "../../shared/ui/ButtonLink";
 
 type ImportDoneStepProps = {
   kind: ImportKind;
@@ -22,7 +24,7 @@ export function ImportDoneStep({
 }: ImportDoneStepProps) {
   const leftOut = report.duplicate + report.invalid;
   return (
-    <section aria-labelledby="import-title" className="settings-form">
+    <Stack as="section" aria-labelledby="import-title">
       <h2 id="import-title">Import finished</h2>
       <p role="status">
         Added {report.created} {kindLabel[kind]}
@@ -31,7 +33,7 @@ export function ImportDoneStep({
           : ""}
         .{leftOut > 0 ? ` ${leftOut} rows were left out.` : ""}
       </p>
-      <div className="settings-actions">
+      <Actions>
         {loaded && leftOut > 0 && (
           <Button
             onClick={() =>
@@ -44,11 +46,11 @@ export function ImportDoneStep({
             Download the rows left out
           </Button>
         )}
-        <a className="button-link" href={`#${kind}?workspace=${workspaceId}`}>
+        <ButtonLink href={`#${kind}?workspace=${workspaceId}`}>
           View {kindLabel[kind]}
-        </a>
+        </ButtonLink>
         <Button onClick={onRestart}>Import another file</Button>
-      </div>
-    </section>
+      </Actions>
+    </Stack>
   );
 }

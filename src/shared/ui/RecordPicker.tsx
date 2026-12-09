@@ -6,6 +6,7 @@ import * as Collection from "./Collection";
 import { FormField } from "./FormField";
 import { Popover } from "./Popover";
 import { SearchField } from "./SearchField";
+import { Notice } from "./Notice";
 
 type PickerOption = { id: string; name: string };
 type RecordPickerProps<T extends PickerOption> = {
@@ -75,10 +76,10 @@ export function RecordPicker<T extends PickerOption>({
         </Button>
       </FormField>
       {hasLookupFailed && selected && (
-        <p className="error" role="alert">
+        <Notice variant="error">
           Could not load the linked {noun}. You can keep the current link or
           choose another one.
-        </p>
+        </Notice>
       )}
       <Popover
         ref={popup}

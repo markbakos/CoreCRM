@@ -5,6 +5,9 @@ import { saveFile } from "../../shared/lib/saveFile";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { fetchExport } from "./api";
 import { ImportWizard } from "./ImportWizard";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { Actions, Section, Stack } from "../../shared/ui/Stack";
+import { Surface } from "../../shared/ui/Surface";
 
 type DataPageProps = {
   workspaceId: string;
@@ -35,34 +38,29 @@ export function DataPage({
         title="Import and export"
         icon={<ArrowUpDown size={18} aria-hidden="true" />}
       />
-      <div className="settings-surface">
-        <ImportWizard workspaceId={workspaceId} onImported={onImported} />
-        <section
-          aria-labelledby="export-title"
-          className="settings-form settings-block"
-        >
-          <h2 id="export-title">Export</h2>
-          <p className="field-hint">
-            Download everything in the workspace as CSV, including archived
-            records. Spreadsheet formulas in your data are neutralised with a
-            leading apostrophe.
-          </p>
-          {exportError && (
-            <p role="alert" className="error">
-              {exportError}
-            </p>
-          )}
-          <div className="settings-actions">
-            <Button onClick={() => void handleDownload("companies")}>
-              Download companies
-            </Button>
-            <Button onClick={() => void handleDownload("contacts")}>
-              Download contacts
-            </Button>
-          </div>
-        </section>
-        {storagePanel}
-      </div>
+      <Surface measure="form">
+        <Stack gap="lg">
+          <ImportWizard workspaceId={workspaceId} onImported={onImported} />
+          <Section aria-labelledby="export-title">
+            <h2 id="export-title">Export</h2>
+            <Hint>
+              Download everything in the workspace as CSV, including archived
+              records. Spreadsheet formulas in your data are neutralised with a
+              leading apostrophe.
+            </Hint>
+            {exportError && <Notice variant="error">{exportError}</Notice>}
+            <Actions>
+              <Button onClick={() => void handleDownload("companies")}>
+                Download companies
+              </Button>
+              <Button onClick={() => void handleDownload("contacts")}>
+                Download contacts
+              </Button>
+            </Actions>
+          </Section>
+          {storagePanel}
+        </Stack>
+      </Surface>
     </>
   );
 }

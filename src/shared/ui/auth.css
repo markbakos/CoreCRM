@@ -1,0 +1,27 @@
+.ui-auth-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--surface-subtle);
+}
+.ui-auth-panel {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, var(--measure-auth));
+}
+.ui-auth-panel > h1 {
+  font-size: var(--text-3xl);
+  margin-bottom: var(--space-2);
+}
+.ui-auth-panel > p {
+  color: var(--muted);
+}
+.ui-auth-panel
+  input:where(:not([type="checkbox"], [type="radio"], [type="file"])),
+.ui-auth-panel select {
+  min-height: var(--control-lg);
+}
+.ui-auth-panel .ui-form > button[type="submit"] {
+  justify-self: stretch;
+}

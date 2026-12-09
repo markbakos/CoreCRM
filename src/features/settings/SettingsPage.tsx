@@ -7,6 +7,10 @@ import { useWorkspaceSetup, type DealsApi } from "../deals";
 import { TeamPanel, createServerTeamApi } from "../team";
 import { GeneralSettings } from "./GeneralSettings";
 import { PipelineSettings } from "./PipelineSettings";
+import { Notice, StatusMessage } from "../../shared/ui/Notice";
+import { Actions, Stack } from "../../shared/ui/Stack";
+import { Surface } from "../../shared/ui/Surface";
+import { TabNav } from "../../shared/ui/TabNav";
 
 export type SettingsSection = "general" | "pipelines" | "team";
 const settingsSections: readonly {
@@ -47,32 +51,32 @@ export function SettingsPage({
         title="Settings"
         icon={<Settings size={18} aria-hidden="true" />}
       />
-      <nav className="settings-tabs" aria-label="Settings sections">
-        {settingsSections
+      <TabNav
+        label="Settings sections"
+        currentId={section}
+        tabs={settingsSections
           .filter((item) => !(isLocalMode && item.id === "team"))
-          .map((item) => (
-            <a
-              key={item.id}
-              href={sectionHref(item.id)}
-              aria-current={section === item.id ? "page" : undefined}
-            >
-              {item.label}
-            </a>
-          ))}
-      </nav>
+          .map((item) => ({
+            id: item.id,
+            label: item.label,
+            href: sectionHref(item.id),
+          }))}
+      />
       {setup.status === "loading" && (
-        <p role="status" className="list-message">
-          Loading settings…
-        </p>
+        <StatusMessage>Loading settings…</StatusMessage>
       )}
       {setup.status === "error" && (
-        <div role="alert" className="list-message">
-          <p>{setup.message}</p>
-          <Button onClick={reload}>Retry</Button>
-        </div>
+        <Surface>
+          <Stack gap="sm">
+            <Notice variant="error">{setup.message}</Notice>
+            <Actions>
+              <Button onClick={reload}>Retry</Button>
+            </Actions>
+          </Stack>
+        </Surface>
       )}
       {setup.status === "ready" && (
-        <section className="settings-surface">
+        <Surface measure="form">
           {section === "general" && (
             <GeneralSettings
               api={api}
@@ -101,7 +105,7 @@ export function SettingsPage({
               onSelfChanged={onSessionChanged}
             />
           )}
-        </section>
+        </Surface>
       )}
     </>
   );

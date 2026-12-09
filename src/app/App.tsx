@@ -14,6 +14,7 @@ import {
   CircleHelp,
 } from "lucide-react";
 import { DealEditor, PipelinePage, type Deal } from "../features/pipeline";
+import { Notice } from "../shared/ui/Notice";
 const pageTitles = {
   pipeline: "Pipeline",
   companies: "Companies",
@@ -200,9 +201,9 @@ export function App() {
             </section>
           )}
           {error && (
-            <p role="alert" className="error">
+            <Notice variant="error" isPageLevel>
               {error}
-            </p>
+            </Notice>
           )}
           <Suspense fallback={<p role="status">Loading insights…</p>}>
             {page === "pipeline" ? (

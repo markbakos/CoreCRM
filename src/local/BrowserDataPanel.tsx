@@ -2,6 +2,9 @@ import { useState } from "react";
 import { saveFile } from "../shared/lib/saveFile";
 import { Button } from "../shared/ui/Button";
 import { createBackup, eraseLocalData, restoreBackup } from "./database";
+import { Hint, Notice } from "../shared/ui/Notice";
+import { Actions, Section } from "../shared/ui/Stack";
+import { FileButton } from "../shared/ui/FileButton";
 
 // Backup, restore and erase for the data kept in this browser.
 export default function BrowserDataPanel() {
@@ -28,26 +31,20 @@ export default function BrowserDataPanel() {
   }
 
   return (
-    <section
-      aria-labelledby="browser-data-title"
-      className="settings-form settings-block"
-    >
+    <Section aria-labelledby="browser-data-title">
       <h2 id="browser-data-title">Your data in this browser</h2>
-      <p className="field-hint">
+      <Hint>
         Everything is stored in this browser on this device. Clearing site data,
         using a private window or switching browsers loses it, so download a
         backup now and then. To move to a shared server later, download the
         companies and contacts above and import them there.
-      </p>
+      </Hint>
       {message && (
-        <p
-          role={message.kind === "error" ? "alert" : "status"}
-          className={message.kind === "error" ? "error" : ""}
-        >
+        <Notice variant={message.kind === "error" ? "error" : "success"}>
           {message.text}
-        </p>
+        </Notice>
       )}
-      <div className="settings-actions">
+      <Actions>
         <Button
           disabled={isBusy}
           onClick={() =>
@@ -62,30 +59,23 @@ export default function BrowserDataPanel() {
         >
           Download a full backup
         </Button>
-        <label className="button-link">
-          Restore from a backup
-          <input
-            type="file"
-            accept=".gz,.tgz,application/gzip"
-            className="sr-only"
-            disabled={isBusy}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (!file) return;
-              if (
-                !window.confirm(
-                  "This replaces everything in this browser with the backup. Continue?",
-                )
+        <FileButton
+          label="Restore from a backup"
+          accept=".gz,.tgz,application/gzip"
+          isDisabled={isBusy}
+          onFile={(file) => {
+            if (
+              !window.confirm(
+                "This replaces everything in this browser with the backup. Continue?",
               )
-                return;
-              void run(async () => {
-                await restoreBackup(file);
-                window.location.reload();
-              });
-            }}
-          />
-        </label>
+            )
+              return;
+            void run(async () => {
+              await restoreBackup(file);
+              window.location.reload();
+            });
+          }}
+        />
         <Button
           disabled={isBusy}
           onClick={() => {
@@ -103,7 +93,7 @@ export default function BrowserDataPanel() {
         >
           Erase everything
         </Button>
-      </div>
-    </section>
+      </Actions>
+    </Section>
   );
 }

@@ -1,0 +1,31 @@
+.ui-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.ui-field > small {
+  font-weight: var(--weight-regular);
+}
+.ui-form-section {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 var(--space-6);
+  padding: var(--space-6) 0;
+  border-bottom: 1px solid var(--line);
+}
+.ui-form-section > h3 {
+  color: var(--text-secondary);
+}
+.ui-form-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+@media (max-width: 520px) {
+  .ui-form-section {
+    margin-inline: var(--space-5);
+  }
+}

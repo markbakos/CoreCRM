@@ -1,6 +1,10 @@
 import type { ParsedCsv } from "../../shared/lib/csv";
 import { Button } from "../../shared/ui/Button";
 import { fieldSpecs, missingRequired, type ImportKind } from "./mapping";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { Actions, Stack } from "../../shared/ui/Stack";
+import { TableScroll } from "../../shared/ui/TableScroll";
+import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
 
 type ColumnMapStepProps = {
   kind: ImportKind;
@@ -21,15 +25,17 @@ export function ColumnMapStep({
 }: ColumnMapStepProps) {
   const missing = missingRequired(kind, mapping);
   return (
-    <section aria-labelledby="import-title" className="settings-form">
+    <Stack as="section" aria-labelledby="import-title">
       <h2 id="import-title">Match your columns</h2>
-      <p className="field-hint">
+      <Hint>
         We matched what we could. Choose which column holds each piece of
         information, or leave it out.
-      </p>
-      <div className="table-scroll">
+      </Hint>
+      <TableScroll>
         <table>
-          <caption className="sr-only">Column mapping</caption>
+          <caption>
+            <VisuallyHidden>Column mapping</VisuallyHidden>
+          </caption>
           <thead>
             <tr>
               <th>CoreCRM field</th>
@@ -74,13 +80,13 @@ export function ColumnMapStep({
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       {missing.length > 0 && (
-        <p role="alert" className="error">
+        <Notice variant="error">
           Choose a column for: {missing.map((spec) => spec.label).join(", ")}.
-        </p>
+        </Notice>
       )}
-      <div className="settings-actions">
+      <Actions>
         <Button onClick={onBack}>Back</Button>
         <Button
           variant="primary"
@@ -89,7 +95,7 @@ export function ColumnMapStep({
         >
           Check the file
         </Button>
-      </div>
-    </section>
+      </Actions>
+    </Stack>
   );
 }

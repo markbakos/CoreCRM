@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { RequestError } from "../../shared/lib/apiRequest";
 import { Button } from "../../shared/ui/Button";
-import { FormField } from "../../shared/ui/FormField";
+import { AuthPage, AuthPanel } from "../../shared/ui/AuthPage";
+import { Form, FormField } from "../../shared/ui/FormField";
 import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import { signIn } from "./api";
+import { Hint, Notice } from "../../shared/ui/Notice";
 
 export type SignInFormProps = {
   onSignedIn: () => void;
@@ -39,7 +41,7 @@ export function SignInForm({ onSignedIn, email }: SignInFormProps) {
   }
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit}>
+    <Form onSubmit={handleSubmit}>
       <FormField label="Email">
         <input
           disabled={isPending}
@@ -62,16 +64,12 @@ export function SignInForm({ onSignedIn, email }: SignInFormProps) {
           onChange={(event) => setPassword(event.currentTarget.value)}
         />
       </FormField>
-      <small>Ask your workspace owner for access.</small>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <Button type="submit" variant="primary" disabled={isPending}>
+      <Hint>Ask your workspace owner for access.</Hint>
+      {error && <Notice variant="error">{error}</Notice>}
+      <Button type="submit" variant="primary" size="lg" disabled={isPending}>
         {isPending ? "Signing in…" : "Sign in"}
       </Button>
-    </form>
+    </Form>
   );
 }
 
@@ -81,11 +79,11 @@ export type SignInPageProps = {
 
 export function SignInPage({ onSignedIn }: SignInPageProps) {
   return (
-    <main className="auth-page">
-      <section className="auth-panel">
+    <AuthPage>
+      <AuthPanel>
         <h1>Sign in to CoreCRM</h1>
         <SignInForm onSignedIn={onSignedIn} />
-      </section>
-    </main>
+      </AuthPanel>
+    </AuthPage>
   );
 }

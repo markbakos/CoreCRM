@@ -32,7 +32,7 @@ describe("shared editor primitives", () => {
     expect(markup).toContain('type="button"');
     expect(markup).toContain('<div class="editor-body">');
     expect(markup).toContain(
-      '<label>Headline<input required="" name="headline"/><small>Keep it brief.</small></label>',
+      '<label class="ui-field">Headline<input required="" name="headline"/><small>Keep it brief.</small></label>',
     );
     expect(markup).not.toContain('open=""');
   });
@@ -49,7 +49,7 @@ describe("shared editor primitives", () => {
       />,
     );
     expect(markup).toContain(
-      '<div class="table-scroll"><table class="custom">',
+      '<div class="ui-table-scroll"><table class="custom">',
     );
     expect(markup).toContain("<caption>Drafts</caption>");
     expect(markup).toContain('<th scope="col">Name</th>');

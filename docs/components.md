@@ -16,6 +16,8 @@ Reusable visual and interaction mechanics live in `src/shared/ui`. They do not i
 | `RecordPicker`                                       | Domain-free searchable single choice with paged options                                                            | Company and contact pickers                        |
 | `CurrencySelect`                                     | ISO currency choice with common currencies first                                                                   | Deal editor, settings, setup                       |
 
+The layout, message and form primitives (`Stack`, `Actions`, `Surface`, `Panel`, `Notice`, `Hint`, `EmptyState`, `ErrorState`, `FormField`, `FormSection`, `FormPair`, `CheckboxField`, `InlineField`, `RadioCardGroup`, `TabNav`, `ButtonLink`, `FileButton`, `AuthPage`, `TableScroll`, `VisuallyHidden`) are listed by purpose in the [design system](design-system.md), which also defines the tokens and spacing every component uses.
+
 Shared element wrappers forward native props, including ARIA attributes and refs, and accept `className`. Compose content explicitly; avoid configuration flags that hide unrelated features inside one component. `ActionCard.Root` is a button: its content must not contain nested interactive elements. Use a separate layout when independent card actions are needed.
 
 For example, an editorial board can use the same card and column structure without importing a deal:
@@ -35,7 +37,7 @@ import * as ActionCard from "./shared/ui/ActionCard";
 </Board.Root>;
 ```
 
-`DealCard` maps deal-specific fields and actions into these parts. The deal board owns stage grouping and per-currency summaries. Shared components remain independent of those domain decisions. Shared styles currently come from the application stylesheet; these components are internal app APIs, not a separately distributed package.
+`DealCard` maps deal-specific fields and actions into these parts. The deal board owns stage grouping and per-currency summaries. Shared components remain independent of those domain decisions. Shared component styles live next to each component as `src/shared/ui/*.css` and use only design tokens; these components are internal app APIs, not a separately distributed package.
 
 `EditorDialog` expects its parent to unmount it after `onClose`; save handlers must call `onClose` only on confirmed success. Fields and save actions are explicit children. `FormField` accepts a native control as children; supply an explicit ARIA label or `htmlFor`/ID where additional hint text would make the accessible name ambiguous. `RecordList` accepts domain-provided search/archive/comparison functions; shared code never assumes a company, contact or deal shape.
 

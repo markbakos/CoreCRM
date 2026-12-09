@@ -4,6 +4,11 @@ import type { Invitation, InviteRole, TeamApi } from "./api";
 import { InviteForm } from "./InviteForm";
 import { RemoveMemberDialog } from "./RemoveMemberDialog";
 import { TransferOwnershipDialog } from "./TransferOwnershipDialog";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { TableScroll } from "../../shared/ui/TableScroll";
+import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
+import { Section, Stack } from "../../shared/ui/Stack";
+import { ControlList, ControlRow } from "../../shared/ui/Panel";
 
 export type TeamMember = {
   userId: string;
@@ -89,26 +94,25 @@ export function TeamPanel({
   }
 
   return (
-    <div className="settings-form">
+    <Stack>
       <h2>Team</h2>
       {message && (
-        <p
-          role={message.kind === "error" ? "alert" : "status"}
-          className={message.kind === "error" ? "error" : ""}
-        >
+        <Notice variant={message.kind === "error" ? "error" : "success"}>
           {message.text}
-        </p>
+        </Notice>
       )}
-      <div className="table-scroll">
+      <TableScroll>
         <table>
-          <caption className="sr-only">Workspace members</caption>
+          <caption>
+            <VisuallyHidden>Workspace members</VisuallyHidden>
+          </caption>
           <thead>
             <tr>
               <th>Name</th>
               <th>Email</th>
               <th>Role</th>
               <th>
-                <span className="sr-only">Actions</span>
+                <VisuallyHidden>Actions</VisuallyHidden>
               </th>
             </tr>
           </thead>
@@ -158,26 +162,22 @@ export function TeamPanel({
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       {canManage ? (
         <>
           <InviteForm
             api={api}
             onInvited={() => setInvitationRevision((value) => value + 1)}
           />
-          <section aria-labelledby="pending-heading" className="settings-block">
+          <Section aria-labelledby="pending-heading">
             <h3 id="pending-heading">Pending invitations</h3>
-            {loadError && (
-              <p role="alert" className="error">
-                {loadError}
-              </p>
-            )}
+            {loadError && <Notice variant="error">{loadError}</Notice>}
             {invitations.length === 0 ? (
-              <p className="field-hint">No invitations are waiting.</p>
+              <Hint>No invitations are waiting.</Hint>
             ) : (
-              <ul className="invitation-list">
+              <ControlList>
                 {invitations.map((invitation) => (
-                  <li key={invitation.id}>
+                  <ControlRow key={invitation.id}>
                     <span>
                       {invitation.email} · {roleLabel[invitation.role]} ·
                       expires{" "}
@@ -206,16 +206,16 @@ export function TeamPanel({
                     >
                       Revoke
                     </Button>
-                  </li>
+                  </ControlRow>
                 ))}
-              </ul>
+              </ControlList>
             )}
-          </section>
+          </Section>
         </>
       ) : (
-        <p className="field-hint">
+        <Hint>
           Only workspace owners and admins can invite people or change roles.
-        </p>
+        </Hint>
       )}
       {removing && (
         <RemoveMemberDialog
@@ -243,6 +243,6 @@ export function TeamPanel({
           onClose={() => setTransferring(null)}
         />
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,0 +1,53 @@
+.ui-radio-group {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ui-radio-group > legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: var(--weight-medium);
+}
+.ui-radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+.ui-radio-card:hover {
+  border-color: var(--border-hover);
+}
+.ui-radio-card:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.ui-radio-card:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.ui-radio-card input[type="radio"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.ui-radio-card > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-weight: var(--weight-regular);
+}
+.ui-radio-card strong {
+  font-weight: var(--weight-semibold);
+}

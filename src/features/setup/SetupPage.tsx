@@ -3,9 +3,12 @@ import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import { isLocalMode } from "../../shared/lib/appMode";
 import { Button } from "../../shared/ui/Button";
 import { CurrencySelect } from "../../shared/ui/CurrencySelect";
-import { FormField } from "../../shared/ui/FormField";
+import { Form, FormField } from "../../shared/ui/FormField";
 import { signIn } from "../auth";
 import { completeSetup, type PipelineTemplate, type SetupStatus } from "./api";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { AuthPage, AuthPanel } from "../../shared/ui/AuthPage";
+import { RadioCard, RadioCardGroup } from "../../shared/ui/RadioCard";
 
 type SetupPageProps = {
   status: SetupStatus;
@@ -85,16 +88,15 @@ export function SetupPage({ status, onFinished }: SetupPageProps) {
   const { isPending, submit } = useAsyncSubmit();
 
   return (
-    <main className="auth-page">
-      <section className="auth-panel setup-panel">
+    <AuthPage>
+      <AuthPanel>
         <h1>Set up CoreCRM</h1>
         <p>
           {isLocalMode
             ? "Name your workspace to start. Everything you enter is saved in this browser on this device only, with nothing sent anywhere. Back it up from Import and export."
             : "Create the owner account and your workspace. This only appears once; afterwards teammates join by invitation."}
         </p>
-        <form
-          className="auth-form"
+        <Form
           onSubmit={async (event) => {
             event.preventDefault();
             if (!isLocalMode && password.length < 12)
@@ -216,34 +218,30 @@ export function SetupPage({ status, onFinished }: SetupPageProps) {
               onValueChange={setCurrency}
             />
           </FormField>
-          <fieldset className="template-choice" disabled={isPending}>
-            <legend>Starting pipeline</legend>
+          <RadioCardGroup legend="Starting pipeline" disabled={isPending}>
             {pipelineTemplateOptions.map((option) => (
-              <label key={option.id}>
-                <input
-                  type="radio"
-                  name="template"
-                  checked={template === option.id}
-                  onChange={() => setTemplate(option.id)}
-                />
-                <span>
-                  <strong>{option.title}</strong>
-                  <small>{option.stages}</small>
-                </span>
-              </label>
+              <RadioCard
+                key={option.id}
+                name="template"
+                title={option.title}
+                description={option.stages}
+                checked={template === option.id}
+                onChange={() => setTemplate(option.id)}
+              />
             ))}
-            <small>You can change the stages later in Settings.</small>
-          </fieldset>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <Button type="submit" variant="primary" disabled={isPending}>
+            <Hint>You can change the stages later in Settings.</Hint>
+          </RadioCardGroup>
+          {error && <Notice variant="error">{error}</Notice>}
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={isPending}
+          >
             {isPending ? "Setting up…" : "Create workspace"}
           </Button>
-        </form>
-      </section>
-    </main>
+        </Form>
+      </AuthPanel>
+    </AuthPage>
   );
 }

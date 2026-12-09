@@ -1,6 +1,10 @@
 import type { ParsedCsv } from "../../shared/lib/csv";
 import { Button } from "../../shared/ui/Button";
 import type { ImportKind } from "./mapping";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { Actions, Stack } from "../../shared/ui/Stack";
+import { RadioCard, RadioCardGroup } from "../../shared/ui/RadioCard";
+import { FormField } from "../../shared/ui/FormField";
 
 export type LoadedFile = { fileName: string; csv: ParsedCsv };
 
@@ -35,53 +39,43 @@ export function ImportFileStep({
   onContinue,
 }: ImportFileStepProps) {
   return (
-    <section aria-labelledby="import-title" className="settings-form">
+    <Stack as="section" aria-labelledby="import-title">
       <h2 id="import-title">Import from a spreadsheet</h2>
-      <p className="field-hint">
+      <Hint>
         Export your sheet as CSV from Excel, Google Sheets or your old CRM. The
         first row must be the column names. Nothing is saved until you confirm.
-      </p>
-      <fieldset className="template-choice">
-        <legend>What are you importing?</legend>
+      </Hint>
+      <RadioCardGroup legend="What are you importing?">
         {kindOptions.map((option) => (
-          <label key={option.kind}>
-            <input
-              type="radio"
-              name="import-kind"
-              checked={kind === option.kind}
-              onChange={() => onKindChange(option.kind)}
-            />
-            <span>
-              <strong>{option.title}</strong>
-              <small>{option.hint}</small>
-            </span>
-          </label>
+          <RadioCard
+            key={option.kind}
+            name="import-kind"
+            title={option.title}
+            description={option.hint}
+            checked={kind === option.kind}
+            onChange={() => onKindChange(option.kind)}
+          />
         ))}
-      </fieldset>
-      <label>
-        CSV file
+      </RadioCardGroup>
+      <FormField label="CSV file">
         <input
           type="file"
           accept=".csv,text/csv,.txt"
           onChange={(event) => onFileChosen(event.target.files?.[0])}
         />
-      </label>
-      {fileError && (
-        <p role="alert" className="error">
-          {fileError}
-        </p>
-      )}
+      </FormField>
+      {fileError && <Notice variant="error">{fileError}</Notice>}
       {loaded && (
         <p role="status">
           {loaded.fileName}: {loaded.csv.rows.length} rows,{" "}
           {loaded.csv.header.length} columns.
         </p>
       )}
-      <div className="settings-actions">
+      <Actions>
         <Button variant="primary" disabled={!loaded} onClick={onContinue}>
           Continue
         </Button>
-      </div>
-    </section>
+      </Actions>
+    </Stack>
   );
 }

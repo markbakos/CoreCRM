@@ -8,6 +8,7 @@ import {
 } from "../../shared/ui/EditorDialog";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { contactSchema, type Contact, type Company } from "./model";
+import { Hint, Notice } from "../../shared/ui/Notice";
 type CompanyFieldProps = {
   value: string | null;
   onChange: (value: string | null) => void;
@@ -100,10 +101,10 @@ export function ContactEditor({
               />
             </FormField>
             {duplicate && (
-              <p className="record-notice" role="status">
+              <Notice variant="warning">
                 Another contact uses this email. Check for a duplicate before
                 saving.
-              </p>
+              </Notice>
             )}
             <FormPair>
               <FormField label="Phone">
@@ -171,9 +172,9 @@ export function ContactEditor({
               </FormField>
             )}
             {relatedDeals > 0 && (
-              <p className="field-hint" id={companyHintId}>
+              <Hint id={companyHintId}>
                 A selected company must match the company on any linked deal.
-              </p>
+              </Hint>
             )}
           </FormSection>
           <FormSection heading="Notes">
@@ -191,7 +192,7 @@ export function ContactEditor({
           </FormSection>
           {!isDirty && children}
           <FormSection heading="Status">
-            <p className="field-hint" role="status">
+            <Hint role="status">
               {contact.archivedAt ? "Archived" : "Active"}
               {isArchiveChangePending && (
                 <>
@@ -201,7 +202,7 @@ export function ContactEditor({
                     : "Save contact to restore it."}
                 </>
               )}
-            </p>
+            </Hint>
             <Button
               disabled={isPending}
               onClick={() =>

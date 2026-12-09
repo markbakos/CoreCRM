@@ -17,6 +17,7 @@ import {
   type Member,
   type Stage,
 } from "./model";
+import { Hint, Notice } from "../../shared/ui/Notice";
 
 type Draft = {
   title: string;
@@ -258,11 +259,7 @@ export function DealEditor({
                 });
               }}
             />
-            {linkNotice && (
-              <p className="record-notice" role="status">
-                {linkNotice}
-              </p>
-            )}
+            {linkNotice && <Notice variant="warning">{linkNotice}</Notice>}
           </FormSection>
           <FormSection heading="Notes">
             <textarea
@@ -279,13 +276,13 @@ export function DealEditor({
           </FormSection>
           {deal && (
             <FormSection heading="Status">
-              <p className="field-hint" role="status">
+              <Hint role="status">
                 {deal.archivedAt ? "Archived" : "Active"}
                 {draft.archived !== !!deal.archivedAt &&
                   (draft.archived
                     ? " · Save deal to archive it."
                     : " · Save deal to restore it.")}
-              </p>
+              </Hint>
               <Button
                 disabled={isPending}
                 onClick={() =>

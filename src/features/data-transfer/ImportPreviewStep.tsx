@@ -4,6 +4,10 @@ import type { DuplicateRule, ImportReport } from "./api";
 import { kindLabel, type ImportKind, type ImportRow } from "./mapping";
 import { buildProblemReport } from "./problemReport";
 import type { LoadedFile } from "./ImportFileStep";
+import { Hint, Notice } from "../../shared/ui/Notice";
+import { Actions, Stack } from "../../shared/ui/Stack";
+import { TableScroll } from "../../shared/ui/TableScroll";
+import { RadioCard, RadioCardGroup } from "../../shared/ui/RadioCard";
 
 const duplicateOptions = [
   {
@@ -49,13 +53,9 @@ export function ImportPreviewStep({
     ? report.rows.filter((row) => row.status !== "create")
     : [];
   return (
-    <section aria-labelledby="import-title" className="settings-form">
+    <Stack as="section" aria-labelledby="import-title">
       <h2 id="import-title">Check before importing</h2>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {error && <Notice variant="error">{error}</Notice>}
       {!report && !error && (
         <p role="status">Checking {loaded.csv.rows.length} rows…</p>
       )}
@@ -69,25 +69,20 @@ export function ImportPreviewStep({
               : ""}
             .
           </p>
-          <fieldset className="template-choice">
-            <legend>Rows that already exist</legend>
+          <RadioCardGroup legend="Rows that already exist">
             {duplicateOptions.map((option) => (
-              <label key={option.value}>
-                <input
-                  type="radio"
-                  name="duplicates"
-                  checked={duplicates === option.value}
-                  onChange={() => onDuplicatesChange(option.value)}
-                />
-                <span>
-                  <strong>{option.title}</strong>
-                  <small>{option.hint}</small>
-                </span>
-              </label>
+              <RadioCard
+                key={option.value}
+                name="duplicates"
+                title={option.title}
+                description={option.hint}
+                checked={duplicates === option.value}
+                onChange={() => onDuplicatesChange(option.value)}
+              />
             ))}
-          </fieldset>
+          </RadioCardGroup>
           {held.length > 0 && (
-            <div className="table-scroll">
+            <TableScroll>
               <table>
                 <caption>Rows that will not be imported</caption>
                 <thead>
@@ -107,16 +102,16 @@ export function ImportPreviewStep({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           )}
           {held.length > shownHeldRows && (
-            <p className="field-hint">
+            <Hint>
               Showing the first {shownHeldRows} of {held.length}.
-            </p>
+            </Hint>
           )}
         </>
       )}
-      <div className="settings-actions">
+      <Actions>
         <Button onClick={onBack}>Back</Button>
         {report && held.length > 0 && (
           <Button
@@ -139,7 +134,7 @@ export function ImportPreviewStep({
             ? "Importing…"
             : `Import ${report?.create ?? 0} ${kindLabel[kind]}`}
         </Button>
-      </div>
-    </section>
+      </Actions>
+    </Stack>
   );
 }

@@ -22,7 +22,7 @@ CoreCRM is a React/TypeScript client, a Fastify service in the same repository, 
 | `data-transfer`                     | CSV import wizard and export                                                                   |
 | `insights`, `pipeline`, `workspace` | demo-edition screens and storage; Insights still shows demo data                               |
 
-Shared UI in `src/shared/ui` never imports feature code ([components](components.md)). Server state is read through each feature's typed API client, which validates every response with zod. Drafts and filters stay feature-local; visible rows and totals are derived. Hash navigation works on static hosting. Guards preserve unsaved drafts across Escape, backdrop clicks and browser back navigation.
+Shared UI in `src/shared/ui` never imports feature code ([components](components.md)), styled only through the tokens and primitives in the [design system](design-system.md). Server state is read through each feature's typed API client, which validates every response with zod. Drafts and filters stay feature-local; visible rows and totals are derived. Hash navigation works on static hosting. Guards preserve unsaved drafts across Escape, backdrop clicks and browser back navigation.
 
 Deal moves are optimistic: the board updates at once, moves are serialised, and a rejected move rolls back with a message. Money is stored as whole minor units with an ISO currency per deal, and totals are shown per currency, never summed across currencies. Writes use an expected version so a concurrent change returns a conflict instead of overwriting.
 

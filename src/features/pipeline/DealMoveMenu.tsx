@@ -5,6 +5,8 @@ import { Button, IconButton } from "../../shared/ui/Button";
 import { FormField } from "../../shared/ui/FormField";
 import { Popover } from "../../shared/ui/Popover";
 import { stages, type Deal, type DealMove } from "./model";
+import { Notice } from "../../shared/ui/Notice";
+import { Actions } from "../../shared/ui/Stack";
 
 type MovePosition =
   { kind: "current" } | { kind: "end" } | { kind: "before"; id: string };
@@ -116,19 +118,15 @@ export function DealMoveMenu({ deal, deals, onMove }: DealMoveMenuProps) {
                 <option value="end">End of stage</option>
               </select>
             </FormField>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="popover-actions">
+            {error && <Notice variant="error">{error}</Notice>}
+            <Actions align="end">
               <Button popoverTarget={id} popoverTargetAction="hide">
                 Cancel
               </Button>
               <Button variant="primary" type="submit">
                 Move deal
               </Button>
-            </div>
+            </Actions>
           </form>
         )}
       </Popover>

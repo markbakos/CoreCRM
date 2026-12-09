@@ -1,4 +1,5 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { TableScroll } from "./TableScroll";
 
 type DataTableProps<T> = Omit<ComponentPropsWithoutRef<"table">, "children"> & {
   items: readonly T[];
@@ -23,7 +24,7 @@ export function DataTable<T>({
   if (!items.length) return <>{empty}</>;
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table {...props}>
         <caption>{caption}</caption>
         <thead>
@@ -45,6 +46,6 @@ export function DataTable<T>({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }

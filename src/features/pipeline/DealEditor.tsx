@@ -8,6 +8,7 @@ import {
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import type { Company, Contact } from "../relationships";
 import { dealSchema, stages, type Deal } from "./model";
+import { Notice } from "../../shared/ui/Notice";
 type Props = {
   deal: Deal;
   companies: readonly Company[];
@@ -207,10 +208,10 @@ export function DealEditor({
               </select>
             </FormField>
             {contactMismatch && (
-              <p className="record-notice" id={contactMismatchId} role="status">
+              <Notice variant="warning" id={contactMismatchId}>
                 This contact belongs to a different company. Choose a matching
                 company or contact, or unlink the contact.
-              </p>
+              </Notice>
             )}
             {!draft.contactId && (
               <FormField label="Contact">

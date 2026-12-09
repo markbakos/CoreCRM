@@ -20,6 +20,9 @@ import { useInvitationToken } from "./useInvitationToken";
 import { useSignOut } from "./useSignOut";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { parseWorkspaceRoute, type ListFilters } from "./workspaceRoute";
+import { Hint, Notice, StatusMessage } from "../shared/ui/Notice";
+import { AuthPage, AuthPanel } from "../shared/ui/AuthPage";
+import { Actions } from "../shared/ui/Stack";
 
 // Settings is only needed by people managing the workspace, so it loads on demand.
 // Written inline so ordinary builds leave the browser-database code out entirely.
@@ -98,11 +101,7 @@ function SignedInWorkspace({
           className="workspace-main"
           inert={isSigningOut}
         >
-          {logoutError && (
-            <p role="alert" className="error">
-              {logoutError}
-            </p>
-          )}
+          {logoutError && <Notice variant="error">{logoutError}</Notice>}
           {page === "pipeline" ? (
             <DealsWorkspace
               key={`${session.user.id}:${workspace.id}`}
@@ -136,11 +135,7 @@ function SignedInWorkspace({
             />
           ) : page === "settings" ? (
             <Suspense
-              fallback={
-                <p role="status" className="list-message">
-                  Loading settings…
-                </p>
-              }
+              fallback={<StatusMessage>Loading settings…</StatusMessage>}
             >
               <SettingsPage
                 key={`${session.user.id}:${workspace.id}`}
@@ -188,8 +183,8 @@ export function AuthenticatedApp() {
   if (invitation.token && state.status !== "loading") {
     const token = invitation.token;
     return (
-      <main className="auth-page">
-        <section className="auth-panel">
+      <AuthPage>
+        <AuthPanel>
           <JoinInvitation
             token={token}
             user={state.status === "ready" ? state.session.user : null}
@@ -201,22 +196,22 @@ export function AuthenticatedApp() {
               reload();
             }}
           />
-        </section>
-      </main>
+        </AuthPanel>
+      </AuthPage>
     );
   }
   if (state.status === "loading")
     return (
-      <main className="auth-page">
-        <p role="status">Loading workspace…</p>
-      </main>
+      <AuthPage>
+        <Hint role="status">Loading workspace…</Hint>
+      </AuthPage>
     );
   if (state.status === "signedOut") {
     if (setup.status === "loading")
       return (
-        <main className="auth-page">
-          <p role="status">Loading…</p>
-        </main>
+        <AuthPage>
+          <Hint role="status">Loading…</Hint>
+        </AuthPage>
       );
     if (setup.status === "ready" && setup.value.needsSetup)
       return <SetupPage status={setup.value} onFinished={reload} />;
@@ -224,14 +219,18 @@ export function AuthenticatedApp() {
   }
   if (state.status === "error")
     return (
-      <main className="auth-page">
-        <section className="auth-panel">
+      <AuthPage>
+        <AuthPanel>
           <h1>Cannot open workspace</h1>
-          <p role="alert">{state.message}</p>
-          <Button onClick={reload}>Retry</Button>
-          <Button onClick={clear}>Sign in with another account</Button>
-        </section>
-      </main>
+          <Notice variant="error">{state.message}</Notice>
+          <Actions>
+            <Button variant="primary" onClick={reload}>
+              Retry
+            </Button>
+            <Button onClick={clear}>Sign in with another account</Button>
+          </Actions>
+        </AuthPanel>
+      </AuthPage>
     );
   return (
     <SignedInWorkspace
