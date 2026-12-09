@@ -17,15 +17,15 @@ Open the local URL printed by Vite. The initial evaluation workspace contains fi
 
 ## Install
 
-With Docker and Docker Compose:
+Pick the easiest for you; details and troubleshooting are in [docs/deploy.md](docs/deploy.md).
 
-```sh
-./install.sh
-```
+- **Try it with nothing to install:** the browser edition keeps everything in your browser (`npm run local` runs it from a copy of this repository).
+- **On your computer** (needs Docker): `curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh | bash`. It prints the address and a setup code; open the address, enter the code and create your workspace.
+- **Online on your own domain:** create a small Ubuntu server and paste [deploy/cloud-init.yaml](deploy/cloud-init.yaml) into its user-data box, or run the same command with `--domain crm.example.com` on the server. HTTPS is automatic.
+- **On Render:** [Deploy to Render](https://render.com/deploy?repo=https://github.com/markbakos/CoreCRM).
+- **From source:** `./install.sh` in a copy of the repository builds and starts everything.
 
-It creates private settings, starts CoreCRM and PostgreSQL, and prints the address and a setup code. Open the address, enter the code and create your workspace in the browser. Use `./install.sh --domain crm.example.com` on a server for automatic HTTPS on your own domain. Guides for a server, Render and Railway, backups and troubleshooting are in [docs/deploy.md](docs/deploy.md); how the application behaves is in [docs/self-hosting.md](docs/self-hosting.md).
-
-No server at all? `npm run build:local` produces a static, single-user edition that keeps its data in your browser, described in the deploy guide.
+The installer is safe to run again, ends with machine-readable `CORECRM_STATUS`, `CORECRM_URL` and `CORECRM_SETUP_CODE` lines, and the deploy guide has a step by step section written for an assistant doing the install. How the application behaves is in [docs/self-hosting.md](docs/self-hosting.md).
 
 Deals and pipelines run on the server with configurable stages, per-deal currency, owners from your team and totals shown per currency. Owners and admins invite teammates by link and manage roles under Settings. A first-run setup screen creates the owner and workspace, a getting-started checklist guides new workspaces, and contacts and companies can be imported from and exported to CSV. Reminders and reports are not available yet; the browser-local evaluation workspace is available separately in demo mode.
 

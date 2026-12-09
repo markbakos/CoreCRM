@@ -1,0 +1,20 @@
+#cloud-config
+# Paste this into the "User data" / "Cloud-init" box when creating a server at
+# Hetzner, DigitalOcean, Vultr, Linode, AWS Lightsail or any similar provider
+# (choose Ubuntu 24.04 or Debian 12). It installs Docker and CoreCRM by itself.
+#
+# Before creating the server, change the two values below:
+#   crm.example.com   the address you want to use (a domain you own)
+#   choose-a-code     a code you invent (8+ letters/digits); you will type it on first sign-up
+#
+# After the server starts, point your domain's DNS A record at the server's IP address.
+# About five minutes later open https://crm.example.com and enter your code.
+package_update: true
+packages: [curl, ca-certificates]
+runcmd:
+  - curl -fsSL https://get.docker.com | sh
+  - >
+    CORECRM_DIR=/opt/corecrm bash -c
+    "curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh |
+    bash -s -- --domain crm.example.com --setup-code choose-a-code"
+    > /var/log/corecrm-install.log 2>&1

@@ -3,7 +3,7 @@
 services:
   app:
     build: .
-    image: corecrm:local
+    image: ${CORECRM_IMAGE:-corecrm:local}
     restart: unless-stopped
     ports:
       - "${CORECRM_BIND:-127.0.0.1}:${CORECRM_PORT:-3000}:3000"
@@ -19,7 +19,7 @@ services:
 
   owner:
     build: .
-    image: corecrm:local
+    image: ${CORECRM_IMAGE:-corecrm:local}
     profiles: ["tools"]
     entrypoint: ["node", "server/dist/owner-cli.js"]
     command: []

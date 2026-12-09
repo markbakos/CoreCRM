@@ -38,7 +38,8 @@
     "test:import": "node scripts/test-import-ui.mjs",
     "dev:demo": "vite --host 127.0.0.1 --mode demo",
     "dev:local": "vite --host 127.0.0.1 --mode browser",
-    "build:local": "tsc -b && vite build --mode browser --outDir dist-local"
+    "build:local": "tsc -b && vite build --mode browser --outDir dist-local",
+    "local": "npm run build:local && vite preview --outDir dist-local --mode browser --host 127.0.0.1 --open"
   },
   "dependencies": {
     "@dnd-kit/dom": "^0.5.3",

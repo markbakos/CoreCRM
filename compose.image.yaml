@@ -1,0 +1,48 @@
+# Runs CoreCRM from the published image, with its database. Use ./install.sh.
+services:
+  app:
+    image: ${CORECRM_IMAGE:-ghcr.io/markbakos/corecrm:latest}
+    restart: unless-stopped
+    ports:
+      - "${CORECRM_BIND:-127.0.0.1}:${CORECRM_PORT:-3000}:3000"
+    environment:
+      # The owner login lets the app prepare an empty database and create its own restricted login.
+      DATABASE_ADMIN_URL: postgres://corecrm:${POSTGRES_PASSWORD:?Run ./install.sh to create .env}@db:5432/corecrm
+      AUTH_SECRET: ${AUTH_SECRET:?Run ./install.sh to create .env}
+      APP_ORIGIN: ${APP_ORIGIN:?Run ./install.sh to create .env}
+      SETUP_CODE: ${SETUP_CODE:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  owner:
+    image: ${CORECRM_IMAGE:-ghcr.io/markbakos/corecrm:latest}
+    profiles: ["tools"]
+    entrypoint: ["node", "server/dist/owner-cli.js"]
+    command: []
+    environment:
+      DATABASE_URL: postgres://corecrm:${POSTGRES_PASSWORD:?Run ./install.sh to create .env}@db:5432/corecrm
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: corecrm
+      POSTGRES_DB: corecrm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./install.sh to create .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U corecrm -d corecrm -t 3"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  postgres-data:

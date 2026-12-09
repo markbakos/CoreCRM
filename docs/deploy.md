@@ -4,6 +4,28 @@ This guide takes you from nothing to a working, signed-in CoreCRM. Pick one path
 
 CoreCRM is one web application plus a PostgreSQL database. You own both. Your data never leaves the database you create.
 
+## Start here
+
+| I want to... | Do this |
+| --- | --- |
+| **Try it right now, nothing to install** | Open the browser edition (see [E](#e-this-browser-only)). Your data stays in your browser. |
+| **Run it on my computer** | Install [Docker](https://docs.docker.com/get-docker/), then run `curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh \| bash` and open the address it prints. |
+| **Put it online on my own domain** | Create a small Ubuntu server and paste [`deploy/cloud-init.yaml`](../deploy/cloud-init.yaml) into its "User data" box after editing two values, or run the same one-liner with `--domain crm.example.com` on the server. See [B](#b-a-server-with-your-own-domain). |
+| **Use a hosting platform** | [Deploy to Render](https://render.com/deploy?repo=https://github.com/markbakos/CoreCRM), or follow [C](#c-render) or [D](#d-railway). |
+
+### For an assistant doing this for someone
+
+Work through these in order. Each step has a check; stop and report the exact output if a check fails.
+
+1. Preflight, which changes nothing: `curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh | bash -s -- --check` (add `--domain crm.example.com` when deploying online). Expect the last line `CORECRM_STATUS=ready-to-install`. Any `FAIL` line says what to fix.
+2. Install: run the same command without `--check`. Add `--setup-code <8+ letters or digits>` to choose the code yourself instead of reading a generated one. Expect these last lines: `CORECRM_STATUS=running`, `CORECRM_URL=<address>`, `CORECRM_SETUP_CODE=<code or none>`.
+3. Online only: make sure the domain's DNS `A` record points at the server and ports 80 and 443 are reachable from the internet. HTTPS is issued automatically within a minute or two.
+4. Verify: `curl -s <CORECRM_URL>/api/health/ready` must return `{"status":"ready","database":"connected","setup":"pending"}`.
+5. Hand over to the person: give them `CORECRM_URL` and the setup code. They open the address and create the owner account and workspace. Do not choose their password for them. Afterwards the same health check returns `"setup":"complete"`.
+6. Give them the location of the backup command (`./backup.sh` in the install folder, `~/corecrm` by default) and tell them to keep `.env` in that folder private.
+
+The installer is safe to repeat. If it fails, the log it prints says why; the table at the end of this guide lists the common causes.
+
 ## Choose a path
 
 | Path | Good for | Needs | Cost |
@@ -14,11 +36,17 @@ CoreCRM is one web application plus a PostgreSQL database. You own both. Your da
 | [D. Railway](#d-railway) | Same, on Railway | A Railway account and this repository on GitHub | Railway usage pricing |
 | [E. This browser only](#e-this-browser-only) | One person, no server, no database | Any static web host, or none | Free |
 
-Prices change; check each provider's pricing page. Paths C and D depend on hosted services, and the files for them have not been run against live accounts in this repository's own testing, so read the notes in each section. Paths A and B run the same containers and were tested end to end.
+The installer commands above work once this repository is public and its container image is published (see the notes for maintainers below). Prices change; check each provider's pricing page. Paths C and D depend on hosted services, and the files for them have not been run against live accounts in this repository's own testing, so read the notes in each section. Paths A and B run the same containers and were tested end to end.
 
 ## A. Your own computer
 
-You need Docker with Compose v2 ([install Docker](https://docs.docker.com/get-docker/)) and this repository.
+You need Docker with Compose v2 ([install Docker](https://docs.docker.com/get-docker/)). Either run the installer straight from the web:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh | bash
+```
+
+which puts everything in `~/corecrm` (set `CORECRM_DIR` to choose another folder), or, from a copy of this repository, build from source:
 
 ```sh
 ./install.sh
@@ -36,14 +64,18 @@ To check from a script: `curl -s http://localhost:3000/api/health/ready` returns
 
 ## B. A server with your own domain
 
+Easiest: create an Ubuntu 24.04 server at any provider (Hetzner, DigitalOcean, Vultr, Linode, Lightsail), paste [`deploy/cloud-init.yaml`](../deploy/cloud-init.yaml) into its "User data" or "Cloud-init" box after changing the domain and the setup code in it, then do step 2 below. Docker and CoreCRM install themselves. If you can log in to the server, you can instead use the steps below.
+
 1. Create a Linux server with a public IP address and install Docker with Compose v2.
 2. In your domain's DNS settings add an `A` record (and `AAAA` if the server has IPv6) for the name you want, for example `crm.example.com`, pointing at the server's IP. Wait until it resolves: `nslookup crm.example.com`.
 3. Allow inbound ports 80 and 443 in the server's firewall and your provider's network settings.
-4. Get this repository onto the server and run:
+4. On the server run:
 
 ```sh
-./install.sh --domain crm.example.com
+curl -fsSL https://raw.githubusercontent.com/markbakos/CoreCRM/main/install.sh | bash -s -- --domain crm.example.com
 ```
+
+(or `./install.sh --domain crm.example.com` from a copy of the repository).
 
 Expected: it ends with `CoreCRM is running at: https://crm.example.com` and the setup code. The first HTTPS certificate is requested automatically as soon as the domain points at the server; allow a minute. Then open the address and finish setup as in path A.
 
@@ -104,3 +136,9 @@ CoreCRM is pre-release and does not have database migrations yet. `./install.sh`
 | `cannot create the restricted application login` | The database login you supplied lacks permission to create roles. Use the database owner, or set `DATABASE_URL` with a login you created. |
 | Setup form asks for a code you do not have | `docker compose logs app` and look for `Setup code`, or read your host's logs. |
 | HTTPS certificate not issued | DNS not pointing at the server yet, or ports 80 or 443 blocked. |
+
+## Notes for maintainers
+
+- `.github/workflows/publish-image.yml` builds and publishes the container image to `ghcr.io/<owner>/corecrm` on every push to `main` and on version tags. After the first run, open the package's settings on GitHub and make it public so installs can download it without signing in.
+- `.github/workflows/browser-edition.yml` publishes the browser-only edition to GitHub Pages. Turn it on once under the repository's Settings, Pages, Source: GitHub Actions.
+- The installer downloads its files from `https://raw.githubusercontent.com/markbakos/CoreCRM/main`. For a fork, set `CORECRM_RAW` to your own raw address and `CORECRM_IMAGE` to your image.
