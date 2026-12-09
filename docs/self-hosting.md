@@ -27,7 +27,7 @@ The web process uses a restricted database login with no permission to change th
 
 ## Database verification
 
-With the stack running and the app started once, `npm run test:db` exercises bootstrap constraints and rolls back its fixtures. `npm run test:db:concurrency` checks conflicting writes using two database connections, then removes only its own generated fixtures. Run these against a disposable development installation.
+With `DATABASE_URL` pointing at a disposable PostgreSQL database that already has `server/schema.sql` applied, `npm run test:db` exercises the schema constraints and rolls back its fixtures. `npm run test:db:concurrency` checks conflicting writes using two database connections, then removes only its own generated fixtures. Never run these against a database that holds real data.
 
 ## Initial owner and local recovery
 

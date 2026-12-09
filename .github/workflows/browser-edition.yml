@@ -11,6 +11,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
+    # Runs only after Pages is turned on and the variable ENABLE_PAGES is set to true.
+    if: vars.ENABLE_PAGES == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

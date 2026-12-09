@@ -1,5 +1,8 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
 
+// The demo screens load lazily, so wait for the page before reading it.
+const ready = (page: Page) =>
+  expect(page.getByRole("heading", { name: "Sales pipeline" })).toBeVisible();
 const lane = (page: Page, name: string) =>
   page.getByRole("region", { name, exact: true });
 
@@ -63,6 +66,7 @@ test("pointer moves between stages, reorders and persists after reload", async (
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
+  await ready(page);
   await drag(
     page,
     "Website redesign",
@@ -83,6 +87,7 @@ test("pointer moves between stages, reorders and persists after reload", async (
     lane(page, "Proposal").locator(".action-card-title").first(),
   ).toHaveText("Growth partnership");
   await page.reload();
+  await ready(page);
   expect(
     await lane(page, "Proposal")
       .locator(".action-card-title")
@@ -93,6 +98,7 @@ test("pointer moves between stages, reorders and persists after reload", async (
 
 test("empty destination accepts a pointer drop", async ({ page }) => {
   await page.goto("/");
+  await ready(page);
   for (const title of [
     "Brand strategy partnership",
     "Website redesign",
@@ -112,6 +118,7 @@ test("empty destination accepts a pointer drop", async ({ page }) => {
     lane(page, "New").getByText("Brand strategy partnership", { exact: true }),
   ).toBeVisible();
   await page.reload();
+  await ready(page);
   await expect(
     lane(page, "New").getByText("Brand strategy partnership", { exact: true }),
   ).toBeVisible();
@@ -122,6 +129,7 @@ test("move controls preserve filtered-out peers and work on a phone", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await ready(page);
   await page
     .getByRole("combobox", { name: "Filter by owner" })
     .selectOption("Alex Morgan");
@@ -142,6 +150,7 @@ test("move controls preserve filtered-out peers and work on a phone", async ({
     "Website redesign",
   ]);
   await page.reload();
+  await ready(page);
   await expect(
     lane(page, "New").locator(".action-card-title").first(),
   ).toHaveText("Customer research sprint");
@@ -151,6 +160,7 @@ test("failed move controls preserve the card and allow retry", async ({
   page,
 }) => {
   await page.goto("/");
+  await ready(page);
   await failNextWrite(page);
   await moveWithControls(page, "Brand strategy partnership", "Qualified");
   const menu = page.getByRole("dialog", {
@@ -182,6 +192,7 @@ test("failed drag keeps source order without a browser error", async ({
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
+  await ready(page);
   const initial = await lane(page, "New")
     .locator(".action-card-title")
     .allTextContents();
@@ -196,6 +207,7 @@ test("failed drag keeps source order without a browser error", async ({
     await lane(page, "New").locator(".action-card-title").allTextContents(),
   ).toEqual(initial);
   await page.reload();
+  await ready(page);
   expect(
     await lane(page, "New").locator(".action-card-title").allTextContents(),
   ).toEqual(initial);
@@ -206,6 +218,7 @@ test("keyboard drag can move and cancel without opening a record", async ({
   page,
 }) => {
   await page.goto("/");
+  await ready(page);
   const handle = page.getByRole("button", {
     name: "Drag Brand strategy partnership",
     exact: true,
@@ -232,6 +245,7 @@ test("keyboard drag can move and cancel without opening a record", async ({
 
 test("dropping outside the board cancels the move", async ({ page }) => {
   await page.goto("/");
+  await ready(page);
   const initial = await lane(page, "New")
     .locator(".action-card-title")
     .allTextContents();
@@ -253,13 +267,16 @@ test("dropping outside the board cancels the move", async ({ page }) => {
 
 test("touch handle moves a deal between visible phone lanes", async ({
   browser,
+  baseURL,
 }) => {
   const page = await browser.newPage({
+    baseURL,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
   });
   try {
-    await page.goto("http://127.0.0.1:5173");
+    await page.goto("/");
+    await ready(page);
     const handle = await page
       .getByRole("button", {
         name: "Drag Brand strategy partnership",
@@ -302,6 +319,7 @@ test("touch handle moves a deal between visible phone lanes", async ({
       }),
     ).toBeVisible();
     await page.reload();
+    await ready(page);
     await expect(
       lane(page, "Qualified").getByText("Brand strategy partnership", {
         exact: true,
@@ -316,6 +334,7 @@ test("unchanged movement in a filtered view never reorders hidden peers", async 
   page,
 }) => {
   await page.goto("/");
+  await ready(page);
   const initial = await lane(page, "New")
     .locator(".action-card-title")
     .allTextContents();
@@ -352,6 +371,7 @@ test("stale-tab move rejection explains reload inside the popup", async ({
   page,
 }) => {
   await page.goto("/");
+  await ready(page);
   await moveWithControls(page, "Brand strategy partnership", "Qualified");
   const external = await page.evaluate(() => {
     const next = JSON.parse(localStorage.getItem("corecrm-evaluation-v1")!);
@@ -379,6 +399,7 @@ test("short viewport keeps move retry reachable after an error", async ({
 }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.goto("/");
+  await ready(page);
   const board = await page.locator(".board").boundingBox();
   expect(board!.height).toBeGreaterThan(160);
   await failNextWrite(page);
@@ -402,6 +423,7 @@ test("short viewport keeps move retry reachable after an error", async ({
 
 test("drag overlay cannot receive tab focus", async ({ page }) => {
   await page.goto("/");
+  await ready(page);
   const handle = page.getByRole("button", {
     name: "Drag Identity refresh",
     exact: true,

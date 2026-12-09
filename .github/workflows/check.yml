@@ -15,12 +15,68 @@ jobs:
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - run: npm run setup:local
-      - run: docker compose -p corecrm-ci up --build -d --wait
-      - run: docker compose -p corecrm-ci exec -T db psql -v ON_ERROR_STOP=1 -U corecrm -d corecrm < server/schema.test.sql
-      - run: docker compose -p corecrm-ci run --rm -T --no-deps --entrypoint node owner --input-type=module < scripts/test-database-concurrency.mjs
-      - run: docker compose -p corecrm-ci run --rm -T --no-deps --entrypoint node -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/server/schema.sql:/app/server/schema.sql:ro" owner scripts/test-identity.mjs
-      - run: docker compose -p corecrm-ci run --rm -T --no-deps --entrypoint node -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/server/schema.sql:/app/server/schema.sql:ro" owner scripts/test-records.mjs
-      - run: curl --fail http://127.0.0.1:3000/api/health/ready
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: corecrm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/corecrm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:all
+      - run: npm run build:local
+      - name: Apply the schema and run the database tests
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f server/schema.sql
+          npm run test:db
+          npm run test:db:concurrency
+      - name: Server integration tests
+        run: |
+          npm run test:db:identity
+          npm run test:db:records
+          npm run test:db:deals
+          npm run test:db:team
+          npm run test:db:setup
+          npm run test:db:bootstrap
+          npm run test:db:imports
+      - name: Browser workflow tests
+        run: |
+          npm run test:signed-in
+          npm run test:pipeline
+          npm run test:team
+          npm run test:setup
+          npm run test:import
+          npm run test:local
+
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install from source with the installer
+        run: ./install.sh
+      - name: Health, backup and restore round trip
+        run: |
+          curl --fail http://127.0.0.1:3000/api/health/ready
+          ./backup.sh
+          ls backups/*.sql.gz
+          ./restore.sh backups/*.sql.gz --yes
+          curl --fail http://127.0.0.1:3000/api/health/ready
+      - if: failure()
+        run: docker compose logs --tail 80
       - if: always()
-        run: docker compose -p corecrm-ci down --volumes
+        run: docker compose down --volumes

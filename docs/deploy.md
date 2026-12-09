@@ -142,5 +142,5 @@ CoreCRM is pre-release and does not have database migrations yet. Running the in
 ## Notes for maintainers
 
 - `.github/workflows/publish-image.yml` builds and publishes the container image to `ghcr.io/<owner>/corecrm` on every push to `main` and on version tags. After the first run, open the package's settings on GitHub and make it public so installs can download it without signing in.
-- `.github/workflows/browser-edition.yml` publishes the browser-only edition to GitHub Pages. Turn it on once under the repository's Settings, Pages, Source: GitHub Actions.
+- `.github/workflows/browser-edition.yml` publishes the browser-only edition to GitHub Pages. Turn it on once: under the repository's Settings, Pages, choose Source: GitHub Actions, then add a repository variable named `ENABLE_PAGES` with the value `true` (Settings, Secrets and variables, Actions, Variables). Until then the workflow is skipped.
 - The installer downloads its files from `https://raw.githubusercontent.com/markbakos/CoreCRM/main`. For a fork, set `CORECRM_RAW` to your own raw address and `CORECRM_IMAGE` to your image.
