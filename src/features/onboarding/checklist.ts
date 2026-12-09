@@ -13,9 +13,10 @@ export type ChecklistStep = {
 export function buildChecklist(
   progress: WorkspaceProgress,
   workspaceId: string,
+  options: { includeTeam?: boolean } = {},
 ): ChecklistStep[] {
   const workspace = `workspace=${workspaceId}`;
-  return [
+  const steps: ChecklistStep[] = [
     {
       id: "company",
       label: "Add a company",
@@ -37,12 +38,14 @@ export function buildChecklist(
       href: `#pipeline?${workspace}`,
       isDone: progress.deals > 0,
     },
-    {
+  ];
+  if (options.includeTeam ?? true)
+    steps.push({
       id: "teammate",
       label: "Invite a teammate",
       hint: "They get a private link; nothing is emailed.",
       href: `#settings?section=team&${workspace}`,
       isDone: progress.members > 1 || progress.pendingInvitations > 0,
-    },
-  ];
+    });
+  return steps;
 }

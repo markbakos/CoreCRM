@@ -20,6 +20,7 @@ import {
   type Session,
 } from "../features/auth";
 import { DataPage } from "../features/data-transfer";
+import { isLocalMode } from "../shared/lib/appMode";
 import { GettingStarted } from "../features/onboarding";
 import { RelationshipWorkspace } from "../features/relationships";
 import { DealsWorkspace, createServerDealsApi } from "../features/deals";
@@ -30,6 +31,11 @@ import { useHashNavigation } from "./useHashNavigation";
 import { useInvitationToken } from "./useInvitationToken";
 
 // Settings is only needed by people managing the workspace, so it loads on demand.
+// Written inline so ordinary builds leave the browser-database code out entirely.
+const BrowserDataPanel =
+  import.meta.env.MODE === "browser"
+    ? lazy(() => import("../local/BrowserDataPanel"))
+    : null;
 const SettingsPage = lazy(() =>
   import("../features/settings").then((module) => ({
     default: module.SettingsPage,
@@ -56,7 +62,7 @@ function SignedInWorkspace({
       ? rawPage
       : "pipeline";
   const section: SettingsSection =
-    params.get("section") === "team"
+    params.get("section") === "team" && !isLocalMode
       ? "team"
       : params.get("section") === "pipelines"
         ? "pipelines"
@@ -205,19 +211,34 @@ function SignedInWorkspace({
                 <SettingsIcon size={18} />
                 Settings
               </a>
-              <Button
-                onClick={() => void handleSignOut()}
-                disabled={isSigningOut}
-              >
-                {isSigningOut ? "Signing out…" : "Sign out"}
-              </Button>
-              <div className="profile">
-                <Avatar name={session.user.name} className="profile-avatar" />
-                <span>
-                  {session.user.name}
-                  <small>{session.user.email}</small>
-                </span>
-              </div>
+              {isLocalMode ? (
+                <p className="local-note">
+                  <strong>Saved in this browser only.</strong> Back it up from{" "}
+                  <a href={`#data?workspace=${workspace.id}`}>
+                    Import and export
+                  </a>
+                  .
+                </p>
+              ) : (
+                <>
+                  <Button
+                    onClick={() => void handleSignOut()}
+                    disabled={isSigningOut}
+                  >
+                    {isSigningOut ? "Signing out…" : "Sign out"}
+                  </Button>
+                  <div className="profile">
+                    <Avatar
+                      name={session.user.name}
+                      className="profile-avatar"
+                    />
+                    <span>
+                      {session.user.name}
+                      <small>{session.user.email}</small>
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
           </>
         }
@@ -257,6 +278,13 @@ function SignedInWorkspace({
               key={`${session.user.id}:${workspace.id}`}
               workspaceId={workspace.id}
               onImported={() => setProgressRevision((value) => value + 1)}
+              storagePanel={
+                BrowserDataPanel && (
+                  <Suspense fallback={null}>
+                    <BrowserDataPanel />
+                  </Suspense>
+                )
+              }
             />
           ) : page === "settings" ? (
             <Suspense

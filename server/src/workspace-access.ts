@@ -1,27 +1,16 @@
 import { fromNodeHeaders } from "better-auth/node";
-import type { FastifyRequest } from "fastify";
-import type { Pool, PoolClient } from "pg";
+import type { Pool } from "pg";
 import { z } from "zod";
 import type { Auth } from "./auth.js";
 import { ApiError } from "./http-errors.js";
 
-export type WorkspaceRole = "owner" | "admin" | "member";
-export type WorkspaceMember = { userId: string; role: WorkspaceRole };
-
-export type WorkspaceAccess = <T>(
-  request: FastifyRequest,
-  workspaceId: string,
-  work: (client: PoolClient, member: WorkspaceMember) => Promise<T>,
-) => Promise<T>;
-
-export function requireAdmin(member: WorkspaceMember) {
-  if (member.role === "member")
-    throw new ApiError(
-      403,
-      "FORBIDDEN",
-      "Only workspace owners and admins can do this.",
-    );
-}
+export { requireAdmin } from "./roles.js";
+export type {
+  WorkspaceAccess,
+  WorkspaceMember,
+  WorkspaceRole,
+} from "./roles.js";
+import type { WorkspaceAccess, WorkspaceRole } from "./roles.js";
 
 export function createWorkspaceAccess(auth: Auth, pool: Pool): WorkspaceAccess {
   return async (request, workspaceId, work) => {

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { ApiError } from "./http-errors.js";
-import type { WorkspaceAccess } from "./workspace-access.js";
+import type { WorkspaceAccess } from "./roles.js";
 
 const name = z.string().trim().min(1).max(100);
 const archivedAt = z.iso.datetime({ offset: true }).nullable();

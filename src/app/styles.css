@@ -1608,3 +1608,15 @@ caption {
   color: var(--muted);
   line-height: 1.4;
 }
+.local-note {
+  margin: 0 0 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--muted);
+}
+.local-note strong {
+  display: block;
+  color: #26282c;
+}

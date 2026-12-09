@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { ApiError } from "./http-errors.js";
 import { insertPipeline, type StageInput } from "./pipeline-defaults.js";
-import { requireAdmin, type WorkspaceAccess } from "./workspace-access.js";
+import { requireAdmin, type WorkspaceAccess } from "./roles.js";
 
 const stageSchema = z.strictObject({
   id: z.uuid().optional(),

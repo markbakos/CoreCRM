@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { isLocalMode } from "../../shared/lib/appMode";
 import { Button } from "../../shared/ui/Button";
 import { getWorkspaceProgress, type WorkspaceProgress } from "./api";
 import { buildChecklist } from "./checklist";
@@ -36,7 +37,10 @@ export function GettingStarted({
     return () => controller.abort();
   }, [workspaceId, dismissed, role, revision]);
   const steps = useMemo(
-    () => (progress ? buildChecklist(progress, workspaceId) : []),
+    () =>
+      progress
+        ? buildChecklist(progress, workspaceId, { includeTeam: !isLocalMode })
+        : [],
     [progress, workspaceId],
   );
   if (dismissed) return null;

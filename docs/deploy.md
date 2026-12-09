@@ -12,6 +12,7 @@ CoreCRM is one web application plus a PostgreSQL database. You own both. Your da
 | [B. A server with your own domain](#b-a-server-with-your-own-domain) | A team using it every day, HTTPS on your domain | A small Linux server (1 GB RAM or more) with Docker, a domain name | The server, usually a few dollars a month |
 | [C. Render](#c-render) | No server to look after | A Render account and this repository on GitHub | Render's web service and database plans |
 | [D. Railway](#d-railway) | Same, on Railway | A Railway account and this repository on GitHub | Railway usage pricing |
+| [E. This browser only](#e-this-browser-only) | One person, no server, no database | Any static web host, or none | Free |
 
 Prices change; check each provider's pricing page. Paths C and D depend on hosted services, and the files for them have not been run against live accounts in this repository's own testing, so read the notes in each section. Paths A and B run the same containers and were tested end to end.
 
@@ -64,6 +65,21 @@ Notes: the app needs a database login that is allowed to create one extra restri
 3. On the app service set the variables `DATABASE_ADMIN_URL` to the database's connection URL (use Railway's variable reference to the Postgres service) and `AUTH_SECRET` to a long random value (for example the output of `openssl rand -hex 32`).
 4. Under Networking generate a public domain. Railway announces it to the app automatically. For your own domain, add it there and set `APP_ORIGIN` to `https://your-domain`.
 5. Read the setup code from the deployment logs and finish setup.
+
+## E. This browser only
+
+A single-user edition that needs no server and no database. It is the same application, with an in-browser PostgreSQL stored in the browser's own storage. There are no accounts, no teammates and no invitations, and the data exists only in that browser on that device.
+
+```sh
+npm ci
+npm run build:local
+```
+
+This creates a static site in `dist-local/`. Upload that folder to any static host (GitHub Pages, Netlify, Cloudflare Pages, an S3 bucket, a plain web server), under any path. To try it on your own computer: `npx vite preview --outDir dist-local --mode browser`. Opening the files straight from disk does not work because browsers block the database engine there.
+
+Open the site, name your workspace and start. The first load downloads about 5 MB (compressed) for the database engine, then it is cached.
+
+Things to know: clearing site data, a private window or another browser means starting empty, so use Import and export, then Download a full backup, now and then. Only one tab can use the data at a time; a second tab shows a notice. To move to a shared server later, download companies and contacts as CSV from Import and export and import them on the server.
 
 ## After it is running
 

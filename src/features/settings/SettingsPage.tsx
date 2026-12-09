@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Settings } from "lucide-react";
+import { isLocalMode } from "../../shared/lib/appMode";
 import { Button } from "../../shared/ui/Button";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useWorkspaceSetup, type DealsApi } from "../deals";
@@ -47,15 +48,17 @@ export function SettingsPage({
         icon={<Settings size={18} aria-hidden="true" />}
       />
       <nav className="settings-tabs" aria-label="Settings sections">
-        {settingsSections.map((item) => (
-          <a
-            key={item.id}
-            href={sectionHref(item.id)}
-            aria-current={section === item.id ? "page" : undefined}
-          >
-            {item.label}
-          </a>
-        ))}
+        {settingsSections
+          .filter((item) => !(isLocalMode && item.id === "team"))
+          .map((item) => (
+            <a
+              key={item.id}
+              href={sectionHref(item.id)}
+              aria-current={section === item.id ? "page" : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
       </nav>
       {setup.status === "loading" && (
         <p role="status" className="list-message">

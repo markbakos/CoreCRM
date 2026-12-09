@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { currencyCode } from "./currency.js";
 import { ApiError } from "./http-errors.js";
-import { requireAdmin, type WorkspaceAccess } from "./workspace-access.js";
+import { requireAdmin, type WorkspaceAccess } from "./roles.js";
 
 const settingsSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),

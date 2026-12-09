@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
+import { isLocalMode } from "../../shared/lib/appMode";
 import { Button } from "../../shared/ui/Button";
 import { CurrencySelect } from "../../shared/ui/CurrencySelect";
 import { FormField } from "../../shared/ui/FormField";
@@ -88,30 +89,37 @@ export function SetupPage({ status, onFinished }: SetupPageProps) {
       <section className="auth-panel setup-panel">
         <h1>Set up CoreCRM</h1>
         <p>
-          Create the owner account and your workspace. This only appears once;
-          afterwards teammates join by invitation.
+          {isLocalMode
+            ? "Name your workspace to start. Everything you enter is saved in this browser on this device only, with nothing sent anywhere. Back it up from Import and export."
+            : "Create the owner account and your workspace. This only appears once; afterwards teammates join by invitation."}
         </p>
         <form
           className="auth-form"
           onSubmit={async (event) => {
             event.preventDefault();
-            if (password.length < 12)
+            if (!isLocalMode && password.length < 12)
               return setError("Use a password with at least 12 characters.");
-            if (password !== confirm)
+            if (!isLocalMode && password !== confirm)
               return setError("The passwords do not match.");
             setError(null);
             const done = await submit(async () => {
               try {
+                // This device has no accounts, so the sign-in details are placeholders.
+                const account = isLocalMode
+                  ? {
+                      email: "you@this-browser.invalid",
+                      password: "this-browser-only",
+                    }
+                  : { email: email.trim(), password };
                 await completeSetup({
                   workspace: workspace.trim(),
                   name: name.trim(),
-                  email: email.trim(),
-                  password,
+                  ...account,
                   currency,
                   template,
                   ...(status.requiresSetupCode ? { setupCode } : {}),
                 });
-                await signIn({ email: email.trim(), password });
+                await signIn(account);
                 return true;
               } catch (failure) {
                 setError(
@@ -125,7 +133,7 @@ export function SetupPage({ status, onFinished }: SetupPageProps) {
             if (done) onFinished();
           }}
         >
-          {status.requiresSetupCode && (
+          {status.requiresSetupCode && !isLocalMode && (
             <FormField
               label="Setup code"
               hint="Shown in the terminal or host logs where you started CoreCRM."
@@ -159,39 +167,45 @@ export function SetupPage({ status, onFinished }: SetupPageProps) {
               onChange={(event) => setName(event.target.value)}
             />
           </FormField>
-          <FormField label="Your email">
-            <input
-              required
-              type="email"
-              maxLength={254}
-              autoComplete="username"
-              disabled={isPending}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </FormField>
-          <FormField label="Password" hint="At least 12 characters.">
-            <input
-              required
-              type="password"
-              maxLength={128}
-              autoComplete="new-password"
-              disabled={isPending}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </FormField>
-          <FormField label="Confirm password">
-            <input
-              required
-              type="password"
-              maxLength={128}
-              autoComplete="new-password"
-              disabled={isPending}
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-            />
-          </FormField>
+          {!isLocalMode && (
+            <FormField label="Your email">
+              <input
+                required
+                type="email"
+                maxLength={254}
+                autoComplete="username"
+                disabled={isPending}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </FormField>
+          )}
+          {!isLocalMode && (
+            <FormField label="Password" hint="At least 12 characters.">
+              <input
+                required
+                type="password"
+                maxLength={128}
+                autoComplete="new-password"
+                disabled={isPending}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </FormField>
+          )}
+          {!isLocalMode && (
+            <FormField label="Confirm password">
+              <input
+                required
+                type="password"
+                maxLength={128}
+                autoComplete="new-password"
+                disabled={isPending}
+                value={confirm}
+                onChange={(event) => setConfirm(event.target.value)}
+              />
+            </FormField>
+          )}
           <FormField
             label="Default currency"
             hint="You can set a different currency on each deal."

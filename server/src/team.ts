@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { Auth } from "./auth.js";
 import { ApiError } from "./http-errors.js";
 import { guarded, throttle } from "./database-guards.js";
-import { requireAdmin, type WorkspaceAccess } from "./workspace-access.js";
+import { requireAdmin, type WorkspaceAccess } from "./roles.js";
 
 const inviteLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 const password = z.string().min(12).max(128);

@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { currencyCode } from "./currency.js";
 import { ApiError } from "./http-errors.js";
-import type { WorkspaceAccess } from "./workspace-access.js";
+import type { WorkspaceAccess } from "./roles.js";
 
 const maxListed = 1000;
 const dealFields = {

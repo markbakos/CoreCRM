@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { WorkspaceAccess } from "./workspace-access.js";
+import type { WorkspaceAccess } from "./roles.js";
 
 const maxRows = 1000;
 const text = (max: number) => z.string().max(max);

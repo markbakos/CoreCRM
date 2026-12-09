@@ -13,7 +13,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run src server && node --test scripts/setup-local.test.mjs",
     "typecheck": "tsc -b && tsc -p server/tsconfig.json --noEmit",
-    "check": "npm run format:check && npm run typecheck && npm test && npm run build:all",
+    "check": "npm run format:check && npm run typecheck && npm test && npm run build:all && npm run build:local",
     "test:e2e": "playwright test",
     "format": "prettier --write src server scripts tests *.ts *.json *.html *.yaml .github/workflows/*.yml",
     "format:check": "prettier --check src server scripts tests *.ts *.json *.html *.yaml .github/workflows/*.yml",
@@ -34,12 +34,16 @@
     "test:db:bootstrap": "node scripts/test-bootstrap.mjs",
     "test:db:imports": "node scripts/test-imports.mjs",
     "test:setup": "node scripts/test-setup-ui.mjs",
+    "test:local": "node scripts/test-local.mjs",
     "test:import": "node scripts/test-import-ui.mjs",
-    "dev:demo": "vite --host 127.0.0.1 --mode demo"
+    "dev:demo": "vite --host 127.0.0.1 --mode demo",
+    "dev:local": "vite --host 127.0.0.1 --mode browser",
+    "build:local": "tsc -b && vite build --mode browser --outDir dist-local"
   },
   "dependencies": {
     "@dnd-kit/dom": "^0.5.3",
     "@dnd-kit/react": "^0.5.3",
+    "@electric-sql/pglite": "^0.6.3",
     "@fastify/static": "^11.0.0",
     "better-auth": "1.7.30",
     "echarts": "^6.1.0",

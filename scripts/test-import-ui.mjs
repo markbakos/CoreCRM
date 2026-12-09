@@ -123,7 +123,7 @@ try {
     .getByRole("link", { name: "Import and export", exact: true })
     .click();
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download contacts" }).click();
+  await page.getByRole("button", { name: "Download contacts" }).click();
   const exported = await readFile(await (await download).path(), "utf8");
   assert.ok(exported.includes("Ann Lee,ann@acme.test"));
   assert.ok(exported.includes('"Bob, Jr"'));

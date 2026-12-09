@@ -1,0 +1,204 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, expect as baseExpect } from "@playwright/test";
+
+// The in-browser database starts slower than a network round trip.
+const expect = baseExpect.configure({ timeout: 30000 });
+
+// Serves the browser-only build as a plain static site under /crm/, the way any static host would.
+const root = fileURLToPath(new URL("../dist-local", import.meta.url));
+const types = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".wasm": "application/wasm",
+  ".data": "application/octet-stream",
+  ".svg": "image/svg+xml",
+};
+const requests = [];
+const server = createServer(async (request, response) => {
+  requests.push(request.url);
+  const url = new URL(request.url, "http://x");
+  if (!url.pathname.startsWith("/crm/")) {
+    response.writeHead(404).end();
+    return;
+  }
+  let file = normalize(join(root, url.pathname.slice(5) || "index.html"));
+  if (!file.startsWith(root)) return response.writeHead(403).end();
+  try {
+    if ((await stat(file)).isDirectory()) file = join(file, "index.html");
+    const data = await readFile(file);
+    response.writeHead(200, {
+      "content-type": types[extname(file)] ?? "application/octet-stream",
+    });
+    response.end(data);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+await new Promise((resolve) => server.listen(43184, "127.0.0.1", resolve));
+const origin = "http://127.0.0.1:43184/crm/";
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROMIUM_PATH ||
+    (process.env.CI ? undefined : "/opt/brave-bin/brave"),
+  args: ["--no-sandbox"],
+});
+try {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    acceptDownloads: true,
+  });
+  const errors = [];
+  const open = async () => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.goto(origin);
+    return page;
+  };
+  const page = await open();
+
+  // First run asks only about the workspace: no accounts, no passwords.
+  await expect(
+    page.getByRole("heading", { name: "Set up CoreCRM" }),
+  ).toBeVisible();
+  await expect(page.getByLabel(/^Password/)).toHaveCount(0);
+  await expect(page.getByLabel("Your email")).toHaveCount(0);
+  await expect(page.getByLabel("Setup code")).toHaveCount(0);
+  await expect(
+    page.getByText("saved in this browser on this device only"),
+  ).toBeVisible();
+  await page.getByLabel("Workspace name").fill("Solo Studio");
+  await page.getByLabel("Your name").fill("Sam Solo");
+  await page.getByLabel("Default currency").selectOption("GBP");
+  await page.getByRole("radio", { name: /Keep it simple/ }).check();
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Pipeline", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Lead", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+  await expect(page.getByText("Saved in this browser only.")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Getting started" }),
+  ).toContainText("0 of 3 done");
+
+  // The same screens and rules as the server: create, version, persist across reloads.
+  await page.getByRole("button", { name: "New deal", exact: true }).click();
+  let editor = page.getByRole("dialog", { name: "New deal", exact: true });
+  await expect(editor.getByLabel("Currency")).toHaveValue("GBP");
+  await editor.getByLabel("Deal name").fill("First local deal");
+  await editor.getByLabel("Deal value").fill("1200");
+  await editor.getByRole("button", { name: "Save deal", exact: true }).click();
+  const card = page
+    .getByRole("region", { name: "Lead", exact: true })
+    .locator("button.action-card", { hasText: "First local deal" });
+  await expect(card).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Getting started" }),
+  ).toContainText("1 of 3 done");
+  await page.reload();
+  await expect(
+    page
+      .getByRole("region", { name: "Lead", exact: true })
+      .locator("button.action-card", { hasText: "First local deal" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Lead", exact: true }),
+  ).toContainText("£1,200");
+
+  // No team features without accounts.
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("link"),
+  ).toHaveText(["General", "Pipelines"]);
+
+  // Import a spreadsheet, then export it again.
+  await page
+    .locator("a.sidebar-link", { hasText: "Import and export" })
+    .click();
+  await page.getByLabel("CSV file").setInputFiles({
+    name: "people.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Name,Email,Company\nAnn Lee,ann@acme.test,Acme\nBob Ray,bob@globex.test,Globex\n",
+    ),
+  });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Check the file" }).click();
+  await expect(page.getByRole("status").first()).toContainText("2 to add");
+  await page.getByRole("button", { name: "Import 2 contacts" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Import finished" }),
+  ).toBeVisible();
+  const contactsDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download contacts" }).click();
+  const exported = await readFile(
+    await (await contactsDownload).path(),
+    "utf8",
+  );
+  assert.ok(exported.includes("Ann Lee,ann@acme.test"));
+
+  // A full backup can be downloaded, the data erased, and the backup restored.
+  const backupEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download a full backup" }).click();
+  const backupPath = await (await backupEvent).path();
+  assert.ok(
+    (await stat(backupPath)).size > 100_000,
+    "backup holds the database",
+  );
+  await page.getByRole("button", { name: "Erase everything" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Set up CoreCRM" }),
+  ).toBeVisible();
+  // After erasing there is no workspace; a throwaway one lets us reach the restore control.
+  await page.getByLabel("Workspace name").fill("Temp");
+  await page.getByLabel("Your name").fill("Temp");
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  // The address still points at Import and export, so the page opens there.
+  await expect(
+    page.getByRole("heading", { name: "Import and export", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Restore from a backup").setInputFiles(backupPath);
+  // The page reloads on the same screen, now showing the restored workspace.
+  await expect(page.locator(".sidebar select, .sidebar")).toContainText(
+    "Solo Studio",
+    { timeout: 60000 },
+  );
+  await page.getByRole("link", { name: "Pipeline", exact: true }).click();
+  await expect(
+    page.locator("button.action-card", { hasText: "First local deal" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Contacts", exact: true }).click();
+  await expect(page.getByText("Ann Lee")).toBeVisible();
+
+  // Only one tab may use the data at a time.
+  const second = await context.newPage();
+  await second.goto(origin);
+  await expect(second.getByRole("alert")).toContainText(
+    "already open in another tab",
+  );
+  await second.close();
+
+  // Nothing about the app's data ever went to a server.
+  assert.deepEqual(
+    requests.filter((url) => url.includes("/api/")),
+    [],
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Browser-only mode passed: static hosting under a subpath, account-free setup, deals persisted across reloads, import/export, backup/erase/restore, no team features, single-tab lock, no API traffic.",
+  );
+} finally {
+  await browser.close();
+  server.close();
+}
