@@ -1,6 +1,8 @@
+import { useRef } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../shared/ui/Button";
 import { FormRow } from "../../shared/ui/FormField";
+import { Actions } from "../../shared/ui/Stack";
 import { Hint } from "../../shared/ui/Notice";
 import { maxMethods, type ContactMethod } from "./model";
 
@@ -14,6 +16,11 @@ const labels: ContactMethod["label"][] = ["work", "home", "mobile", "other"];
 
 /** More emails and phone numbers for one contact, beyond the main ones. */
 export function MethodsField({ value, disabled, onChange }: MethodsFieldProps) {
+  // Rows have no id of their own; these keep a row's inputs with it when another is removed.
+  const keys = useRef<string[]>([]);
+  while (keys.current.length < value.length)
+    keys.current.push(crypto.randomUUID());
+  keys.current.length = value.length;
   const replace = (index: number, next: ContactMethod) =>
     onChange(value.map((item, at) => (at === index ? next : item)));
   return (
@@ -21,7 +28,7 @@ export function MethodsField({ value, disabled, onChange }: MethodsFieldProps) {
       {value.length === 0 && <Hint>No other emails or phone numbers.</Hint>}
       {value.map((method, index) => (
         <FormRow
-          key={index}
+          key={keys.current[index]}
           role="group"
           aria-label={`Contact detail ${index + 1}`}
         >
@@ -71,13 +78,16 @@ export function MethodsField({ value, disabled, onChange }: MethodsFieldProps) {
           <IconButton
             aria-label={`Remove ${method.kind} ${method.value}`.trim()}
             disabled={disabled}
-            onClick={() => onChange(value.filter((_, at) => at !== index))}
+            onClick={() => {
+              keys.current.splice(index, 1);
+              onChange(value.filter((_, at) => at !== index));
+            }}
           >
             <Trash2 size={16} aria-hidden="true" />
           </IconButton>
         </FormRow>
       ))}
-      <div>
+      <Actions>
         <Button
           disabled={disabled || value.length >= maxMethods}
           onClick={() =>
@@ -87,7 +97,7 @@ export function MethodsField({ value, disabled, onChange }: MethodsFieldProps) {
           <Plus size={16} aria-hidden="true" />
           Add email or phone
         </Button>
-      </div>
+      </Actions>
     </>
   );
 }

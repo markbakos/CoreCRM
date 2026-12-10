@@ -8,7 +8,6 @@ export type { ListLookups } from "./useListLookups";
 export {
   createView,
   deleteView,
-  getViews,
   queryRecords,
   runBulk,
   toConfig,

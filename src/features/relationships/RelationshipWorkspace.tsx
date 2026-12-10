@@ -1,3 +1,5 @@
+import { fetchExport } from "../data-transfer";
+import { saveFile } from "../../shared/lib/saveFile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Building2, Plus, Users } from "lucide-react";
 import { Button } from "../../shared/ui/Button";
@@ -522,6 +524,18 @@ export function RelationshipWorkspace({
               })
             }
           />
+          {activeView && !isViewChanged && (
+            <Button
+              onClick={() =>
+                void fetchExport(workspaceId, resource, activeView.id).then(
+                  (file) => saveFile(file, `${activeView.name}.csv`),
+                  () => toast({ message: "The export could not be created." }),
+                )
+              }
+            >
+              Export view
+            </Button>
+          )}
           <Button onClick={page.refresh} disabled={page.isLoading}>
             Refresh
           </Button>

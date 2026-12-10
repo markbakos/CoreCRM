@@ -25,7 +25,7 @@ export const fieldTypes = [
   "phone",
   "user",
 ] as const;
-export type FieldType = (typeof fieldTypes)[number];
+type FieldType = (typeof fieldTypes)[number];
 
 export type Choice = {
   id: string;

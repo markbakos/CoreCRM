@@ -46,7 +46,7 @@ export const filterSchema: z.ZodType<Filter> = z
   )
   .pipe(groupOrLeaf) as z.ZodType<Filter>;
 
-export type FilterType =
+type FilterType =
   | "text"
   | "number"
   | "date"
@@ -58,7 +58,7 @@ export type FilterType =
   | "tags"
   | "taskstate";
 
-export type FieldSpec = {
+type FieldSpec = {
   key: string;
   label: string;
   type: FilterType;
@@ -71,7 +71,7 @@ export type FieldSpec = {
   sortable: boolean;
 };
 
-export type Ctx = {
+type Ctx = {
   alias: string;
   entity: Entity;
   params: unknown[];

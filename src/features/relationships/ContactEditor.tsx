@@ -123,6 +123,12 @@ export function ContactEditor({
                         name: draft.name.trim(),
                         email: draft.email.trim(),
                         phone: draft.phone.trim(),
+                        emails: draft.methods
+                          .filter((m) => m.kind === "email" && m.value.trim())
+                          .map((m) => m.value.trim()),
+                        phones: draft.methods
+                          .filter((m) => m.kind === "phone" && m.value.trim())
+                          .map((m) => m.value.trim()),
                         companyId: draft.companyId,
                         excludeId: contact.id,
                       }}

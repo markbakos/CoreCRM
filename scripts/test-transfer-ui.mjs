@@ -12,17 +12,7 @@ try {
   const { errors, origin, workspaceId, admin, ownerId } = harness;
   const page = await harness.newPage();
   await harness.signIn(page, "owner@example.test");
-  const post = async (path, data, id = workspaceId) => {
-    const response = await page.request.post(
-      `${origin}/api/workspaces/${id}/${path}`,
-      {
-        data,
-        headers: { origin },
-      },
-    );
-    assert.ok(response.ok(), `${response.status()} ${await response.text()}`);
-    return response.json();
-  };
+  const post = (path, data, id) => harness.post(page, path, data, id);
 
   // Something worth moving.
   await post("custom-fields", {

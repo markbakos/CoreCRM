@@ -9,14 +9,7 @@ try {
   const { errors, origin, workspaceId } = harness;
   const page = await harness.newPage();
   await harness.signIn(page, "owner@example.test");
-  const post = async (path, data) => {
-    const response = await page.request.post(
-      `${origin}/api/workspaces/${workspaceId}/${path}`,
-      { data, headers: { origin } },
-    );
-    assert.ok(response.ok(), `${response.status()} ${await response.text()}`);
-    return response.json();
-  };
+  const post = (path, data) => harness.post(page, path, data);
   const company = (name, domain, industry = "", notes = "") =>
     post("companies", { name, domain, industry, notes, archivedAt: null });
 

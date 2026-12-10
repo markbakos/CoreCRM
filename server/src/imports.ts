@@ -1,4 +1,7 @@
+import { ApiError } from "./http-errors.js";
 import type { FastifyInstance } from "fastify";
+import { matchingIds } from "./query.js";
+import type { Filter } from "./filters.js";
 import { recordActivity } from "./activities.js";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
@@ -334,6 +337,24 @@ export function registerImportRoutes(
   type Params = { Params: { workspaceId: string } };
   const routeOptions = { bodyLimit: importBodyLimit };
 
+  type ViewConfig = {
+    filter?: Filter;
+    q?: string;
+    archived?: "exclude" | "include" | "only";
+  };
+  // What to do with one row, given what it matched: the same rules for companies and contacts.
+  const decide = (
+    mode: "create" | "update" | "upsert",
+    duplicates: "skip" | "import",
+    match: { pending: boolean; ambiguous?: boolean } | undefined,
+  ) => {
+    if (mode === "create")
+      return match && duplicates === "skip" ? "duplicate" : "create";
+    if (match?.pending) return "earlier";
+    if (match?.ambiguous) return "ambiguous";
+    if (match) return "update";
+    return mode === "update" ? "missing" : "create";
+  };
   type Known = {
     id: string;
     custom: CustomValues;
@@ -446,34 +467,38 @@ export function registerImportRoutes(
             toInsert.push({ id, row, custom });
             statuses.push({ index, status: "create" });
           };
-          if (input.mode === "create") {
-            if (match && input.duplicates === "skip")
-              skip(
-                "duplicate",
-                row.domain && known.has(`d:${row.domain}`)
-                  ? "A company with this website already exists."
-                  : "A company with this name already exists.",
-              );
-            else await create();
-          } else if (match?.pending)
+          const plan = decide(input.mode, input.duplicates, match);
+          if (plan === "duplicate")
+            skip(
+              "duplicate",
+              row.domain && known.has(`d:${row.domain}`)
+                ? "A company with this website already exists."
+                : "A company with this name already exists.",
+            );
+          else if (plan === "create") await create();
+          else if (plan === "earlier")
             skip("duplicate", "This company appears earlier in the file.");
-          else if (match?.ambiguous)
+          else if (plan === "ambiguous")
             skip("duplicate", "More than one company matches this row.");
-          else if (match) {
+          else if (plan === "update") {
             const custom = await validateCustom(
               client,
               workspaceId,
               defs,
               cells,
-              match.custom,
+              match!.custom,
               "update",
             );
-            toUpdate.push({ id: match.id, row, custom, before: match.custom });
-            match.pending = true;
+            toUpdate.push({
+              id: match!.id,
+              row,
+              custom,
+              before: match!.custom,
+            });
+            match!.pending = true;
             statuses.push({ index, status: "update" });
-          } else if (input.mode === "update")
+          } else
             skip("missing", "No company with this name or website exists.");
-          else await create();
         } catch (error) {
           skip("invalid", messageOf(error));
         }
@@ -639,21 +664,21 @@ export function registerImportRoutes(
             toInsert.push({ id, row, custom });
             statuses.push({ index, status: "create" });
           };
-          if (input.mode === "create") {
-            if (match && input.duplicates === "skip")
-              skip("duplicate", "A contact with this email already exists.");
-            else await create();
-          } else if (match?.pending)
+          const plan = decide(input.mode, input.duplicates, match);
+          if (plan === "duplicate")
+            skip("duplicate", "A contact with this email already exists.");
+          else if (plan === "create") await create();
+          else if (plan === "earlier")
             skip("duplicate", "This contact appears earlier in the file.");
-          else if (match?.ambiguous)
+          else if (plan === "ambiguous")
             skip("duplicate", "More than one contact matches this row.");
-          else if (match) {
+          else if (plan === "update") {
             const custom = await validateCustom(
               client,
               workspaceId,
               defs,
               cells,
-              match.custom,
+              match!.custom,
               "update",
             );
             // A contact's deals must stay with its company.
@@ -663,7 +688,7 @@ export function registerImportRoutes(
                    and company_id is distinct from $3::uuid limit 1`,
                 [
                   workspaceId,
-                  match.id,
+                  match!.id,
                   companyIds.get(key(row.companyName)) ?? null,
                 ],
               );
@@ -672,12 +697,15 @@ export function registerImportRoutes(
                   "This contact has deals with another company, so its company cannot change.",
                 );
             }
-            toUpdate.push({ id: match.id, row, custom, before: match.custom });
-            match.pending = true;
+            toUpdate.push({
+              id: match!.id,
+              row,
+              custom,
+              before: match!.custom,
+            });
+            match!.pending = true;
             statuses.push({ index, status: "update" });
-          } else if (input.mode === "update")
-            skip("missing", "No contact with this email exists.");
-          else await create();
+          } else skip("missing", "No contact with this email exists.");
         } catch (error) {
           skip("invalid", messageOf(error));
         }
@@ -893,94 +921,124 @@ export function registerImportRoutes(
     };
   };
 
-  app.get<Params & { Params: { workspaceId: string; kind: string } }>(
-    "/api/workspaces/:workspaceId/exports/:kind",
-    async (request, reply) => {
-      const { kind } = request.params;
-      if (kind !== "companies" && kind !== "contacts")
-        return reply
-          .code(404)
-          .send({ error: "NOT_FOUND", message: "Unknown export." });
-      const csv = await access(
-        request,
-        request.params.workspaceId,
-        async (client) => {
-          if (kind === "companies") {
-            const result = await client.query(
-              `select id, name, coalesce(domain, '') as domain, coalesce(industry, '') as industry,
-                    coalesce(notes, '') as notes, archived_at is not null as archived, custom
-             from public.companies where workspace_id = $1 order by lower(name), id`,
-              [request.params.workspaceId],
-            );
-            const extra = await exportExtras(
-              client,
-              request.params.workspaceId,
-              "company",
-              result.rows,
-            );
-            return toCsv(
+  app.get<
+    Params & {
+      Params: { workspaceId: string; kind: string };
+      Querystring: { viewId?: string };
+    }
+  >("/api/workspaces/:workspaceId/exports/:kind", async (request, reply) => {
+    const { kind } = request.params;
+    if (kind !== "companies" && kind !== "contacts")
+      return reply
+        .code(404)
+        .send({ error: "NOT_FOUND", message: "Unknown export." });
+    const csv = await access(
+      request,
+      request.params.workspaceId,
+      async (client, member) => {
+        // A saved view exports only the records it shows.
+        let only: string[] | null = null;
+        if (request.query.viewId) {
+          const entity = kind === "companies" ? "company" : "contact";
+          const view = (
+            await client.query<{ config: ViewConfig }>(
+              `select config from public.views where workspace_id = $1 and id = $2 and entity = $3
+                   and archived_at is null and (owner_id is null or owner_id = $4)`,
               [
-                "Name",
-                "Website",
-                "Industry",
-                "Notes",
-                "Archived",
-                ...extra.header,
+                request.params.workspaceId,
+                z.uuid().parse(request.query.viewId),
+                entity,
+                member.userId,
               ],
-              result.rows.map((r, i) => [
-                r.name,
-                r.domain,
-                r.industry,
-                r.notes,
-                r.archived ? "yes" : "no",
-                ...extra.rows[i]!,
-              ]),
-            );
-          }
+            )
+          ).rows[0];
+          if (!view) throw new ApiError(404, "NOT_FOUND", "View not found.");
+          only = await matchingIds(
+            client,
+            request.params.workspaceId,
+            member.userId,
+            entity,
+            view.config.filter,
+            view.config.q,
+            view.config.archived ?? "exclude",
+            100_000,
+          );
+        }
+        if (kind === "companies") {
           const result = await client.query(
-            `select c.id, c.custom, c.name, coalesce(c.email, '') as email, coalesce(c.phone, '') as phone,
-                  coalesce(c.job_title, '') as job_title, co.name as company, c.notes,
-                  c.archived_at is not null as archived
-           from public.contacts c left join public.companies co
-             on co.workspace_id = c.workspace_id and co.id = c.company_id
-           where c.workspace_id = $1 order by lower(c.name), c.id`,
-            [request.params.workspaceId],
+            `select id, name, coalesce(domain, '') as domain, coalesce(industry, '') as industry,
+                    coalesce(notes, '') as notes, archived_at is not null as archived, custom
+             from public.companies where workspace_id = $1 and ($2::uuid[] is null or id = any($2)) order by lower(name), id`,
+            [request.params.workspaceId, only],
           );
           const extra = await exportExtras(
             client,
             request.params.workspaceId,
-            "contact",
+            "company",
             result.rows,
           );
           return toCsv(
             [
               "Name",
-              "Email",
-              "Phone",
-              "Job title",
-              "Company",
+              "Website",
+              "Industry",
               "Notes",
               "Archived",
               ...extra.header,
             ],
             result.rows.map((r, i) => [
               r.name,
-              r.email,
-              r.phone,
-              r.job_title,
-              r.company,
+              r.domain,
+              r.industry,
               r.notes,
               r.archived ? "yes" : "no",
               ...extra.rows[i]!,
             ]),
           );
-        },
-      );
-      return reply
-        .header("content-type", "text/csv; charset=utf-8")
-        .header("content-disposition", `attachment; filename="${kind}.csv"`)
-        .header("cache-control", "no-store")
-        .send(csv);
-    },
-  );
+        }
+        const result = await client.query(
+          `select c.id, c.custom, c.name, coalesce(c.email, '') as email, coalesce(c.phone, '') as phone,
+                  coalesce(c.job_title, '') as job_title, co.name as company, c.notes,
+                  c.archived_at is not null as archived
+           from public.contacts c left join public.companies co
+             on co.workspace_id = c.workspace_id and co.id = c.company_id
+           where c.workspace_id = $1 and ($2::uuid[] is null or c.id = any($2)) order by lower(c.name), c.id`,
+          [request.params.workspaceId, only],
+        );
+        const extra = await exportExtras(
+          client,
+          request.params.workspaceId,
+          "contact",
+          result.rows,
+        );
+        return toCsv(
+          [
+            "Name",
+            "Email",
+            "Phone",
+            "Job title",
+            "Company",
+            "Notes",
+            "Archived",
+            ...extra.header,
+          ],
+          result.rows.map((r, i) => [
+            r.name,
+            r.email,
+            r.phone,
+            r.job_title,
+            r.company,
+            r.notes,
+            r.archived ? "yes" : "no",
+            ...extra.rows[i]!,
+          ]),
+        );
+      },
+    );
+    return reply
+      .header("content-type", "text/csv; charset=utf-8")
+      .header("content-disposition", `attachment; filename="${kind}.csv"`)
+      .header("cache-control", "no-store")
+      .send(csv);
+  });
 }

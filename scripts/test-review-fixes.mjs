@@ -180,6 +180,36 @@ try {
   assert.ok(exported.split("\r\n")[0].endsWith("Tags"), "tags column");
   assert.ok(exported.includes("Old"), "choice shown by its label");
 
+  // A saved view exports only what it shows.
+  const only = await ok(
+    "POST",
+    "views",
+    {
+      entity: "company",
+      name: "Just Held",
+      config: {
+        filter: { field: "name", op: "contains", value: "Held" },
+        sort: [],
+        columns: [],
+        archived: "exclude",
+      },
+    },
+    "owner",
+    201,
+  );
+  const part = (
+    await fx.call(
+      "GET",
+      `exports/companies?viewId=${only.id}`,
+      undefined,
+      "owner",
+    )
+  ).body;
+  assert.ok(
+    part.includes("Held 2") && !part.includes("Keep Co"),
+    "view export",
+  );
+
   // A huge nested filter is refused, not a server error.
   let deep = { field: "name", op: "contains", value: "a" };
   for (let i = 0; i < 20000; i++) deep = { op: "and", items: [deep] };

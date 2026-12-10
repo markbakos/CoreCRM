@@ -26,7 +26,7 @@ const sortSchema = z
     }),
   )
   .max(3);
-export const queryBodySchema = z.strictObject({
+const queryBodySchema = z.strictObject({
   filter: filterSchema.optional(),
   sort: sortSchema.default([]),
   q: z.string().trim().max(100).optional(),
@@ -34,7 +34,7 @@ export const queryBodySchema = z.strictObject({
   after: z.string().max(40).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
-export type QueryBody = z.infer<typeof queryBodySchema>;
+type QueryBody = z.infer<typeof queryBodySchema>;
 
 // What each kind of list selects from, and what the plain search box looks at.
 const sources = {
@@ -114,7 +114,7 @@ async function buildWhere(
 }
 
 /** Runs a filtered, sorted, paged list for one kind of record. Shared with bulk actions. */
-export async function runQuery(
+async function runQuery(
   client: PoolClient,
   workspaceId: string,
   meId: string,

@@ -52,10 +52,14 @@ export function submitImport(
   );
 }
 
-/** Fetches a CSV export of every company or contact, archived ones included. */
-export async function fetchExport(workspaceId: string, kind: ImportKind) {
+/** Fetches a CSV export of every company or contact (archived ones included), or only what a saved view shows. */
+export async function fetchExport(
+  workspaceId: string,
+  kind: ImportKind,
+  viewId?: string,
+) {
   const response = await fetch(
-    `/api/workspaces/${workspaceId}/exports/${kind}`,
+    `/api/workspaces/${workspaceId}/exports/${kind}${viewId ? `?viewId=${viewId}` : ""}`,
     {
       credentials: "same-origin",
       cache: "no-store",

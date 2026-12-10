@@ -22,7 +22,14 @@ export function DuplicateNotice({ workspaceId, probe }: DuplicateNoticeProps) {
     key: "",
     items: [],
   });
-  const hasInput = !!(probe.name || probe.domain || probe.email || probe.phone);
+  const hasInput = !!(
+    probe.name ||
+    probe.domain ||
+    probe.email ||
+    probe.phone ||
+    probe.emails?.length ||
+    probe.phones?.length
+  );
 
   useEffect(() => {
     if (!hasInput) return;

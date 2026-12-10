@@ -17,6 +17,8 @@ export type DuplicateProbe = {
   domain?: string;
   email?: string;
   phone?: string;
+  emails?: string[];
+  phones?: string[];
   companyId?: string | null;
   excludeId?: string;
 };

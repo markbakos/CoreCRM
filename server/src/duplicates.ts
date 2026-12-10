@@ -98,6 +98,9 @@ const checkSchema = z.strictObject({
   domain: z.string().trim().max(253).optional(),
   email: z.string().trim().max(254).optional(),
   phone: z.string().trim().max(50).optional(),
+  // Further emails and phones typed on the record.
+  emails: z.array(z.string().trim().max(254)).max(10).optional(),
+  phones: z.array(z.string().trim().max(50)).max(10).optional(),
   companyId: z.uuid().nullable().optional(),
   excludeId: z.uuid().optional(),
 });
@@ -139,31 +142,34 @@ async function checkDuplicates(
         ruleLabel.name!,
       );
   } else {
-    if (input.email)
-      add(
-        (
-          await client.query(
-            `select k.id, k.name from public.contacts k where k.workspace_id = $1 and k.id <> $3 and k.archived_at is null
+    for (const email of [input.email, ...(input.emails ?? [])])
+      if (email)
+        add(
+          (
+            await client.query(
+              `select k.id, k.name from public.contacts k where k.workspace_id = $1 and k.id <> $3 and k.archived_at is null
              and (lower(k.email) = $2 or exists (select 1 from public.contact_methods m where m.workspace_id = k.workspace_id
                   and m.contact_id = k.id and m.kind = 'email' and m.value_normalized = $2)) limit 5`,
-            [workspaceId, normaliseEmail(input.email), exclude],
-          )
-        ).rows,
-        ruleLabel.email!,
-      );
-    const phone = input.phone ? normalisePhone(input.phone) : "";
-    if (phone.replace(/\D/g, "").length >= 7)
-      add(
-        (
-          await client.query(
-            `select k.id, k.name from public.contacts k where k.workspace_id = $1 and k.id <> $3 and k.archived_at is null
+              [workspaceId, normaliseEmail(email), exclude],
+            )
+          ).rows,
+          ruleLabel.email!,
+        );
+    for (const raw of [input.phone, ...(input.phones ?? [])]) {
+      const phone = raw ? normalisePhone(raw) : "";
+      if (phone.replace(/\D/g, "").length >= 7)
+        add(
+          (
+            await client.query(
+              `select k.id, k.name from public.contacts k where k.workspace_id = $1 and k.id <> $3 and k.archived_at is null
              and (${phoneKey("k.phone")} = $2 or exists (select 1 from public.contact_methods m where m.workspace_id = k.workspace_id
                   and m.contact_id = k.id and m.kind = 'phone' and ${phoneKey("m.value_normalized")} = $2)) limit 5`,
-            [workspaceId, phone, exclude],
-          )
-        ).rows,
-        ruleLabel.phone!,
-      );
+              [workspaceId, phone, exclude],
+            )
+          ).rows,
+          ruleLabel.phone!,
+        );
+    }
     if (input.name && input.companyId)
       add(
         (

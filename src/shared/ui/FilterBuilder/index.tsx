@@ -1,3 +1,4 @@
+import type { ComponentPropsWithoutRef, MouseEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../Button";
 import { CheckboxGroup } from "../CheckboxGroup";
@@ -15,7 +16,10 @@ import "./filter-builder.css";
 
 export * from "./model";
 
-type FilterBuilderProps = {
+type FilterBuilderProps = Omit<
+  ComponentPropsWithoutRef<"div">,
+  "onChange" | "children"
+> & {
   fields: readonly FilterField[];
   value: FilterGroup;
   onChange: (value: FilterGroup) => void;
@@ -29,15 +33,30 @@ export function FilterBuilder({
   value,
   onChange,
   maxDepth = 2,
+  ...props
 }: FilterBuilderProps) {
   return (
-    <GroupEditor
-      fields={fields}
-      group={value}
-      depth={1}
-      maxDepth={maxDepth}
-      onChange={onChange}
-    />
+    <div {...props}>
+      <GroupEditor
+        fields={fields}
+        group={value}
+        depth={1}
+        maxDepth={maxDepth}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
+// A removed row takes the focused button with it; send focus to the nearest "Add condition".
+function removeAndRefocus(event: MouseEvent<HTMLElement>, remove: () => void) {
+  const group = event.currentTarget.closest(".ui-filter-group");
+  remove();
+  queueMicrotask(() =>
+    (
+      group?.querySelector<HTMLElement>("[data-add-condition]") ??
+      document.querySelector<HTMLElement>("[data-add-condition]")
+    )?.focus(),
   );
 }
 
@@ -85,7 +104,11 @@ function GroupEditor({
         </select>
         of these
         {onRemove && (
-          <IconButton size="sm" aria-label="Remove group" onClick={onRemove}>
+          <IconButton
+            size="sm"
+            aria-label="Remove group"
+            onClick={(event) => removeAndRefocus(event, onRemove)}
+          >
             <Trash2 size={16} aria-hidden="true" />
           </IconButton>
         )}
@@ -115,6 +138,7 @@ function GroupEditor({
       <div className="ui-filter-row">
         <Button
           size="sm"
+          data-add-condition=""
           disabled={!fields.length}
           onClick={() =>
             onChange({
@@ -228,7 +252,7 @@ function ConditionEditor({
       <IconButton
         size="sm"
         aria-label={`Remove condition on ${field.label}`}
-        onClick={onRemove}
+        onClick={(event) => removeAndRefocus(event, onRemove)}
       >
         <Trash2 size={16} aria-hidden="true" />
       </IconButton>

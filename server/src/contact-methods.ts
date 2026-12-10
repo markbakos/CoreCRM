@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ApiError } from "./http-errors.js";
 
 export const maxMethods = 10;
-export const methodLabels = ["work", "home", "mobile", "other"] as const;
+const methodLabels = ["work", "home", "mobile", "other"] as const;
 
 export const methodsSchema = z
   .array(
@@ -14,7 +14,7 @@ export const methodsSchema = z
     }),
   )
   .max(maxMethods);
-export type MethodInput = z.infer<typeof methodsSchema>[number];
+type MethodInput = z.infer<typeof methodsSchema>[number];
 
 // How two spellings of the same address or number are recognised as one.
 export function normaliseEmail(value: string) {
@@ -26,7 +26,7 @@ export function normalisePhone(value: string) {
     ? `+${digits.slice(1).replace(/\+/g, "")}`
     : digits.replace(/\+/g, "");
 }
-export function normaliseMethod(kind: "email" | "phone", value: string) {
+function normaliseMethod(kind: "email" | "phone", value: string) {
   return kind === "email" ? normaliseEmail(value) : normalisePhone(value);
 }
 
