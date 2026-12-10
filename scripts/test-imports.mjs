@@ -182,7 +182,7 @@ try {
   assert.equal(
     (
       await call("/imports/contacts", {
-        rows: Array(1001).fill(contact("X")),
+        rows: Array(10001).fill(contact("X")),
         dryRun: true,
         duplicates: "skip",
       })

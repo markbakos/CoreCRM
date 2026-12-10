@@ -22,6 +22,7 @@ import { registerTaskRoutes } from "../../server/src/tasks";
 import { registerTimelineRoutes } from "../../server/src/timeline";
 import type { WorkspaceAccess, WorkspaceRole } from "../../server/src/roles";
 import { registerWorkspaceRoutes } from "../../server/src/workspace-settings";
+import { registerWorkspaceTransferRoutes } from "../../server/src/workspace-transfer";
 import { currencyCode } from "../../server/src/currency";
 import { LocalApp } from "./router";
 
@@ -81,6 +82,7 @@ export function createLocalApi(db: PGlite) {
   registerQueryRoutes(fastify, access);
   registerDuplicateRoutes(fastify, access);
   registerBulkRoutes(fastify, access);
+  registerWorkspaceTransferRoutes(fastify, access);
   registerViewRoutes(fastify, access);
   registerDealRoutes(fastify, access);
   registerTaskRoutes(fastify, access);

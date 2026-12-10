@@ -23,6 +23,7 @@ import { registerSearchRoutes } from "./search.js";
 import { registerTaskRoutes } from "./tasks.js";
 import { registerTimelineRoutes } from "./timeline.js";
 import { registerWorkspaceRoutes } from "./workspace-settings.js";
+import { registerWorkspaceTransferRoutes } from "./workspace-transfer.js";
 import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
 import { registerSetupRoutes } from "./setup.js";
 import { registerImportRoutes } from "./imports.js";
@@ -78,6 +79,7 @@ export async function buildServer({
     registerQueryRoutes(app, access);
     registerDuplicateRoutes(app, access);
     registerBulkRoutes(app, access);
+    registerWorkspaceTransferRoutes(app, access);
     registerViewRoutes(app, access);
     registerDealRoutes(app, access);
     registerTaskRoutes(app, access);
