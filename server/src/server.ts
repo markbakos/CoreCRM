@@ -11,7 +11,9 @@ import { describeError } from "./http-errors.js";
 import { createWorkspaceAccess } from "./workspace-access.js";
 import { registerRelationshipRoutes } from "./relationships.js";
 import { registerPipelineRoutes } from "./pipelines.js";
+import { registerCustomFieldRoutes } from "./custom-fields.js";
 import { registerDealRoutes } from "./deals.js";
+import { registerTagRoutes } from "./tags.js";
 import { registerHomeRoutes } from "./home.js";
 import { registerSearchRoutes } from "./search.js";
 import { registerTaskRoutes } from "./tasks.js";
@@ -67,6 +69,8 @@ export async function buildServer({
     registerRelationshipRoutes(app, access);
     registerWorkspaceRoutes(app, access);
     registerPipelineRoutes(app, access);
+    registerCustomFieldRoutes(app, access);
+    registerTagRoutes(app, access);
     registerDealRoutes(app, access);
     registerTaskRoutes(app, access);
     registerTimelineRoutes(app, access);

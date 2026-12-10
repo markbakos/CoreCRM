@@ -2,6 +2,13 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { recordActivity, recordArchiveChange } from "./activities.js";
+import {
+  changedFields,
+  customInputSchema,
+  loadFieldDefs,
+  validateCustom,
+  type CustomValues,
+} from "./custom-values.js";
 import { ApiError } from "./http-errors.js";
 import type { WorkspaceAccess } from "./roles.js";
 
@@ -21,6 +28,7 @@ const companyFields = {
   industry: z.string().trim().max(100),
   notes: z.string().max(5000),
   archivedAt,
+  custom: customInputSchema.optional(),
 };
 const contactFields = {
   name,
@@ -34,6 +42,7 @@ const contactFields = {
   notes: z.string().max(5000),
   companyId: z.uuid().nullable(),
   archivedAt,
+  custom: customInputSchema.optional(),
 };
 const pageSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -69,10 +78,13 @@ const resources = [
   {
     table: "companies",
     fields: companyFields,
-    columns: ["name", "domain", "industry", "notes", "archived_at"],
-    keys: ["name", "domain", "industry", "notes", "archivedAt"],
+    columns: ["name", "domain", "industry", "notes", "archived_at", "custom"],
+    keys: ["name", "domain", "industry", "notes", "archivedAt", "custom"],
     select: `id, name, coalesce(domain, '') as domain, coalesce(industry, '') as industry,
-      coalesce(notes, '') as notes, archived_at as "archivedAt", version,
+      coalesce(notes, '') as notes, archived_at as "archivedAt", version, custom,
+      coalesce((select json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) order by lower(t.name))
+        from public.record_tags r join public.tags t on t.workspace_id = r.workspace_id and t.id = r.tag_id
+        where r.workspace_id = companies.workspace_id and r.subject_type = 'company' and r.subject_id = companies.id), '[]'::json) as tags,
       (select count(*)::int from public.contacts c where c.workspace_id = companies.workspace_id and c.company_id = companies.id and c.archived_at is null) as "contactCount"`,
   },
   {
@@ -86,6 +98,7 @@ const resources = [
       "notes",
       "company_id",
       "archived_at",
+      "custom",
     ],
     keys: [
       "name",
@@ -95,10 +108,14 @@ const resources = [
       "notes",
       "companyId",
       "archivedAt",
+      "custom",
     ],
     select: `id, name, coalesce(email, '') as email, coalesce(phone, '') as phone,
       coalesce(job_title, '') as "jobTitle", coalesce(notes, '') as notes,
-      company_id as "companyId", archived_at as "archivedAt", version,
+      company_id as "companyId", archived_at as "archivedAt", version, custom,
+      coalesce((select json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) order by lower(t.name))
+        from public.record_tags r join public.tags t on t.workspace_id = r.workspace_id and t.id = r.tag_id
+        where r.workspace_id = contacts.workspace_id and r.subject_type = 'contact' and r.subject_id = contacts.id), '[]'::json) as tags,
       (select c.name from public.companies c where c.workspace_id = contacts.workspace_id and c.id = contacts.company_id) as "companyName"`,
   },
 ] as const;
@@ -191,8 +208,19 @@ export function registerRelationshipRoutes(
           request.params.workspaceId,
           async (client, member) => {
             const input = createSchema.parse(request.body);
-            const values = resource.keys.map(
-              (key) => input[key as keyof typeof input],
+            const entity = subjectOfTable(resource.table);
+            const custom = await validateCustom(
+              client,
+              request.params.workspaceId,
+              await loadFieldDefs(client, request.params.workspaceId, entity),
+              input.custom,
+              {},
+              "create",
+            );
+            const values = resource.keys.map((key) =>
+              key === "custom"
+                ? JSON.stringify(custom)
+                : input[key as keyof typeof input],
             );
             const placeholders = resource.columns.map(
               (_, index) => `$${index + 4}`,
@@ -247,13 +275,32 @@ export function registerRelationshipRoutes(
           const recordId = recordIdSchema.parse(request.params.recordId);
           const input = updateSchema.parse(request.body);
           const before = (
-            await client.query<{ archived_at: Date | null }>(
-              `select archived_at from ${table} where workspace_id = $1 and id = $2 for update`,
+            await client.query<{
+              archived_at: Date | null;
+              custom: CustomValues;
+            }>(
+              `select archived_at, custom from ${table} where workspace_id = $1 and id = $2 for update`,
               [request.params.workspaceId, recordId],
             )
           ).rows[0];
-          const values = resource.keys.map(
-            (key) => input[key as keyof typeof input],
+          const entity = subjectOfTable(resource.table);
+          const defs = await loadFieldDefs(
+            client,
+            request.params.workspaceId,
+            entity,
+          );
+          const custom = await validateCustom(
+            client,
+            request.params.workspaceId,
+            defs,
+            input.custom,
+            before?.custom ?? {},
+            "update",
+          );
+          const values = resource.keys.map((key) =>
+            key === "custom"
+              ? JSON.stringify(custom)
+              : input[key as keyof typeof input],
           );
           const assignments = resource.columns.map(
             (column, index) => `${column} = $${index + 4}`,
@@ -269,6 +316,16 @@ export function registerRelationshipRoutes(
             ],
           );
           if (result.rowCount) {
+            if (before)
+              for (const change of changedFields(defs, before.custom, custom))
+                await recordActivity(
+                  client,
+                  request.params.workspaceId,
+                  member.userId,
+                  { type: entity, id: recordId },
+                  "field_changed",
+                  change,
+                );
             if (before)
               await recordArchiveChange(
                 client,

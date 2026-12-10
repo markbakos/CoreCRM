@@ -128,7 +128,7 @@ try {
     if (!ready) await delay(100);
   }
   assert.ok(ready, `Server did not start after the upgrade.\n${output}`);
-  assert.match(output, /Upgraded the database to version 2/);
+  assert.match(output, /Upgraded the database to version 3/);
 
   const upgraded = new Pool({ connectionString: urlFor(names.old) });
   const fresh2 = new Pool({ connectionString: urlFor(names.fresh) });
@@ -165,7 +165,7 @@ try {
   assert.equal(
     (await upgraded.query("select version from public.schema_version")).rows[0]
       .version,
-    2,
+    3,
   );
   await upgraded.end();
   await fresh2.end();

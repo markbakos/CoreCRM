@@ -2,7 +2,9 @@ import type { PGlite, Transaction } from "@electric-sql/pglite";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { ApiError } from "../../server/src/http-errors";
+import { registerCustomFieldRoutes } from "../../server/src/custom-fields";
 import { registerDealRoutes } from "../../server/src/deals";
+import { registerTagRoutes } from "../../server/src/tags";
 import { registerHomeRoutes } from "../../server/src/home";
 import { registerImportRoutes } from "../../server/src/imports";
 import {
@@ -70,6 +72,8 @@ export function createLocalApi(db: PGlite) {
   registerRelationshipRoutes(fastify, access);
   registerWorkspaceRoutes(fastify, access);
   registerPipelineRoutes(fastify, access);
+  registerCustomFieldRoutes(fastify, access);
+  registerTagRoutes(fastify, access);
   registerDealRoutes(fastify, access);
   registerTaskRoutes(fastify, access);
   registerTimelineRoutes(fastify, access);

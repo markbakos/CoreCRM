@@ -26,6 +26,7 @@
     "test:db:records": "node scripts/test-records.mjs",
     "test:db:deals": "node scripts/test-deals.mjs",
     "test:db:tasks": "node scripts/test-tasks.mjs",
+    "test:db:fields": "node scripts/test-fields.mjs",
     "test:db:upgrade": "node scripts/test-upgrade.mjs",
     "test:db:team": "node scripts/test-team.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",
