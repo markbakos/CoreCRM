@@ -167,6 +167,8 @@ export function deleteView(workspaceId: string, view: SavedView) {
 export type BulkAction =
   | { type: "archive" | "restore" }
   | { type: "add_tag" | "remove_tag"; tagId: string }
+  | { type: "set_owner"; ownerId: string | null }
+  | { type: "move_stage"; stageId: string }
   | { type: "set_field"; key: string; value: unknown };
 export type BulkSelection =
   { ids: string[] } | { filter?: FilterNode; q?: string; archived: Archived };

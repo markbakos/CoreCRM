@@ -55,17 +55,19 @@ const taskStates = [
 type Lookups = {
   members: readonly { userId: string; name: string }[];
   tags: readonly { id: string; name: string }[];
+  /** Related records the caller can list, by field key (for example the stages of a pipeline). */
+  refs?: Readonly<Record<string, readonly { id: string; label: string }[]>>;
 };
 
 /** Turns what the server says a list can filter by into what the filter builder edits. */
 export function toFilterFields(
   fields: readonly QueryField[],
-  { members, tags }: Lookups,
+  { members, tags, refs = {} }: Lookups,
 ): FilterField[] {
   const result: FilterField[] = [];
   for (const field of fields) {
-    // A related record is picked by id, which needs a picker the filter does not have yet.
-    if (field.type === "ref") continue;
+    // A related record is picked by id; only those the caller can list are offered.
+    if (field.type === "ref" && !refs[field.key]) continue;
     const operators = field.operators.map(operator);
     const hint =
       field.unit === "minor"
@@ -101,6 +103,13 @@ export function toFilterFields(
           ...base,
           kind: "choice",
           choices: tags.map((t) => ({ id: t.id, label: t.name })),
+        });
+        break;
+      case "ref":
+        result.push({
+          ...base,
+          kind: "choice",
+          choices: refs[field.key] ?? [],
         });
         break;
       case "taskstate":

@@ -10,15 +10,14 @@ import {
 } from "lucide-react";
 import { RequestError } from "../../shared/lib/apiRequest";
 import { Button } from "../../shared/ui/Button";
-import { DataTable } from "../../shared/ui/DataTable";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { SearchField } from "../../shared/ui/SearchField";
 import { ViewSwitcher } from "../../shared/ui/ViewSwitcher";
 import type { DealFields, DealsApi } from "./api";
 import { DealBoard } from "./DealBoard";
+import { DealsTableView } from "./DealsTableView";
 import { DealEditor, type DealEditorProps } from "./DealEditor";
 import {
-  formatMoney,
   formatTotals,
   totalsByCurrency,
   type Deal,
@@ -77,6 +76,8 @@ export function DealsWorkspace({
     if (tasksRevision > 0) reloadDeals();
   }, [tasksRevision, reloadDeals]);
   const [view, setView] = useState<"board" | "table">("board");
+  // Counts deals saved here, so the table (which loads its own rows) reloads after an edit.
+  const [savedCount, setSavedCount] = useState(0);
   // Per-stage choices the user made; stages without one follow the default (open stages shown).
   const [stageChoices, setStageChoices] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -131,8 +132,6 @@ export function DealsWorkspace({
   const visibleStages = stages.filter(isStageShown);
   const visibleIds = new Set(visibleStages.map((stage) => stage.id));
   const shown = board.deals.filter((deal) => visibleIds.has(deal.stageId));
-  const stageName = (id: string) =>
-    stages.find((stage) => stage.id === id)?.name ?? "—";
   const open = board.deals.filter(
     (deal) =>
       stages.find((stage) => stage.id === deal.stageId)?.kind === "open",
@@ -224,6 +223,7 @@ export function DealsWorkspace({
         }
       }
       board.applySaved(shown);
+      setSavedCount((count) => count + 1);
       onDealSaved?.();
       board.setNotice({ kind: "info", text: `${saved.title} saved.` });
       if (
@@ -461,7 +461,23 @@ export function DealsWorkspace({
             see the rest.
           </Notice>
         )}
-        {board.dealsState === "loading" ? (
+        {view === "table" && lookups ? (
+          <DealsTableView
+            workspaceId={workspaceId}
+            pipelineId={pipeline.id}
+            stages={stages}
+            visibleStageIds={visibleIds}
+            members={members}
+            lookups={lookups}
+            reloadLookups={reloadLookups}
+            canShareViews={settings.role !== "member"}
+            q={board.filters.q}
+            ownerId={board.filters.ownerId}
+            archived={board.filters.archived}
+            revision={tasksRevision + savedCount}
+            onOpen={openDeal}
+          />
+        ) : board.dealsState === "loading" ? (
           <StatusMessage>Loading deals…</StatusMessage>
         ) : board.dealsState === "error" ? (
           <ErrorState message={board.dealsError} onRetry={board.reloadDeals} />
@@ -496,50 +512,7 @@ export function DealsWorkspace({
               onMove={handleMove}
             />
           </>
-        ) : (
-          <DataTable
-            items={shown}
-            getId={(deal) => deal.id}
-            caption={`${shown.length} deals in ${pipeline.name}`}
-            empty={null}
-            columns={[
-              {
-                id: "deal",
-                header: "Deal",
-                render: (deal) => (
-                  <Button variant="text" onClick={() => openDeal(deal)}>
-                    {deal.title}
-                  </Button>
-                ),
-              },
-              {
-                id: "company",
-                header: "Company",
-                render: (deal) => deal.companyName ?? "—",
-              },
-              {
-                id: "stage",
-                header: "Stage",
-                render: (deal) => stageName(deal.stageId),
-              },
-              {
-                id: "value",
-                header: "Value",
-                render: (deal) => formatMoney(deal.amountMinor, deal.currency),
-              },
-              {
-                id: "next",
-                header: "Next task",
-                render: (deal) => deal.nextTask?.title ?? "No next task",
-              },
-              {
-                id: "owner",
-                header: "Owner",
-                render: (deal) => deal.ownerName ?? "Unassigned",
-              },
-            ]}
-          />
-        )}
+        ) : null}
       </section>
       {editing && (
         <DealEditor

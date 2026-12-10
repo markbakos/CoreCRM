@@ -23,12 +23,11 @@ import {
   createView,
   deleteView,
   queryRecords,
-  runBulk,
+  useBulkRun,
   toConfig,
   toFilterFields,
   updateViewConfig,
   useListLookups,
-  type BulkAction,
   type ListConfig,
   type SavedView,
   type Sort,
@@ -215,7 +214,6 @@ export function RelationshipWorkspace({
   const [isSignInNeeded, setIsSignInNeeded] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
   const [notice, setNotice] = useState("");
-  const [isBulkBusy, setIsBulkBusy] = useState(false);
   const title = resource === "companies" ? "Companies" : "Contacts";
   const noun = resource === "companies" ? "company" : "contact";
 
@@ -377,91 +375,19 @@ export function RelationshipWorkspace({
     );
   }
 
-  const inverse: Partial<Record<BulkAction["type"], BulkAction["type"]>> = {
-    archive: "restore",
-    restore: "archive",
-    add_tag: "remove_tag",
-    remove_tag: "add_tag",
-  };
-  async function handleBulk(action: BulkAction) {
-    const everything = selected.isAllMatching;
-    if (
-      everything &&
-      action.type === "archive" &&
-      !window.confirm(
-        `Archive every ${noun} that matches (${page.data?.total ?? "all"})? You can undo this for a short while.`,
-      )
-    )
-      return;
-    setIsBulkBusy(true);
-    try {
-      const result = await runBulk(
-        workspaceId,
-        entity,
-        everything
-          ? {
-              ...(filter ? { filter } : {}),
-              ...(search ? { q: search } : {}),
-              archived,
-            }
-          : { ids: [...selected.ids] },
-        action,
-      );
-      const changedIds = result.results
-        .filter((r) => r.ok && r.changed)
-        .map((r) => r.id);
-      const nameOf = (id: string) =>
-        items.find((item) => item.id === id)?.name ?? "a record";
-      const problems = result.results
-        .filter((r) => !r.ok)
-        .slice(0, 3)
-        .map((r) => `${nameOf(r.id)}: ${r.error ?? "not changed"}`)
-        .join("; ");
-      const failed = result.failed
-        ? ` ${result.failed} could not be changed (${problems}${result.failed > 3 ? "; …" : ""}).`
-        : "";
-      const undoType = inverse[action.type];
-      toast({
-        message: `Changed ${changedIds.length} of ${result.requested} ${result.requested === 1 ? noun : resource}.${failed}`,
-        durationMs: 30_000,
-        action:
-          undoType && changedIds.length
-            ? {
-                label: "Undo",
-                onAction: () => {
-                  const back = { ...action, type: undoType } as BulkAction;
-                  void runBulk(
-                    workspaceId,
-                    entity,
-                    { ids: changedIds },
-                    back,
-                  ).then(
-                    (undone) => {
-                      page.refresh();
-                      if (undone.failed)
-                        toast({
-                          message: `${undone.failed} could not be changed back.`,
-                        });
-                    },
-                    () => toast({ message: "Could not undo that change." }),
-                  );
-                },
-              }
-            : undefined,
-      });
-      setSelection({ key: selectionKey, ids: new Set(), isAllMatching: false });
-      page.refresh();
-    } catch (error) {
-      toast({
-        message:
-          error instanceof Error
-            ? error.message
-            : "That change could not be made.",
-      });
-    } finally {
-      setIsBulkBusy(false);
-    }
-  }
+  const bulk = useBulkRun({
+    workspaceId,
+    entity,
+    noun,
+    plural: resource,
+    selection: selected,
+    scope: { ...(filter ? { filter } : {}), q: search, archived },
+    total,
+    nameOf: (id) => items.find((item) => item.id === id)?.name,
+    onChanged: page.refresh,
+    onFinished: () =>
+      setSelection({ key: selectionKey, ids: new Set(), isAllMatching: false }),
+  });
 
   const conflictActions = hasConflict && editing?.version && (
     <Button onClick={() => void loadLatest()}>Load latest version</Button>
@@ -635,9 +561,9 @@ export function RelationshipWorkspace({
               fields={lookups.fields.filter((f) => !f.archivedAt)}
               members={lookups.members}
               defaultCurrency={lookups.defaultCurrency}
-              isBusy={isBulkBusy}
+              isBusy={bulk.isBusy}
               showsArchived={archived === "include"}
-              onRun={(action) => void handleBulk(action)}
+              onRun={(action) => void bulk.run(action)}
             />
           )}
         </Collection.SelectionBar>

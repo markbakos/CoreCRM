@@ -49,7 +49,7 @@ describe("shared editor primitives", () => {
       />,
     );
     expect(markup).toContain(
-      '<div class="ui-table-scroll"><table class="custom">',
+      '<div class="ui-table-scroll ui-data-table"><table class="custom">',
     );
     expect(markup).toContain("<caption>Drafts</caption>");
     expect(markup).toContain('<th scope="col">Name</th>');

@@ -2,6 +2,7 @@ export { BulkMenu } from "./BulkMenu";
 export { FilterPanel } from "./FilterPanel";
 export { ViewBar } from "./ViewBar";
 export { toFilterFields } from "./filterFields";
+export { useBulkRun } from "./useBulkRun";
 export { useListLookups } from "./useListLookups";
 export type { ListLookups } from "./useListLookups";
 export {

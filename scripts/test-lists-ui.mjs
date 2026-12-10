@@ -200,6 +200,28 @@ try {
     page.locator("button.action-card", { hasText: "Big renewal" }),
   ).toContainText("Priority: High");
 
+  // The deals table has filters, selection and bulk changes too.
+  await page.getByRole("button", { name: "Table", exact: true }).click();
+  const dealRow = page.getByRole("row", { name: /Big renewal/ });
+  await expect(dealRow).toBeVisible();
+  await dealRow.getByRole("checkbox").check();
+  await page.getByRole("button", { name: /^Change 1 deal/ }).click();
+  const bulkMenu = page.getByRole("dialog", {
+    name: "Change selected records",
+  });
+  const stageSelect = bulkMenu.getByLabel("Move to stage");
+  const stageOptions = await stageSelect.locator("option").allInnerTexts();
+  await stageSelect.selectOption({ label: stageOptions[2] });
+  await bulkMenu.getByRole("button", { name: "Move deals" }).click();
+  await expect(page.getByText(/Changed 1 of 1 deal/)).toBeVisible();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Filters" })
+      .getByRole("button", { name: "Add condition" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
   const stored = await (
     await page.request.get(`${origin}/api/workspaces/${workspaceId}/companies`)
   ).json();

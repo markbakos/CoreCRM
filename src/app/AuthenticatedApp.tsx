@@ -59,9 +59,10 @@ function SignedInWorkspace({
   const workspace =
     session.workspaces.find((item) => item.id === workspaceId) ??
     session.workspaces[0];
+  const activeWorkspaceId = workspace?.id;
   const dealsApi = useMemo(
-    () => (workspace ? createServerDealsApi(workspace.id) : null),
-    [workspace],
+    () => (activeWorkspaceId ? createServerDealsApi(activeWorkspaceId) : null),
+    [activeWorkspaceId],
   );
   const [isReauthenticating, setIsReauthenticating] = useState(false);
   const [progressRevision, setProgressRevision] = useState(0);
