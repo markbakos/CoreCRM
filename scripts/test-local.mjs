@@ -124,7 +124,7 @@ try {
     page
       .getByRole("navigation", { name: "Settings sections" })
       .getByRole("link"),
-  ).toHaveText(["General", "Pipelines"]);
+  ).toHaveText(["General", "Pipelines", "Fields"]);
 
   // Import a spreadsheet, then export it again.
   await page.getByRole("button", { name: "Account menu" }).click();
@@ -227,6 +227,92 @@ try {
   ).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // The 1.2 features run on the same routes in the browser database.
+  await page.evaluate(() => {
+    location.hash = "settings?section=fields";
+  });
+  const addField = async (name, type, choices = []) => {
+    await page
+      .getByRole("button", { name: "New field", exact: true })
+      .first()
+      .click();
+    const dialog = page.getByRole("dialog", { name: "New field" });
+    await dialog.getByLabel("Name").fill(name);
+    await dialog.getByLabel("Type").selectOption(type);
+    for (const [index, choice] of choices.entries()) {
+      if (index > 0)
+        await dialog.getByRole("button", { name: "Add choice" }).click();
+      await dialog.getByLabel(`Choice ${index + 1}`).fill(choice);
+    }
+    await dialog.getByRole("button", { name: "Add field" }).click();
+    await expect(dialog).not.toBeVisible();
+  };
+  await page.getByLabel("Fields of").selectOption("company");
+  await addField("Seats", "number");
+  await addField("Regions", "multichoice", ["EU", "US"]);
+  await page.getByRole("link", { name: "Companies", exact: true }).click();
+  const newCompany = async (name, domain, seats, region) => {
+    await page.getByRole("button", { name: "New company" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New company" });
+    await dialog.getByLabel("Company name").fill(name);
+    await dialog.getByLabel("Domain").fill(domain);
+    await dialog.getByLabel("Seats").fill(seats);
+    await dialog.getByLabel(region, { exact: true }).check();
+    return dialog;
+  };
+  let company = await newCompany("Acme", "acme.test", "10", "EU");
+  await company.getByRole("button", { name: "Save company" }).click();
+  await expect(company).not.toBeVisible();
+  company = await newCompany("Acme Ltd", "acme.test", "2", "US");
+  await expect(company.getByText("This may already exist")).toBeVisible();
+  await company.getByRole("button", { name: "Save company" }).click();
+  await expect(company).not.toBeVisible();
+
+  // A filter on a multiple-choice field and a number, then a search by part of a name.
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const panel = page.getByRole("dialog", { name: "Filters" });
+  await panel.getByRole("button", { name: "Add condition" }).click();
+  await panel.getByLabel("Field").selectOption({ label: "Regions" });
+  await panel
+    .getByRole("group", { name: "Regions value" })
+    .getByLabel("EU")
+    .check();
+  await panel.getByRole("button", { name: "Apply filters" }).click();
+  const rows = page.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Acme");
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await panel.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByLabel("Search companies").fill("cme l");
+  await expect(rows).toHaveCount(1);
+  await page.getByLabel("Search companies").fill("");
+
+  // Duplicates are found and merged, and the merge can be undone.
+  await page.getByRole("link", { name: "Duplicates", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Same website" })
+    .getByRole("button", { name: /^Merge .* into / })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /^Merge into / }).click();
+  await expect(
+    page.getByRole("heading", { name: "Recent merges" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Undo merge" }).first().click();
+  await expect(page.getByText("Merge undone.")).toBeVisible();
+
+  // A whole-workspace file can be saved for moving to a server.
+  await page.evaluate(() => {
+    location.hash = "data";
+  });
+  const workspaceFile = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download workspace file" }).click();
+  const saved = JSON.parse(
+    await readFile(await (await workspaceFile).path(), "utf8"),
+  );
+  assert.equal(saved.format, "corecrm-workspace");
+  assert.ok(saved.tables.companies.length >= 2);
+
   // Only one tab may use the data at a time.
   const second = await context.newPage();
   await second.goto(origin);
@@ -242,7 +328,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Browser-only mode passed: static hosting under a subpath, account-free setup, deals persisted across reloads, import/export, backup/erase/restore, no team features, single-tab lock, no API traffic.",
+    "Browser-only mode passed: static hosting under a subpath, account-free setup, deals persisted across reloads, import/export, custom fields, filters, search, duplicate merge with undo and the workspace file, backup/erase/restore, no team features, single-tab lock, no API traffic.",
   );
 } finally {
   await browser.close();
