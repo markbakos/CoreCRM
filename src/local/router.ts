@@ -55,20 +55,20 @@ export class LocalApp {
       handler,
     });
   }
-  get(path: string, handler: Handler) {
-    this.add("GET", path, handler);
+  get(path: string, ...rest: [Handler] | [unknown, Handler]) {
+    this.add("GET", path, rest[rest.length - 1] as Handler);
   }
-  post(path: string, handler: Handler) {
-    this.add("POST", path, handler);
+  post(path: string, ...rest: [Handler] | [unknown, Handler]) {
+    this.add("POST", path, rest[rest.length - 1] as Handler);
   }
-  put(path: string, handler: Handler) {
-    this.add("PUT", path, handler);
+  put(path: string, ...rest: [Handler] | [unknown, Handler]) {
+    this.add("PUT", path, rest[rest.length - 1] as Handler);
   }
-  patch(path: string, handler: Handler) {
-    this.add("PATCH", path, handler);
+  patch(path: string, ...rest: [Handler] | [unknown, Handler]) {
+    this.add("PATCH", path, rest[rest.length - 1] as Handler);
   }
-  delete(path: string, handler: Handler) {
-    this.add("DELETE", path, handler);
+  delete(path: string, ...rest: [Handler] | [unknown, Handler]) {
+    this.add("DELETE", path, rest[rest.length - 1] as Handler);
   }
 
   // The route modules are written against Fastify; only its registration methods are used.

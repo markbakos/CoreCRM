@@ -37,3 +37,4 @@ export function Pagination({
     </footer>
   );
 }
+export { SelectionBar } from "./SelectionBar";

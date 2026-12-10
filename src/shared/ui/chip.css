@@ -28,3 +28,7 @@
   background: var(--info-bg);
   color: var(--info-text);
 }
+
+.ui-chip + .ui-chip {
+  margin-inline-start: var(--space-1);
+}

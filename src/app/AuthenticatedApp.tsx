@@ -10,6 +10,7 @@ import {
   type Session,
 } from "../features/auth";
 import { DataPage } from "../features/data-transfer";
+import { DuplicatesPage } from "../features/duplicates";
 import { MyDayPage } from "../features/home";
 import { GettingStarted } from "../features/onboarding";
 import type { RecordRef } from "../features/tasks";
@@ -58,9 +59,10 @@ function SignedInWorkspace({
   const workspace =
     session.workspaces.find((item) => item.id === workspaceId) ??
     session.workspaces[0];
+  const activeWorkspaceId = workspace?.id;
   const dealsApi = useMemo(
-    () => (workspace ? createServerDealsApi(workspace.id) : null),
-    [workspace],
+    () => (activeWorkspaceId ? createServerDealsApi(activeWorkspaceId) : null),
+    [activeWorkspaceId],
   );
   const [isReauthenticating, setIsReauthenticating] = useState(false);
   const [progressRevision, setProgressRevision] = useState(0);
@@ -150,10 +152,16 @@ function SignedInWorkspace({
                 />
               }
             />
+          ) : page === "duplicates" ? (
+            <DuplicatesPage
+              key={`${session.user.id}:${workspace.id}`}
+              workspaceId={workspace.id}
+            />
           ) : page === "data" ? (
             <DataPage
               key={`${session.user.id}:${workspace.id}`}
               workspaceId={workspace.id}
+              canMoveWorkspace={workspace.role !== "member"}
               onImported={() => setProgressRevision((value) => value + 1)}
               storagePanel={
                 BrowserDataPanel && (
@@ -186,6 +194,7 @@ function SignedInWorkspace({
               resource={page}
               currentUserId={session.user.id}
               canEditAnyNote={workspace.role !== "member"}
+              canShareViews={workspace.role !== "member"}
               openId={
                 open?.type === (page === "companies" ? "company" : "contact")
                   ? open.id

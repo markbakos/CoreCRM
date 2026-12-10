@@ -2,7 +2,13 @@ import type { SettingsSection } from "../features/settings";
 import { isLocalMode } from "../shared/lib/appMode";
 
 export type WorkspacePage =
-  "home" | "pipeline" | "companies" | "contacts" | "settings" | "data";
+  | "home"
+  | "pipeline"
+  | "companies"
+  | "contacts"
+  | "duplicates"
+  | "settings"
+  | "data";
 
 export interface ListFilters {
   q: string;
@@ -29,6 +35,7 @@ const pages: readonly WorkspacePage[] = [
   "pipeline",
   "companies",
   "contacts",
+  "duplicates",
   "settings",
   "data",
 ];
@@ -58,8 +65,8 @@ export function parseWorkspaceRoute(
     section:
       section === "team" && !isLocalMode
         ? "team"
-        : section === "pipelines"
-          ? "pipelines"
+        : section === "pipelines" || section === "fields"
+          ? section
           : "general",
     workspaceId: params.get("workspace"),
     filters: {

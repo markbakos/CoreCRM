@@ -9,6 +9,12 @@ import {
 import { EditorTabs } from "../../shared/ui/EditorTabs";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { CompanyPicker, ContactPicker } from "../relationships";
+import {
+  RecordExtras,
+  activeValues,
+  type CustomValues,
+  type EditorLookups,
+} from "../fields";
 import type { DealFields } from "./api";
 import { CurrencySelect } from "../../shared/ui/CurrencySelect";
 import {
@@ -36,10 +42,13 @@ type Draft = {
   closeReason: string;
   notes: string;
   archived: boolean;
+  custom: CustomValues;
+  tagIds: string[];
 };
 
 export type DealEditorProps = {
   workspaceId: string;
+  lookups: EditorLookups;
   deal: Deal | null;
   initial: { stageId: string; currency: string; ownerId: string };
   stages: readonly Stage[];
@@ -50,7 +59,11 @@ export type DealEditorProps = {
   /** Tasks and timeline of an existing record, shown beside the details. */
   activity?: ReactNode;
   onSave: (
-    fields: DealFields & { stageId: string; archived: boolean },
+    fields: DealFields & {
+      stageId: string;
+      archived: boolean;
+      tagIds: string[];
+    },
   ) => Promise<boolean>;
   onClose: () => void;
 };
@@ -74,11 +87,14 @@ function toDraft(
     closeReason: deal?.closeReason ?? "",
     notes: deal?.notes ?? "",
     archived: !!deal?.archivedAt,
+    custom: deal?.custom ?? {},
+    tagIds: deal?.tags.map((tag) => tag.id) ?? [],
   };
 }
 
 export function DealEditor({
   workspaceId,
+  lookups,
   deal,
   initial,
   stages,
@@ -136,6 +152,12 @@ export function DealEditor({
                       notes: draft.notes,
                       stageId: draft.stageId,
                       archived: draft.archived,
+                      custom: activeValues(
+                        lookups.fields,
+                        draft.custom,
+                        deal?.custom,
+                      ),
+                      tagIds: draft.tagIds,
                     }),
                   );
                   if (saved) onClose();
@@ -334,6 +356,15 @@ export function DealEditor({
                       <Notice variant="warning">{linkNotice}</Notice>
                     )}
                   </FormSection>
+                  <RecordExtras
+                    workspaceId={workspaceId}
+                    lookups={lookups}
+                    custom={draft.custom}
+                    tagIds={draft.tagIds}
+                    disabled={isPending}
+                    onCustomChange={(custom) => setDraft({ ...draft, custom })}
+                    onTagIdsChange={(tagIds) => setDraft({ ...draft, tagIds })}
+                  />
                   <FormSection heading="Notes">
                     <textarea
                       disabled={isPending}

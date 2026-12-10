@@ -7,10 +7,13 @@ import { formatMoney, type Deal } from "./model";
 
 export function DealCard({
   deal,
+  details = [],
   onOpen,
   children,
 }: {
   deal: Deal;
+  /** Short lines from the pinned custom fields. */
+  details?: readonly string[];
   onOpen: (deal: Deal) => void;
   children?: ReactNode;
 }) {
@@ -29,6 +32,11 @@ export function DealCard({
         <ActionCard.Value>
           {formatMoney(deal.amountMinor, deal.currency)}
         </ActionCard.Value>
+        {details.map((line) => (
+          <ActionCard.Metadata key={line}>
+            <span>{line}</span>
+          </ActionCard.Metadata>
+        ))}
         <ActionCard.Metadata className={!deal.nextTask ? "missing" : ""}>
           {deal.nextTask ? (
             <Clock3 size={13} aria-hidden="true" />

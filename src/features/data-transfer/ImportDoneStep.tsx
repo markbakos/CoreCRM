@@ -22,12 +22,13 @@ export function ImportDoneStep({
   report,
   onRestart,
 }: ImportDoneStepProps) {
-  const leftOut = report.duplicate + report.invalid;
+  const leftOut = report.duplicate + report.invalid + report.missing;
   return (
     <Stack as="section" aria-labelledby="import-title">
       <h2 id="import-title">Import finished</h2>
       <p role="status">
         Added {report.created} {kindLabel[kind]}
+        {report.updated ? ` and updated ${report.updated}` : ""}
         {report.companiesCreated
           ? ` and ${report.companiesCreated} new companies`
           : ""}

@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   Building2,
   Columns3,
+  GitMerge,
   Layers2,
   LogOut,
   Settings as SettingsIcon,
@@ -105,6 +106,9 @@ export function WorkspaceSidebar({
         </NavLink>
         <NavLink page="contacts" icon={<Users size={18} />} {...link}>
           Contacts
+        </NavLink>
+        <NavLink page="duplicates" icon={<GitMerge size={18} />} {...link}>
+          Duplicates
         </NavLink>
       </nav>
       <div className="sidebar-bottom">

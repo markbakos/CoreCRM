@@ -5,12 +5,15 @@ import { saveFile } from "../../shared/lib/saveFile";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { fetchExport } from "./api";
 import { ImportWizard } from "./ImportWizard";
+import { WorkspaceTransfer } from "./WorkspaceTransfer";
 import { Hint, Notice } from "../../shared/ui/Notice";
 import { Actions, Section, Stack } from "../../shared/ui/Stack";
 import { Surface } from "../../shared/ui/Surface";
 
 type DataPageProps = {
   workspaceId: string;
+  /** Saving and loading a whole workspace is for owners and admins. */
+  canMoveWorkspace: boolean;
   onImported: () => void;
   // Extra controls for where the data lives, e.g. backup of browser storage.
   storagePanel?: ReactNode;
@@ -18,6 +21,7 @@ type DataPageProps = {
 
 export function DataPage({
   workspaceId,
+  canMoveWorkspace,
   onImported,
   storagePanel,
 }: DataPageProps) {
@@ -58,6 +62,12 @@ export function DataPage({
               </Button>
             </Actions>
           </Section>
+          {canMoveWorkspace && (
+            <WorkspaceTransfer
+              workspaceId={workspaceId}
+              onImported={onImported}
+            />
+          )}
           {storagePanel}
         </Stack>
       </Surface>

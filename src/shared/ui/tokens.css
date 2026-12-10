@@ -47,6 +47,7 @@
   --shadow-md: 0 6px 20px #2429311a;
   --shadow-lg: -6px 0 30px #22222214;
   --z-sticky: 2;
+  --table-max-height: 75dvh;
   --z-popover: 10;
 
   /* Motion */

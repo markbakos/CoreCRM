@@ -3,17 +3,9 @@ export const kindLabel = {
   companies: "companies",
   contacts: "contacts",
 } as const;
-type FieldKey =
-  | "name"
-  | "email"
-  | "phone"
-  | "jobTitle"
-  | "company"
-  | "domain"
-  | "industry"
-  | "notes";
+type FieldKey = string;
 
-type FieldSpec = {
+export type FieldSpec = {
   key: FieldKey;
   label: string;
   required?: boolean;
@@ -85,6 +77,34 @@ export const fieldSpecs: Record<ImportKind, FieldSpec[]> = {
       aliases: ["jobtitle", "title", "role", "position"],
     },
     {
+      key: "email2",
+      label: "Second email",
+      aliases: [
+        "email2",
+        "secondemail",
+        "secondaryemail",
+        "otheremail",
+        "personalemail",
+        "homeemail",
+      ],
+    },
+    {
+      key: "email3",
+      label: "Third email",
+      aliases: ["email3", "thirdemail"],
+    },
+    {
+      key: "phone2",
+      label: "Second phone",
+      aliases: [
+        "phone2",
+        "secondphone",
+        "otherphone",
+        "secondaryphone",
+        "homephone",
+      ],
+    },
+    {
       key: "company",
       label: "Company",
       aliases: [
@@ -111,10 +131,11 @@ const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 export function autoMap(
   kind: ImportKind,
   header: readonly string[],
+  extra: readonly FieldSpec[] = [],
 ): Record<string, number | null> {
   const used = new Set<number>();
   const result: Record<string, number | null> = {};
-  for (const spec of fieldSpecs[kind]) {
+  for (const spec of [...fieldSpecs[kind], ...extra]) {
     const index = header.findIndex(
       (title, position) =>
         !used.has(position) && spec.aliases.includes(squash(title)),
@@ -125,7 +146,23 @@ export function autoMap(
   return result;
 }
 
-export type ImportRow = { readonly [field: string]: string | undefined };
+export type ImportRow = {
+  readonly [field: string]:
+    string | readonly string[] | Record<string, string> | undefined;
+};
+
+/** What a workspace's custom fields add to the columns that can be matched. */
+export function customSpecs(
+  fields: readonly { key: string; label: string; archivedAt: string | null }[],
+): FieldSpec[] {
+  return fields
+    .filter((field) => !field.archivedAt)
+    .map((field) => ({
+      key: `custom.${field.key}`,
+      label: field.label,
+      aliases: [squash(field.label), squash(field.key)],
+    }));
+}
 
 // Turns the file rows into the shape the server expects, using the chosen mapping.
 export function applyMapping(
@@ -137,6 +174,13 @@ export function applyMapping(
     const index = mapping[key];
     return index === null || index === undefined ? "" : (row[index] ?? "");
   };
+  // Custom columns travel as text, keyed by field; the server reads each by the field's type.
+  const custom = (row: readonly string[]) =>
+    Object.fromEntries(
+      Object.keys(mapping)
+        .filter((key) => key.startsWith("custom."))
+        .map((key) => [key.slice("custom.".length), cell(row, key)]),
+    );
   return rows.map((row) =>
     kind === "companies"
       ? {
@@ -144,6 +188,7 @@ export function applyMapping(
           domain: cell(row, "domain"),
           industry: cell(row, "industry"),
           notes: cell(row, "notes"),
+          custom: custom(row),
         }
       : {
           name: cell(row, "name"),
@@ -152,6 +197,9 @@ export function applyMapping(
           jobTitle: cell(row, "jobTitle"),
           notes: cell(row, "notes"),
           companyName: cell(row, "company"),
+          emails: [cell(row, "email2"), cell(row, "email3")].filter(Boolean),
+          phones: [cell(row, "phone2")].filter(Boolean),
+          custom: custom(row),
         },
   );
 }

@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
@@ -123,9 +124,19 @@ export async function startHarness({
       );
       return id;
     }
+    // POSTs JSON to a workspace route as the signed-in page and returns the parsed body.
+    const post = async (page, path, data, id = workspaceId) => {
+      const response = await page.request.post(
+        `${origin}/api/workspaces/${id}/${path}`,
+        { data, headers: { origin } },
+      );
+      assert.ok(response.ok(), `${response.status()} ${await response.text()}`);
+      return response.json();
+    };
     return {
       admin,
       origin,
+      post,
       password,
       workspaceId,
       ownerId,

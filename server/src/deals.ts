@@ -8,9 +8,17 @@ import {
   recordActivity,
   recordArchiveChange,
 } from "./activities.js";
+import {
+  changedFields,
+  customInputSchema,
+  loadFieldDefs,
+  validateCustom,
+  type CustomValues,
+} from "./custom-values.js";
 import { ApiError } from "./http-errors.js";
 import { taskBucket } from "./tasks.js";
 import type { WorkspaceAccess } from "./roles.js";
+import { escapeLike } from "./filters.js";
 
 const maxListed = 1000;
 const closeFields = {
@@ -24,6 +32,7 @@ const dealFields = {
   ownerId: z.string().min(1).max(100).nullable(),
   amountMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
   notes: z.string().max(5000),
+  custom: customInputSchema.optional(),
 };
 const createSchema = z.strictObject({
   ...dealFields,
@@ -51,19 +60,22 @@ const listSchema = z.strictObject({
   archived: z.enum(["exclude", "include"]).default("exclude"),
 });
 
-const dealSelect = `d.id, d.title, d.company_id as "companyId", c.name as "companyName",
+export const dealSelect = `d.id, d.title, d.company_id as "companyId", c.name as "companyName",
   d.contact_id as "contactId", ct.name as "contactName", d.owner_id as "ownerId",
   u.name as "ownerName", d.pipeline_id as "pipelineId", d.stage_id as "stageId",
   d.position, d.amount_minor::float8 as "amountMinor", d.currency,
   d.expected_close_on::text as "expectedCloseOn", d.close_reason as "closeReason",
-  d.notes, d.archived_at as "archivedAt", d.version,
+  d.notes, d.archived_at as "archivedAt", d.version, d.custom,
+  coalesce((select json_agg(json_build_object('id', tg.id, 'name', tg.name, 'color', tg.color) order by lower(tg.name))
+    from public.record_tags r join public.tags tg on tg.workspace_id = r.workspace_id and tg.id = r.tag_id
+    where r.workspace_id = d.workspace_id and r.subject_type = 'deal' and r.subject_id = d.id), '[]'::json) as tags,
   (select json_build_object('id', t.id, 'title', t.title, 'dueOn', t.due_on::text,
             'dueTime', to_char(t.due_time, 'HH24:MI'), 'bucket', ${taskBucket("t", "w")})
      from public.tasks t join public.workspaces w on w.id = t.workspace_id
      where t.workspace_id = d.workspace_id and t.deal_id = d.id
        and t.completed_at is null and t.archived_at is null
      order by t.due_on nulls last, t.due_time nulls last, t.created_at, t.id limit 1) as "nextTask"`;
-const dealFrom = `public.deals d
+export const dealFrom = `public.deals d
   left join public.companies c on c.workspace_id = d.workspace_id and c.id = d.company_id
   left join public.contacts ct on ct.workspace_id = d.workspace_id and ct.id = d.contact_id
   left join public.auth_users u on u.id = d.owner_id`;
@@ -90,7 +102,7 @@ export function registerDealRoutes(
       access(request, request.params.workspaceId, async (client) => {
         const filters = listSchema.parse(request.query);
         const search = filters.q
-          ? `%${filters.q.replace(/[\\%_]/g, "\\$&").toLowerCase()}%`
+          ? `%${escapeLike(filters.q.toLowerCase())}%`
           : null;
         const result = await client.query(
           `select ${dealSelect} from ${dealFrom}
@@ -141,6 +153,14 @@ export function registerDealRoutes(
           );
           if (!stage.rowCount)
             throw new ApiError(400, "VALIDATION", "Choose a valid stage.");
+          const custom = await validateCustom(
+            client,
+            workspaceId,
+            await loadFieldDefs(client, workspaceId, "deal"),
+            input.custom,
+            {},
+            "create",
+          );
           const creationHash = createHash("sha256")
             .update(
               JSON.stringify([
@@ -154,17 +174,18 @@ export function registerDealRoutes(
                 input.expectedCloseOn,
                 input.closeReason,
                 input.notes,
+                custom,
               ]),
             )
             .digest("hex");
           const inserted = await client.query<{ id: string }>(
             `insert into public.deals (workspace_id, creation_key, creation_hash, pipeline_id, stage_id,
-             position, company_id, contact_id, owner_id, title, amount_minor, currency, expected_close_on, close_reason, notes)
+             position, company_id, contact_id, owner_id, title, amount_minor, currency, expected_close_on, close_reason, notes, custom)
            select $1, $2, $3, s.pipeline_id, s.id,
              coalesce((select max(x.position) + 1 from public.deals x
                        where x.workspace_id = $1 and x.stage_id = s.id), 0),
              $4, $5, $6, $7, $8,
-             coalesce($9, (select default_currency from public.workspaces where id = $1)), $10, $11, $12
+             coalesce($9, (select default_currency from public.workspaces where id = $1)), $10, $11, $12, $14
            from public.pipeline_stages s where s.workspace_id = $1 and s.id = $13
            on conflict (workspace_id, creation_key) do nothing returning id`,
             [
@@ -181,6 +202,7 @@ export function registerDealRoutes(
               input.closeReason,
               input.notes,
               input.stageId,
+              JSON.stringify(custom),
             ],
           );
           let id = inserted.rows[0]?.id;
@@ -224,16 +246,26 @@ export function registerDealRoutes(
           amount_minor: string | null;
           currency: string;
           archived_at: Date | null;
+          custom: CustomValues;
         }>(
-          `select owner_id, amount_minor, currency, archived_at from public.deals
+          `select owner_id, amount_minor, currency, archived_at, custom from public.deals
            where workspace_id = $1 and id = $2 for update`,
           [workspaceId, dealId],
         )
       ).rows[0];
+      const defs = await loadFieldDefs(client, workspaceId, "deal");
+      const custom = await validateCustom(
+        client,
+        workspaceId,
+        defs,
+        input.custom,
+        before?.custom ?? {},
+        "update",
+      );
       const result = await client.query(
         `update public.deals set title = $4, company_id = $5, contact_id = $6, owner_id = $7,
            amount_minor = $8, currency = $9, expected_close_on = $10, close_reason = $11,
-           notes = $12, archived_at = $13
+           notes = $12, archived_at = $13, custom = $14
          where workspace_id = $1 and id = $2 and version = $3 returning id`,
         [
           workspaceId,
@@ -249,10 +281,20 @@ export function registerDealRoutes(
           input.closeReason,
           input.notes,
           input.archivedAt,
+          JSON.stringify(custom),
         ],
       );
       if (result.rowCount && before) {
         const subject = { type: "deal", id: dealId } as const;
+        for (const change of changedFields(defs, before.custom, custom))
+          await recordActivity(
+            client,
+            workspaceId,
+            member.userId,
+            subject,
+            "field_changed",
+            change,
+          );
         await recordArchiveChange(
           client,
           workspaceId,

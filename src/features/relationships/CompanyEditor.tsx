@@ -9,10 +9,13 @@ import {
 import { EditorTabs } from "../../shared/ui/EditorTabs";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { companySchema, type Company } from "./model";
-import { Hint, Notice } from "../../shared/ui/Notice";
+import { Hint } from "../../shared/ui/Notice";
+import { DuplicateNotice } from "../duplicates";
+import { RecordExtras, activeValues, type EditorLookups } from "../fields";
 type CompanyEditorProps = {
+  workspaceId: string;
+  lookups: EditorLookups;
   company: Company;
-  companies: readonly Company[];
   relatedContacts: number;
   relatedDeals: number;
   error: string | null;
@@ -24,8 +27,9 @@ type CompanyEditorProps = {
   onClose: () => void;
 };
 export function CompanyEditor({
+  workspaceId,
+  lookups,
   company,
-  companies,
   relatedContacts,
   relatedDeals,
   error,
@@ -41,14 +45,6 @@ export function CompanyEditor({
   const domainHintId = useId();
   const isDirty = JSON.stringify(draft) !== JSON.stringify(company);
   const isArchiveChangePending = draft.archivedAt !== company.archivedAt;
-  const duplicate =
-    draft.domain &&
-    companies.some(
-      (item) =>
-        item.id !== draft.id &&
-        item.domain.toLocaleLowerCase() ===
-          draft.domain.trim().toLocaleLowerCase(),
-    );
   return (
     <EditorDialog
       title={company.name || "New company"}
@@ -67,7 +63,14 @@ export function CompanyEditor({
               <form
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  const parsed = companySchema.safeParse(draft);
+                  const parsed = companySchema.safeParse({
+                    ...draft,
+                    custom: activeValues(
+                      lookups.fields,
+                      draft.custom,
+                      company.custom,
+                    ),
+                  });
                   if (!parsed.success) {
                     setValidation(
                       parsed.error.issues[0]?.message ?? "Check the fields.",
@@ -121,13 +124,25 @@ export function CompanyEditor({
                         />
                       </FormField>
                     </FormPair>
-                    {duplicate && (
-                      <Notice variant="warning">
-                        Another company uses this domain. Check for a duplicate
-                        before saving.
-                      </Notice>
-                    )}
+                    <DuplicateNotice
+                      workspaceId={workspaceId}
+                      probe={{
+                        entity: "company",
+                        name: draft.name.trim(),
+                        domain: draft.domain.trim(),
+                        excludeId: company.id,
+                      }}
+                    />
                   </FormSection>
+                  <RecordExtras
+                    workspaceId={workspaceId}
+                    lookups={lookups}
+                    custom={draft.custom}
+                    tagIds={draft.tagIds}
+                    disabled={isPending}
+                    onCustomChange={(custom) => setDraft({ ...draft, custom })}
+                    onTagIdsChange={(tagIds) => setDraft({ ...draft, tagIds })}
+                  />
                   <FormSection heading="Relationships">
                     <Hint>
                       {relatedContacts} linked{" "}

@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { apiRequest } from "../../shared/lib/apiRequest";
+import { setRecordTags, type Tag } from "../fields";
 import {
   companySchema,
   contactSchema,
+  recordExtras,
   type Company,
   type Contact,
 } from "./model";
@@ -11,12 +13,14 @@ const timestamp = z.iso
   .datetime({ offset: true })
   .transform((value) => new Date(value).toISOString())
   .nullable();
-const companyRecordSchema = companySchema.extend({
+export const companyRecordSchema = companySchema.omit({ tagIds: true }).extend({
+  ...recordExtras,
   archivedAt: timestamp,
   version: z.number().int().positive(),
   contactCount: z.number().int().nonnegative(),
 });
-const contactRecordSchema = contactSchema.extend({
+export const contactRecordSchema = contactSchema.omit({ tagIds: true }).extend({
+  ...recordExtras,
   archivedAt: timestamp,
   version: z.number().int().positive(),
   companyName: z.string().nullable(),
@@ -99,13 +103,34 @@ export function getContact(
     { signal },
   );
 }
-export function saveCompany(
+// Tags are their own resource: save them after the record when they changed.
+async function syncTags(
+  workspaceId: string,
+  type: "company" | "contact",
+  id: string,
+  wanted: readonly string[],
+  current: readonly Tag[],
+) {
+  const same =
+    wanted.length === current.length &&
+    wanted.every((tagId) => current.some((tag) => tag.id === tagId));
+  if (same) return undefined;
+  try {
+    await setRecordTags(workspaceId, type, id, [...wanted]);
+    return undefined;
+  } catch (error) {
+    // The record itself is saved; report the tags instead of failing the whole save.
+    return error instanceof Error ? error.message : "Could not save the tags.";
+  }
+}
+
+export async function saveCompany(
   workspaceId: string,
   company: Company,
   version?: number,
 ) {
-  const fields = companySchema.omit({ id: true }).parse(company);
-  return apiRequest(
+  const { tagIds, ...fields } = companySchema.omit({ id: true }).parse(company);
+  const saved = await apiRequest(
     `/api/workspaces/${workspaceId}/companies${version ? `/${company.id}` : ""}`,
     companyRecordSchema,
     {
@@ -114,16 +139,25 @@ export function saveCompany(
         ...fields,
         ...(version ? { expectedVersion: version } : { requestId: company.id }),
       },
+      trustServerMessage: "validation",
     },
   );
+  const tagError = await syncTags(
+    workspaceId,
+    "company",
+    saved.id,
+    tagIds,
+    saved.tags,
+  );
+  return { ...saved, tagError };
 }
-export function saveContact(
+export async function saveContact(
   workspaceId: string,
   contact: Contact,
   version?: number,
 ) {
-  const fields = contactSchema.omit({ id: true }).parse(contact);
-  return apiRequest(
+  const { tagIds, ...fields } = contactSchema.omit({ id: true }).parse(contact);
+  const saved = await apiRequest(
     `/api/workspaces/${workspaceId}/contacts${version ? `/${contact.id}` : ""}`,
     contactRecordSchema,
     {
@@ -132,6 +166,15 @@ export function saveContact(
         ...fields,
         ...(version ? { expectedVersion: version } : { requestId: contact.id }),
       },
+      trustServerMessage: "validation",
     },
   );
+  const tagError = await syncTags(
+    workspaceId,
+    "contact",
+    saved.id,
+    tagIds,
+    saved.tags,
+  );
+  return { ...saved, tagError };
 }

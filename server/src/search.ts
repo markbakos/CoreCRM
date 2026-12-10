@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { WorkspaceAccess } from "./roles.js";
+import { escapeLike } from "./filters.js";
 
 const perType = 5;
 const querySchema = z.strictObject({ q: z.string().trim().min(1).max(100) });
@@ -26,7 +27,7 @@ export function registerSearchRoutes(
       access(request, request.params.workspaceId, async (client) => {
         const { q } = querySchema.parse(request.query);
         const needle = q.toLowerCase();
-        const escaped = needle.replace(/[\\%_]/g, "\\$&");
+        const escaped = escapeLike(needle);
         const params = [
           request.params.workspaceId,
           `%${escaped}%`,
@@ -49,7 +50,9 @@ export function registerSearchRoutes(
              concat_ws(' · ', nullif(job_title, ''), email) as subtitle,
              null::text as "recordType", null::uuid as "recordId"
            from public.contacts where workspace_id = $1 and archived_at is null
-             and (lower(name) like $2 escape '\\' or lower(email) like $2 escape '\\')
+             and (lower(name) like $2 escape '\\' or lower(email) like $2 escape '\\'
+               or exists (select 1 from public.contact_methods m where m.workspace_id = contacts.workspace_id
+                 and m.contact_id = contacts.id and lower(m.value) like $2 escape '\\'))
            ${rank("lower(name)")}`,
         );
         const deals = await run(

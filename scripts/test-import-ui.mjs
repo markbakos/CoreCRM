@@ -111,6 +111,43 @@ try {
     page.getByRole("button", { name: /^Import 0 contacts/ }),
   ).toBeDisabled();
 
+  // Update mode matches on email, reads a custom column and keeps a second email.
+  await admin.query(
+    `insert into public.custom_fields (workspace_id, entity, key, label, type, options, position)
+     select workspace_id, 'contact', 'level', 'Level', 'choice', '{"choices":[{"id":"gold","label":"Gold"}]}', 0
+     from public.workspace_members limit 1`,
+  );
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
+  await page
+    .getByRole("button", { name: "Import another file" })
+    .click()
+    .catch(() => {});
+  await page.reload();
+  const update =
+    "Name,E-mail,Second email,Level\r\n" +
+    "Ann Lee,ann@acme.test,ann@home.test,Gold\r\n" +
+    "Nobody,nobody@x.test,,\r\n";
+  await choose("update.csv", update);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("Column for Second email")).toHaveValue("2");
+  await expect(page.getByLabel("Column for Level")).toHaveValue("3");
+  await page.getByRole("button", { name: "Check the file" }).click();
+  await page.getByText("Update records I already have").click();
+  await expect(page.getByRole("status").first()).toContainText(
+    "0 to add, 1 to update, 1 not found",
+  );
+  await page.getByRole("button", { name: "Import: add 0, update 1" }).click();
+  await expect(page.getByRole("status")).toContainText("updated 1");
+  const ann = (
+    await admin.query(
+      `select c.custom, (select string_agg(value, ',') from public.contact_methods m where m.contact_id = c.id) as methods
+       from public.contacts c where c.email = 'ann@acme.test'`,
+    )
+  ).rows[0];
+  assert.equal(ann.custom.level, "gold");
+  assert.equal(ann.methods, "ann@home.test");
+
   // The imported people show up, and the checklist knows.
   await page.getByRole("link", { name: "Contacts", exact: true }).click();
   await expect(page.getByText("Ann Lee")).toBeVisible();

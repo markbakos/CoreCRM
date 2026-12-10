@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { customValuesSchema, tagSchema } from "../fields";
 import { formatMoney, minorDigits } from "../../shared/lib/money";
 
 export { formatMoney };
@@ -47,6 +48,8 @@ export const dealSchema = z.object({
   // The earliest unfinished task of the deal; null when nobody has planned a next step.
   nextTask: nextTaskSchema.nullable(),
   notes: z.string(),
+  custom: customValuesSchema,
+  tags: z.array(tagSchema),
   archivedAt: timestamp,
   version: z.number().int().positive(),
 });

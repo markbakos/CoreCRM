@@ -11,7 +11,7 @@ export function buildProblemReport(
 ) {
   const lines = [[...header, "Problem"].map(cell).join(",")];
   for (const item of report.rows) {
-    if (item.status === "create") continue;
+    if (!("reason" in item)) continue;
     const source = rows[item.index] ?? [];
     lines.push(
       [...header.map((_, index) => source[index] ?? ""), item.reason]

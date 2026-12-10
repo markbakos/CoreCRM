@@ -2,7 +2,13 @@ import type { PGlite, Transaction } from "@electric-sql/pglite";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { ApiError } from "../../server/src/http-errors";
+import { registerCustomFieldRoutes } from "../../server/src/custom-fields";
+import { registerBulkRoutes } from "../../server/src/bulk";
 import { registerDealRoutes } from "../../server/src/deals";
+import { registerDuplicateRoutes } from "../../server/src/duplicates";
+import { registerQueryRoutes } from "../../server/src/query";
+import { registerTagRoutes } from "../../server/src/tags";
+import { registerViewRoutes } from "../../server/src/views";
 import { registerHomeRoutes } from "../../server/src/home";
 import { registerImportRoutes } from "../../server/src/imports";
 import {
@@ -16,6 +22,7 @@ import { registerTaskRoutes } from "../../server/src/tasks";
 import { registerTimelineRoutes } from "../../server/src/timeline";
 import type { WorkspaceAccess, WorkspaceRole } from "../../server/src/roles";
 import { registerWorkspaceRoutes } from "../../server/src/workspace-settings";
+import { registerWorkspaceTransferRoutes } from "../../server/src/workspace-transfer";
 import { currencyCode } from "../../server/src/currency";
 import { LocalApp } from "./router";
 
@@ -70,6 +77,13 @@ export function createLocalApi(db: PGlite) {
   registerRelationshipRoutes(fastify, access);
   registerWorkspaceRoutes(fastify, access);
   registerPipelineRoutes(fastify, access);
+  registerCustomFieldRoutes(fastify, access);
+  registerTagRoutes(fastify, access);
+  registerQueryRoutes(fastify, access);
+  registerDuplicateRoutes(fastify, access);
+  registerBulkRoutes(fastify, access);
+  registerWorkspaceTransferRoutes(fastify, access);
+  registerViewRoutes(fastify, access);
   registerDealRoutes(fastify, access);
   registerTaskRoutes(fastify, access);
   registerTimelineRoutes(fastify, access);

@@ -21,6 +21,8 @@ type DealBoardProps = {
   onMove: (move: DealMove, stageName: string) => boolean;
   onOpen: (deal: Deal) => void;
   onCreate: (stageId: string) => void;
+  /** Short lines shown on each card, such as the values of pinned fields. */
+  cardDetails?: (deal: Deal) => readonly string[];
 };
 
 export function DealBoard({
@@ -30,6 +32,7 @@ export function DealBoard({
   onOpen,
   onCreate,
   onMove,
+  cardDetails,
 }: DealBoardProps) {
   const groups = stages.map((stage) => ({
     id: stage.id,
@@ -40,7 +43,13 @@ export function DealBoard({
       groups={groups}
       renderOverlay={(id) => {
         const deal = deals.find((item) => item.id === id);
-        return deal ? <DealCard deal={deal} onOpen={() => {}} /> : null;
+        return deal ? (
+          <DealCard
+            deal={deal}
+            details={cardDetails?.(deal)}
+            onOpen={() => {}}
+          />
+        ) : null;
       }}
       onMove={({ itemId, groupId, beforeId }) => {
         const stage = stages.find((item) => item.id === groupId);
@@ -81,7 +90,11 @@ export function DealBoard({
                     label={deal.title}
                   >
                     {({ handleRef }) => (
-                      <DealCard deal={deal} onOpen={onOpen}>
+                      <DealCard
+                        deal={deal}
+                        details={cardDetails?.(deal)}
+                        onOpen={onOpen}
+                      >
                         <DealMoveMenu
                           deal={deal}
                           deals={deals}

@@ -18,7 +18,25 @@ export function useLoad<T>(
   load: (signal: AbortSignal) => Promise<T>,
   { isEnabled = true }: { isEnabled?: boolean } = {},
 ) {
-  const [state, setState] = useState<Loadable<T>>({ status: "loading" });
+  // Remember which loader produced the state, so a new loader never shows the old one's data.
+  const [result, setResult] = useState<{
+    source: typeof load;
+    state: Loadable<T>;
+  }>({ source: load, state: { status: "loading" } });
+  const state: Loadable<T> =
+    result.source === load ? result.state : { status: "loading" };
+  const setState = (
+    update: Loadable<T> | ((current: Loadable<T>) => Loadable<T>),
+  ) =>
+    setResult((previous) => ({
+      source: load,
+      state:
+        typeof update === "function"
+          ? update(
+              previous.source === load ? previous.state : { status: "loading" },
+            )
+          : update,
+    }));
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {

@@ -22,6 +22,8 @@ export type DealFields = {
   expectedCloseOn: string | null;
   closeReason: string | null;
   notes: string;
+  /** Values of custom fields; leave out to keep what is stored. */
+  custom?: Record<string, unknown>;
 };
 type NewDeal = DealFields & { stageId: string; requestId: string };
 type DealUpdate = DealFields & {

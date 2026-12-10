@@ -8,31 +8,34 @@ import {
 } from "../../shared/ui/EditorDialog";
 import { EditorTabs } from "../../shared/ui/EditorTabs";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
-import { contactSchema, type Contact, type Company } from "./model";
-import { Hint, Notice } from "../../shared/ui/Notice";
+import { contactSchema, type Contact } from "./model";
+import { Hint } from "../../shared/ui/Notice";
+import { DuplicateNotice } from "../duplicates";
+import { RecordExtras, activeValues, type EditorLookups } from "../fields";
+import { MethodsField } from "./MethodsField";
 type CompanyFieldProps = {
   value: string | null;
   onChange: (value: string | null) => void;
   disabled: boolean;
 };
 type ContactEditorProps = {
+  workspaceId: string;
+  lookups: EditorLookups;
   contact: Contact;
-  contacts: readonly Contact[];
-  companies: readonly Company[];
   relatedDeals: number;
   error: string | null;
   children?: ReactNode;
   footerActions?: ReactNode;
   /** Tasks and timeline of an existing record, shown beside the details. */
   activity?: ReactNode;
-  renderCompanyField?: (props: CompanyFieldProps) => ReactNode;
+  renderCompanyField: (props: CompanyFieldProps) => ReactNode;
   onSave: (contact: Contact) => boolean | Promise<boolean>;
   onClose: () => void;
 };
 export function ContactEditor({
+  workspaceId,
+  lookups,
   contact,
-  contacts,
-  companies,
   relatedDeals,
   error,
   onSave,
@@ -48,14 +51,6 @@ export function ContactEditor({
   const companyHintId = useId();
   const isDirty = JSON.stringify(draft) !== JSON.stringify(contact);
   const isArchiveChangePending = draft.archivedAt !== contact.archivedAt;
-  const duplicate =
-    draft.email &&
-    contacts.some(
-      (item) =>
-        item.id !== draft.id &&
-        item.email.toLocaleLowerCase() ===
-          draft.email.trim().toLocaleLowerCase(),
-    );
   return (
     <EditorDialog
       title={contact.name || "New contact"}
@@ -74,7 +69,17 @@ export function ContactEditor({
               <form
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  const parsed = contactSchema.safeParse(draft);
+                  const parsed = contactSchema.safeParse({
+                    ...draft,
+                    methods: draft.methods.filter((method) =>
+                      method.value.trim(),
+                    ),
+                    custom: activeValues(
+                      lookups.fields,
+                      draft.custom,
+                      contact.custom,
+                    ),
+                  });
                   if (!parsed.success) {
                     setValidation(
                       parsed.error.issues[0]?.message ?? "Check the fields.",
@@ -111,12 +116,23 @@ export function ContactEditor({
                         }
                       />
                     </FormField>
-                    {duplicate && (
-                      <Notice variant="warning">
-                        Another contact uses this email. Check for a duplicate
-                        before saving.
-                      </Notice>
-                    )}
+                    <DuplicateNotice
+                      workspaceId={workspaceId}
+                      probe={{
+                        entity: "contact",
+                        name: draft.name.trim(),
+                        email: draft.email.trim(),
+                        phone: draft.phone.trim(),
+                        emails: draft.methods
+                          .filter((m) => m.kind === "email" && m.value.trim())
+                          .map((m) => m.value.trim()),
+                        phones: draft.methods
+                          .filter((m) => m.kind === "phone" && m.value.trim())
+                          .map((m) => m.value.trim()),
+                        companyId: draft.companyId,
+                        excludeId: contact.id,
+                      }}
+                    />
                     <FormPair>
                       <FormField label="Phone">
                         <input
@@ -145,45 +161,29 @@ export function ContactEditor({
                       </FormField>
                     </FormPair>
                   </FormSection>
+                  <FormSection heading="More emails and phone numbers">
+                    <MethodsField
+                      value={draft.methods}
+                      disabled={isPending}
+                      onChange={(methods) => setDraft({ ...draft, methods })}
+                    />
+                  </FormSection>
+                  <RecordExtras
+                    workspaceId={workspaceId}
+                    lookups={lookups}
+                    custom={draft.custom}
+                    tagIds={draft.tagIds}
+                    disabled={isPending}
+                    onCustomChange={(custom) => setDraft({ ...draft, custom })}
+                    onTagIdsChange={(tagIds) => setDraft({ ...draft, tagIds })}
+                  />
                   <FormSection heading="Relationships">
-                    {renderCompanyField ? (
-                      renderCompanyField({
-                        value: draft.companyId,
-                        onChange: (companyId) =>
-                          setDraft({ ...draft, companyId }),
-                        disabled: isPending,
-                      })
-                    ) : (
-                      <FormField label="Company">
-                        <select
-                          disabled={isPending}
-                          aria-label="Contact company"
-                          aria-describedby={
-                            relatedDeals > 0 ? companyHintId : undefined
-                          }
-                          value={draft.companyId ?? ""}
-                          onChange={(event) =>
-                            setDraft({
-                              ...draft,
-                              companyId: event.target.value || null,
-                            })
-                          }
-                        >
-                          <option value="">No company</option>
-                          {companies
-                            .filter(
-                              (item) =>
-                                !item.archivedAt || item.id === draft.companyId,
-                            )
-                            .map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.name}
-                                {item.archivedAt ? " (archived)" : ""}
-                              </option>
-                            ))}
-                        </select>
-                      </FormField>
-                    )}
+                    {renderCompanyField({
+                      value: draft.companyId,
+                      onChange: (companyId) =>
+                        setDraft({ ...draft, companyId }),
+                      disabled: isPending,
+                    })}
                     {relatedDeals > 0 && (
                       <Hint id={companyHintId}>
                         A selected company must match the company on any linked

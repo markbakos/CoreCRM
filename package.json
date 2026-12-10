@@ -2,7 +2,7 @@
   "name": "corecrm",
   "private": true,
   "license": "MIT",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "engines": {
     "node": ">=22.12"
@@ -26,6 +26,12 @@
     "test:db:records": "node scripts/test-records.mjs",
     "test:db:deals": "node scripts/test-deals.mjs",
     "test:db:tasks": "node scripts/test-tasks.mjs",
+    "test:db:fields": "node scripts/test-fields.mjs",
+    "test:db:views": "node scripts/test-views.mjs",
+    "test:db:merge": "node scripts/test-merge.mjs",
+    "test:db:transfer": "node scripts/test-transfer.mjs",
+    "test:db:import-modes": "node scripts/test-import-modes.mjs",
+    "test:db:review": "node scripts/test-review-fixes.mjs",
     "test:db:upgrade": "node scripts/test-upgrade.mjs",
     "test:db:team": "node scripts/test-team.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",
@@ -38,6 +44,9 @@
     "test:setup": "node scripts/test-setup-ui.mjs",
     "test:local": "node scripts/test-local.mjs",
     "test:import": "node scripts/test-import-ui.mjs",
+    "test:lists": "node scripts/test-lists-ui.mjs",
+    "test:merge-ui": "node scripts/test-merge-ui.mjs",
+    "test:transfer-ui": "node scripts/test-transfer-ui.mjs",
     "dev:local": "vite --host 127.0.0.1 --mode browser",
     "build:local": "tsc -b && vite build --mode browser --outDir dist-local",
     "local": "npm run build:local && vite preview --outDir dist-local --mode browser --host 127.0.0.1 --open"

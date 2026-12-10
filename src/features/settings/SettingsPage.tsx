@@ -4,6 +4,7 @@ import { isLocalMode } from "../../shared/lib/appMode";
 import { Button } from "../../shared/ui/Button";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useWorkspaceSetup, type DealsApi } from "../deals";
+import { FieldsSettings, TagsSettings } from "../fields";
 import { TeamPanel, createServerTeamApi } from "../team";
 import { GeneralSettings } from "./GeneralSettings";
 import { PipelineSettings } from "./PipelineSettings";
@@ -12,13 +13,14 @@ import { Actions, Stack } from "../../shared/ui/Stack";
 import { Surface } from "../../shared/ui/Surface";
 import { TabNav } from "../../shared/ui/TabNav";
 
-export type SettingsSection = "general" | "pipelines" | "team";
+export type SettingsSection = "general" | "pipelines" | "fields" | "team";
 const settingsSections: readonly {
   id: SettingsSection;
   label: string;
 }[] = [
   { id: "general", label: "General" },
   { id: "pipelines", label: "Pipelines" },
+  { id: "fields", label: "Fields and tags" },
   { id: "team", label: "Team" },
 ];
 
@@ -94,6 +96,19 @@ export function SettingsPage({
               canEdit={setup.value.settings.role !== "member"}
               onChanged={reload}
             />
+          )}
+          {section === "fields" && (
+            <>
+              <FieldsSettings
+                workspaceId={workspaceId}
+                defaultCurrency={setup.value.settings.defaultCurrency}
+                canEdit={setup.value.settings.role !== "member"}
+              />
+              <TagsSettings
+                workspaceId={workspaceId}
+                canEdit={setup.value.settings.role !== "member"}
+              />
+            </>
           )}
           {section === "team" && (
             <TeamPanel
