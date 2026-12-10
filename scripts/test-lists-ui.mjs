@@ -161,6 +161,34 @@ try {
   await editor.getByLabel("Email", { exact: true }).fill("ann@home.test");
   await expect(editor.getByText("This may already exist")).toBeVisible();
 
+  // A pinned deal field is filled in the editor and shown on the card.
+  page.once("dialog", (dialog) => dialog.accept());
+  await editor.getByRole("button", { name: "Close editor" }).click();
+  await expect(editor).not.toBeVisible();
+  await okJson(
+    await api("custom-fields", {
+      entity: "deal",
+      label: "Priority",
+      type: "choice",
+      options: { choices: [{ label: "High" }, { label: "Low" }] },
+      pinned: true,
+    }),
+  );
+  await page.goto(`${origin}/#pipeline?workspace=${workspaceId}`);
+  await page
+    .getByRole("button", { name: "New deal", exact: true })
+    .first()
+    .click();
+  editor = page.getByRole("dialog", { name: "New deal" });
+  await editor.getByLabel("Deal name").fill("Big renewal");
+  await editor.getByLabel("Priority").selectOption({ label: "High" });
+  await editor.getByLabel("VIP").check();
+  await editor.getByRole("button", { name: "Save deal" }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(
+    page.locator("button.action-card", { hasText: "Big renewal" }),
+  ).toContainText("Priority: High");
+
   assert.deepEqual(errors, []);
   console.log(
     "Lists browser workflow passed: custom fields in settings and editors, tags, duplicate warnings, filters, saved views, sorting, columns, selection with bulk archive and undo, and extra contact emails.",
