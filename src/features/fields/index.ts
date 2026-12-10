@@ -22,3 +22,5 @@ export {
 } from "./model";
 export type { CustomField, CustomValues, Entity, Tag } from "./model";
 export { TagField } from "./TagField";
+export { RecordExtras } from "./RecordExtras";
+export type { EditorLookups } from "./RecordExtras";

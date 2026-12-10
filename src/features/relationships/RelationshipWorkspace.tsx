@@ -14,7 +14,7 @@ import { Notice, StatusMessage } from "../../shared/ui/Notice";
 import { EmptyState, ErrorState } from "../../shared/ui/EmptyState";
 import { CheckboxField } from "../../shared/ui/ToolbarFields";
 import type { FilterNode } from "../../shared/ui/FilterBuilder";
-import type { Tag } from "../fields";
+import type { EditorLookups, Tag } from "../fields";
 import { RecordActivity } from "../timeline";
 import {
   BulkMenu,
@@ -55,7 +55,6 @@ import {
   statusColumn,
   type Resource,
 } from "./recordColumns";
-import type { EditorLookups } from "./RecordExtras";
 
 export type RelationshipFilters = {
   q: string;

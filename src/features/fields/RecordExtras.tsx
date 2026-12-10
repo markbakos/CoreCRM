@@ -1,12 +1,8 @@
 import { FormSection } from "../../shared/ui/FormField";
-import {
-  CustomFieldInputs,
-  TagField,
-  type CustomField,
-  type CustomValues,
-  type MemberRef,
-  type Tag,
-} from "../fields";
+import { CustomFieldInputs } from "./CustomFieldInput";
+import { TagField } from "./TagField";
+import type { MemberRef } from "./api";
+import type { CustomField, CustomValues, Tag } from "./model";
 
 /** What the editors need to know about the workspace beyond the record itself. */
 export type EditorLookups = {

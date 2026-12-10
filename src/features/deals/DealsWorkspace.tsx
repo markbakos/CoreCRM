@@ -33,6 +33,8 @@ import { CheckboxField, InlineField } from "../../shared/ui/ToolbarFields";
 import { useToast } from "../../shared/ui/Toast";
 import { useTasksRevision } from "../tasks";
 import { RecordActivity } from "../timeline";
+import { formatCustomValue, setRecordTags, type Tag } from "../fields";
+import { useListLookups } from "../views";
 
 type Editing =
   | { kind: "new"; stageId: string; requestId: string }
@@ -62,6 +64,11 @@ export function DealsWorkspace({
   onOpenDealHandled,
 }: DealsWorkspaceProps) {
   const board = useDealBoard(api);
+  const { state: lookupState, reload: reloadLookups } = useListLookups(
+    workspaceId,
+    "deal",
+  );
+  const [extraTags, setExtraTags] = useState<Tag[]>([]);
   const toast = useToast();
   const tasksRevision = useTasksRevision();
   const { reloadDeals } = board;
@@ -130,6 +137,34 @@ export function DealsWorkspace({
     (deal) =>
       stages.find((stage) => stage.id === deal.stageId)?.kind === "open",
   );
+  const lookups = lookupState.status === "ready" ? lookupState.value : null;
+  const memberRefs = members.map((member) => ({
+    userId: member.userId,
+    name: member.name,
+  }));
+  const editorLookups = {
+    fields: lookups?.fields ?? [],
+    members: memberRefs,
+    tags: [
+      ...(lookups?.tags ?? []),
+      ...extraTags.filter(
+        (tag) => !lookups?.tags.some((known) => known.id === tag.id),
+      ),
+    ] as Tag[],
+    defaultCurrency: settings.defaultCurrency,
+    onTagCreated: (tag: Tag) => setExtraTags((all) => [...all, tag]),
+  };
+  // Up to two pinned fields show on every card, as a quick read of the deal.
+  const pinned = (lookups?.fields ?? [])
+    .filter((field) => field.pinned && !field.archivedAt)
+    .slice(0, 2);
+  const cardDetails = (deal: Deal) =>
+    pinned.flatMap((field) => {
+      const text = formatCustomValue(field, deal.custom[field.key], {
+        members: memberRefs,
+      });
+      return text ? [`${field.label}: ${text}`] : [];
+    });
   const filtering = !!board.filters.q || !!board.filters.ownerId;
   const firstStage = stages.find((stage) => stage.kind === "open") ?? stages[0];
 
@@ -146,12 +181,16 @@ export function DealsWorkspace({
     setEditing({ kind: "new", stageId: stage, requestId: crypto.randomUUID() });
   }
   async function handleSave(
-    fields: DealFields & { stageId: string; archived: boolean },
+    fields: DealFields & {
+      stageId: string;
+      archived: boolean;
+      tagIds: string[];
+    },
   ) {
     if (!editing) return false;
     setSaveError(null);
     setFailure(null);
-    const { stageId, archived, ...rest } = fields;
+    const { stageId, archived, tagIds, ...rest } = fields;
     try {
       const saved =
         editing.kind === "new"
@@ -167,7 +206,14 @@ export function DealsWorkspace({
                 : null,
               expectedVersion: editing.deal.version,
             });
-      board.applySaved(saved);
+      const sameTags =
+        saved.tags.length === tagIds.length &&
+        tagIds.every((id) => saved.tags.some((tag) => tag.id === id));
+      if (!sameTags) {
+        await setRecordTags(workspaceId, "deal", saved.id, tagIds);
+        reloadLookups();
+      }
+      board.applySaved(sameTags ? saved : await api.getDeal(saved.id));
       onDealSaved?.();
       board.setNotice({ kind: "info", text: `${saved.title} saved.` });
       if (
@@ -423,6 +469,7 @@ export function DealsWorkspace({
               </StatusMessage>
             )}
             <DealBoard
+              cardDetails={cardDetails}
               stages={visibleStages}
               moveTargets={stages}
               deals={shown}
@@ -486,6 +533,7 @@ export function DealsWorkspace({
             currency: settings.defaultCurrency,
             ownerId: currentUserId,
           }}
+          lookups={editorLookups}
           stages={stages}
           members={members}
           closeReasons={settings.closeReasons}

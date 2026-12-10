@@ -11,9 +11,8 @@ import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { contactSchema, type Contact, type Company } from "./model";
 import { Hint } from "../../shared/ui/Notice";
 import { DuplicateNotice } from "../duplicates";
-import { activeValues } from "../fields";
+import { RecordExtras, activeValues, type EditorLookups } from "../fields";
 import { MethodsField } from "./MethodsField";
-import { RecordExtras, type EditorLookups } from "./RecordExtras";
 type CompanyFieldProps = {
   value: string | null;
   onChange: (value: string | null) => void;

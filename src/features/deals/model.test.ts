@@ -31,6 +31,8 @@ const deal = (
   closeReason: null,
   nextTask: null,
   notes: "",
+  custom: {},
+  tags: [],
   archivedAt: null,
   version: 1,
   ...extra,

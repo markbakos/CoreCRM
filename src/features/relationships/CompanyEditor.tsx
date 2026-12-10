@@ -11,8 +11,7 @@ import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { companySchema, type Company } from "./model";
 import { Hint } from "../../shared/ui/Notice";
 import { DuplicateNotice } from "../duplicates";
-import { activeValues } from "../fields";
-import { RecordExtras, type EditorLookups } from "./RecordExtras";
+import { RecordExtras, activeValues, type EditorLookups } from "../fields";
 type CompanyEditorProps = {
   workspaceId: string;
   lookups: EditorLookups;
