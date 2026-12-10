@@ -13,6 +13,7 @@
 }
 .task-row > input {
   margin-top: var(--space-2);
+  flex: none;
 }
 .task-main {
   display: grid;

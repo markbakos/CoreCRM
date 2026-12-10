@@ -6,14 +6,16 @@ A CRM for companies that want to deploy, operate and own their customer relation
 
 ## What it does
 
-- **Pipeline:** deals on a drag-and-drop board or table, with configurable stages and several pipelines, an amount and currency per deal (totals are shown per currency, never mixed), owners from your team, next actions and notes, and keyboard-accessible moves.
+- **Pipeline:** deals on a drag-and-drop board or table, with configurable stages and several pipelines, an amount and currency per deal (totals are shown per currency, never mixed), owners from your team, an expected close date and the reason a deal was won or lost, and keyboard-accessible moves with Undo.
+- **My day:** your tasks grouped as overdue, today and the next seven days, deals that have no next step, and what teammates changed. Tasks belong to a company, contact or deal, and a deal's card shows its next task.
+- **Timeline and search:** notes, calls and meetings on every record with a history of changes, and a Ctrl+K (Cmd+K) palette that finds records, tasks and notes and jumps to Settings or other pages.
 - **Companies and contacts:** search, sort, archive and restore, link contacts to companies and deals, with conflict detection so one person's edit never silently overwrites another's.
 - **Team:** owner, admin and member roles, single-use invitation links, removal with deal reassignment, ownership transfer.
 - **Getting started:** a first-run setup screen, a checklist that follows what you have actually created, and a short welcome for invited members.
 - **Your data in and out:** CSV import with column matching, a preview, duplicate handling and a downloadable list of rows that were left out; CSV export of companies and contacts.
 - **Where it runs:** on your computer, on your own server with your own domain, on a hosting platform, or as a single-user edition that needs no server and keeps data in your browser.
 
-Not included: reminders and notifications, tasks, reports and email. See [limits](docs/limits.md) for the full picture.
+Not included: reminders and notifications, reports and email. See [limits](docs/limits.md) for the full picture.
 
 Upgrades are automatic: a new version brings an existing database forward the first time it starts. Take a backup first.
 

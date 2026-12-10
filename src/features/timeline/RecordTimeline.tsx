@@ -165,7 +165,7 @@ export function RecordTimeline({
             return (
               <Timeline.Item key={activity.id} marker={<Icon size={14} />}>
                 <Timeline.Header>
-                  <strong>{activity.actorName ?? "Someone"}</strong>
+                  <strong>{activity.actorName ?? "Someone"}</strong>{" "}
                   {activity.note
                     ? `added a ${activity.note.kind}`
                     : describeActivity(activity, record.type)}

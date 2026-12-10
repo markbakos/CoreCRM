@@ -8,6 +8,3 @@
 .ui-editor-panel[hidden] {
   display: none;
 }
-.ui-editor-panel > form {
-  overflow: hidden;
-}
