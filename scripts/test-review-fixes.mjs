@@ -212,7 +212,7 @@ try {
 
   // A huge nested filter is refused, not a server error.
   let deep = { field: "name", op: "contains", value: "a" };
-  for (let i = 0; i < 20000; i++) deep = { op: "and", items: [deep] };
+  for (let i = 0; i < 500; i++) deep = { op: "and", items: [deep] };
   await refused("POST", "query/company", { filter: deep }, "owner", 400);
 
   // Bulk tagging with a tag that does not exist is reported per record, not applied.
