@@ -58,6 +58,16 @@ export function registerTimelineRoutes(
           changes:
             "a.kind not in ('note_added') and a.kind not like 'task\\_%'",
         }[query.filter];
+        // A record that absorbed duplicates also shows what happened to them.
+        const merged = await client.query<{ merged_id: string }>(
+          `select merged_id from public.merges
+           where workspace_id = $1 and survivor_id = $2 and undone_at is null`,
+          [workspaceId, subject.id],
+        );
+        const subjectIds = [
+          subject.id,
+          ...merged.rows.map((row) => row.merged_id),
+        ];
         // Pinned notes stay on top, so the first page carries them separately.
         const result = await client.query(
           `select a.seq::float8 as seq, a.id, a.kind, a.payload, a.occurred_at as "occurredAt",
@@ -69,14 +79,14 @@ export function registerTimelineRoutes(
            left join public.auth_users actor on actor.id = a.actor_id
            left join public.notes n on n.workspace_id = a.workspace_id
              and a.kind = 'note_added' and n.id = (a.payload->>'noteId')::uuid
-           where a.workspace_id = $1 and a.subject_type = $2 and a.subject_id = $3
+           where a.workspace_id = $1 and a.subject_type = $2 and a.subject_id = any($3::uuid[])
              and a.kind <> 'note_edited' and (n.id is null or not n.pinned)
              and ${kindFilter} and ($4::bigint is null or a.seq < $4)
            order by a.seq desc limit $5`,
           [
             workspaceId,
             subject.type,
-            subject.id,
+            subjectIds,
             query.after ?? null,
             query.limit + 1,
           ],

@@ -12,7 +12,9 @@ import { createWorkspaceAccess } from "./workspace-access.js";
 import { registerRelationshipRoutes } from "./relationships.js";
 import { registerPipelineRoutes } from "./pipelines.js";
 import { registerCustomFieldRoutes } from "./custom-fields.js";
+import { registerBulkRoutes } from "./bulk.js";
 import { registerDealRoutes } from "./deals.js";
+import { registerDuplicateRoutes } from "./duplicates.js";
 import { registerQueryRoutes } from "./query.js";
 import { registerTagRoutes } from "./tags.js";
 import { registerViewRoutes } from "./views.js";
@@ -74,6 +76,8 @@ export async function buildServer({
     registerCustomFieldRoutes(app, access);
     registerTagRoutes(app, access);
     registerQueryRoutes(app, access);
+    registerDuplicateRoutes(app, access);
+    registerBulkRoutes(app, access);
     registerViewRoutes(app, access);
     registerDealRoutes(app, access);
     registerTaskRoutes(app, access);

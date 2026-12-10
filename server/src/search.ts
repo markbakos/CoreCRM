@@ -49,7 +49,9 @@ export function registerSearchRoutes(
              concat_ws(' · ', nullif(job_title, ''), email) as subtitle,
              null::text as "recordType", null::uuid as "recordId"
            from public.contacts where workspace_id = $1 and archived_at is null
-             and (lower(name) like $2 escape '\\' or lower(email) like $2 escape '\\')
+             and (lower(name) like $2 escape '\\' or lower(email) like $2 escape '\\'
+               or exists (select 1 from public.contact_methods m where m.workspace_id = contacts.workspace_id
+                 and m.contact_id = contacts.id and lower(m.value) like $2 escape '\\'))
            ${rank("lower(name)")}`,
         );
         const deals = await run(

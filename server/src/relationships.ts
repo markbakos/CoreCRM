@@ -9,6 +9,11 @@ import {
   validateCustom,
   type CustomValues,
 } from "./custom-values.js";
+import {
+  methodsSchema,
+  methodsSelect,
+  replaceMethods,
+} from "./contact-methods.js";
 import { ApiError } from "./http-errors.js";
 import type { WorkspaceAccess } from "./roles.js";
 
@@ -43,6 +48,7 @@ const contactFields = {
   companyId: z.uuid().nullable(),
   archivedAt,
   custom: customInputSchema.optional(),
+  methods: methodsSchema.optional(),
 };
 const pageSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -113,6 +119,7 @@ const resources = [
     select: `id, name, coalesce(email, '') as email, coalesce(phone, '') as phone,
       coalesce(job_title, '') as "jobTitle", coalesce(notes, '') as notes,
       company_id as "companyId", archived_at as "archivedAt", version, custom,
+      ${methodsSelect},
       coalesce((select json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) order by lower(t.name))
         from public.record_tags r join public.tags t on t.workspace_id = r.workspace_id and t.id = r.tag_id
         where r.workspace_id = contacts.workspace_id and r.subject_type = 'contact' and r.subject_id = contacts.id), '[]'::json) as tags,
@@ -231,7 +238,12 @@ export function registerRelationshipRoutes(
               (_, index) => `$${index + 4}`,
             );
             const creationHash = createHash("sha256")
-              .update(JSON.stringify(values))
+              .update(
+                JSON.stringify([
+                  values,
+                  "methods" in input ? input.methods : null,
+                ]),
+              )
               .digest("hex");
             const result = await client.query(
               `insert into ${table} (workspace_id, creation_key, creation_hash, ${resource.columns.join(", ")})
@@ -253,6 +265,22 @@ export function registerRelationshipRoutes(
                 { type: subjectOfTable(resource.table), id: result.rows[0].id },
                 "created",
               );
+              if ("methods" in input && input.methods) {
+                const [, email, phone] = values as string[];
+                await replaceMethods(
+                  client,
+                  request.params.workspaceId,
+                  result.rows[0].id,
+                  { email: email ?? "", phone: phone ?? "" },
+                  input.methods,
+                );
+                return (
+                  await client.query(
+                    `select ${resource.select} from ${table} where workspace_id = $1 and id = $2`,
+                    [request.params.workspaceId, result.rows[0].id],
+                  )
+                ).rows[0];
+              }
               return result.rows[0];
             }
             const replay = await client.query(
@@ -340,6 +368,22 @@ export function registerRelationshipRoutes(
                 before.archived_at,
                 input.archivedAt,
               );
+            if ("methods" in input && input.methods) {
+              const [, email, phone] = values as string[];
+              await replaceMethods(
+                client,
+                request.params.workspaceId,
+                recordId,
+                { email: email ?? "", phone: phone ?? "" },
+                input.methods,
+              );
+              return (
+                await client.query(
+                  `select ${resource.select} from ${table} where workspace_id = $1 and id = $2`,
+                  [request.params.workspaceId, recordId],
+                )
+              ).rows[0];
+            }
             return result.rows[0];
           }
           const existing = await client.query(
