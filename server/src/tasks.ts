@@ -1,0 +1,301 @@
+import { createHash } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import type { PoolClient } from "pg";
+import { z } from "zod";
+import { recordActivity, type SubjectType } from "./activities.js";
+import { ApiError } from "./http-errors.js";
+import type { WorkspaceAccess } from "./roles.js";
+
+const maxListed = 200;
+
+// Where a task falls relative to now, in the workspace's own time zone. `w` is the workspaces row.
+export function taskBucket(t: string, w: string) {
+  const local = `(statement_timestamp() at time zone ${w}.time_zone)`;
+  return `case
+    when ${t}.completed_at is not null then 'done'
+    when ${t}.due_on is null then 'none'
+    when ${t}.due_on < ${local}::date
+      or (${t}.due_on = ${local}::date and ${t}.due_time is not null and ${t}.due_time < ${local}::time) then 'overdue'
+    when ${t}.due_on = ${local}::date then 'today'
+    when ${t}.due_on <= ${local}::date + 7 then 'upcoming'
+    else 'later' end`;
+}
+
+export const taskOrder = `t.due_on nulls last, t.due_time nulls last, t.created_at, t.id`;
+
+const dueFields = {
+  dueOn: z.iso.date().nullable(),
+  dueTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable(),
+};
+const taskFields = {
+  title: z.string().trim().min(1).max(200),
+  assigneeId: z.string().min(1).max(100).nullable(),
+  ...dueFields,
+};
+const withTimeNeedsDate = (task: {
+  dueOn: string | null;
+  dueTime: string | null;
+}) => task.dueTime === null || task.dueOn !== null;
+const createSchema = z
+  .strictObject({
+    ...taskFields,
+    companyId: z.uuid().nullable().default(null),
+    contactId: z.uuid().nullable().default(null),
+    dealId: z.uuid().nullable().default(null),
+    requestId: z.uuid().optional(),
+  })
+  .refine(withTimeNeedsDate)
+  .refine(
+    (task) =>
+      [task.companyId, task.contactId, task.dealId].filter(Boolean).length <= 1,
+  );
+const updateSchema = z
+  .strictObject({
+    ...taskFields,
+    expectedVersion: z.number().int().positive().max(2_147_483_647),
+  })
+  .refine(withTimeNeedsDate);
+const listSchema = z.strictObject({
+  assignee: z.string().max(100).optional(),
+  status: z.enum(["open", "done", "all"]).default("open"),
+  companyId: z.uuid().optional(),
+  contactId: z.uuid().optional(),
+  dealId: z.uuid().optional(),
+});
+
+const taskFrom = `public.tasks t
+  join public.workspaces w on w.id = t.workspace_id
+  left join public.auth_users au on au.id = t.assignee_id
+  left join public.companies tc on tc.workspace_id = t.workspace_id and tc.id = t.company_id
+  left join public.contacts tk on tk.workspace_id = t.workspace_id and tk.id = t.contact_id
+  left join public.deals td on td.workspace_id = t.workspace_id and td.id = t.deal_id`;
+const taskSelect = `t.id, t.title, t.assignee_id as "assigneeId", au.name as "assigneeName",
+  t.due_on::text as "dueOn", to_char(t.due_time, 'HH24:MI') as "dueTime",
+  t.completed_at as "completedAt", t.company_id as "companyId", t.contact_id as "contactId",
+  t.deal_id as "dealId",
+  coalesce(tc.name, tk.name, td.title) as "recordName",
+  case when t.company_id is not null then 'company' when t.contact_id is not null then 'contact'
+       when t.deal_id is not null then 'deal' end as "recordType",
+  ${taskBucket("t", "w")} as bucket, t.version`;
+
+async function readTask(client: PoolClient, workspaceId: string, id: string) {
+  const result = await client.query(
+    `select ${taskSelect} from ${taskFrom} where t.workspace_id = $1 and t.id = $2 and t.archived_at is null`,
+    [workspaceId, id],
+  );
+  if (!result.rowCount) throw new ApiError(404, "NOT_FOUND", "Task not found.");
+  return result.rows[0] as {
+    id: string;
+    title: string;
+    companyId: string | null;
+    contactId: string | null;
+    dealId: string | null;
+  };
+}
+
+function subjectOf(task: {
+  companyId: string | null;
+  contactId: string | null;
+  dealId: string | null;
+}): { type: SubjectType; id: string } | null {
+  if (task.dealId) return { type: "deal", id: task.dealId };
+  if (task.contactId) return { type: "contact", id: task.contactId };
+  if (task.companyId) return { type: "company", id: task.companyId };
+  return null;
+}
+
+export function registerTaskRoutes(
+  app: FastifyInstance,
+  access: WorkspaceAccess,
+) {
+  const path = "/api/workspaces/:workspaceId/tasks";
+  type Params = { Params: { workspaceId: string; taskId: string } };
+
+  app.get<{ Params: { workspaceId: string }; Querystring: unknown }>(
+    path,
+    async (request) =>
+      access(request, request.params.workspaceId, async (client, member) => {
+        const filters = listSchema.parse(request.query);
+        const assignee =
+          filters.assignee === "me"
+            ? member.userId
+            : (filters.assignee ?? null);
+        const result = await client.query(
+          `select ${taskSelect} from ${taskFrom}
+           where t.workspace_id = $1 and t.archived_at is null
+             and ($2::text = 'all' or ($2 = 'open') = (t.completed_at is null))
+             and ($3::text is null or ($3 = 'none' and t.assignee_id is null) or t.assignee_id = $3)
+             and ($4::uuid is null or t.company_id = $4)
+             and ($5::uuid is null or t.contact_id = $5)
+             and ($6::uuid is null or t.deal_id = $6)
+           order by ${filters.status === "done" ? "t.completed_at desc, t.id" : taskOrder}
+           limit ${maxListed + 1}`,
+          [
+            request.params.workspaceId,
+            filters.status,
+            assignee,
+            filters.companyId ?? null,
+            filters.contactId ?? null,
+            filters.dealId ?? null,
+          ],
+        );
+        return {
+          items: result.rows.slice(0, maxListed),
+          truncated: result.rows.length > maxListed,
+        };
+      }),
+  );
+
+  app.post<{ Params: { workspaceId: string } }>(
+    path,
+    async (request, reply) => {
+      const task = await access(
+        request,
+        request.params.workspaceId,
+        async (client, member) => {
+          const workspaceId = request.params.workspaceId;
+          const input = createSchema.parse(request.body);
+          const creationHash = createHash("sha256")
+            .update(
+              JSON.stringify([
+                input.title,
+                input.assigneeId,
+                input.dueOn,
+                input.dueTime,
+                input.companyId,
+                input.contactId,
+                input.dealId,
+              ]),
+            )
+            .digest("hex");
+          const inserted = await client.query<{ id: string }>(
+            `insert into public.tasks (workspace_id, creation_key, creation_hash, title, assignee_id,
+             due_on, due_time, company_id, contact_id, deal_id, created_by)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           on conflict (workspace_id, creation_key) do nothing returning id`,
+            [
+              workspaceId,
+              input.requestId ?? null,
+              creationHash,
+              input.title,
+              input.assigneeId,
+              input.dueOn,
+              input.dueTime,
+              input.companyId,
+              input.contactId,
+              input.dealId,
+              member.userId,
+            ],
+          );
+          let id = inserted.rows[0]?.id;
+          if (id) {
+            const subject = subjectOf(input);
+            if (subject)
+              await recordActivity(
+                client,
+                workspaceId,
+                member.userId,
+                subject,
+                "task_created",
+                {
+                  taskId: id,
+                  title: input.title,
+                },
+              );
+          } else {
+            const replay = await client.query<{ id: string }>(
+              `select id from public.tasks where workspace_id = $1 and creation_key = $2 and creation_hash = $3`,
+              [workspaceId, input.requestId, creationHash],
+            );
+            id = replay.rows[0]?.id;
+            if (!id)
+              throw new ApiError(
+                409,
+                "CONFLICT",
+                "This create request already saved different values. Reload before trying again.",
+              );
+          }
+          return readTask(client, workspaceId, id);
+        },
+      );
+      return reply.code(201).send(task);
+    },
+  );
+
+  app.patch<Params>(`${path}/:taskId`, async (request) =>
+    access(request, request.params.workspaceId, async (client) => {
+      const workspaceId = request.params.workspaceId;
+      const taskId = z.uuid().parse(request.params.taskId);
+      const input = updateSchema.parse(request.body);
+      const result = await client.query(
+        `update public.tasks set title = $4, assignee_id = $5, due_on = $6, due_time = $7
+         where workspace_id = $1 and id = $2 and version = $3 and archived_at is null returning id`,
+        [
+          workspaceId,
+          taskId,
+          input.expectedVersion,
+          input.title,
+          input.assigneeId,
+          input.dueOn,
+          input.dueTime,
+        ],
+      );
+      if (result.rowCount) return readTask(client, workspaceId, taskId);
+      const existing = await readTask(client, workspaceId, taskId);
+      if (existing)
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Task has changed. Reload and try again.",
+        );
+    }),
+  );
+
+  for (const action of ["complete", "reopen"] as const) {
+    app.post<Params>(`${path}/:taskId/${action}`, async (request) =>
+      access(request, request.params.workspaceId, async (client, member) => {
+        const workspaceId = request.params.workspaceId;
+        const taskId = z.uuid().parse(request.params.taskId);
+        const before = await readTask(client, workspaceId, taskId);
+        const changed = await client.query(
+          action === "complete"
+            ? `update public.tasks set completed_at = statement_timestamp(), completed_by = $3
+               where workspace_id = $1 and id = $2 and completed_at is null returning id`
+            : `update public.tasks set completed_at = null, completed_by = null
+               where workspace_id = $1 and id = $2 and completed_at is not null returning id`,
+          action === "complete"
+            ? [workspaceId, taskId, member.userId]
+            : [workspaceId, taskId],
+        );
+        const subject = subjectOf(before);
+        if (changed.rowCount && subject)
+          await recordActivity(
+            client,
+            workspaceId,
+            member.userId,
+            subject,
+            action === "complete" ? "task_completed" : "task_reopened",
+            { taskId, title: before.title },
+          );
+        return readTask(client, workspaceId, taskId);
+      }),
+    );
+  }
+
+  // Tasks are never deleted; archiving takes one off every list.
+  app.delete<Params>(`${path}/:taskId`, async (request, reply) => {
+    await access(request, request.params.workspaceId, async (client) => {
+      const result = await client.query(
+        `update public.tasks set archived_at = statement_timestamp()
+         where workspace_id = $1 and id = $2 and archived_at is null returning id`,
+        [request.params.workspaceId, z.uuid().parse(request.params.taskId)],
+      );
+      if (!result.rowCount)
+        throw new ApiError(404, "NOT_FOUND", "Task not found.");
+    });
+    return reply.code(204).send();
+  });
+}

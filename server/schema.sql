@@ -2,6 +2,8 @@
 -- databases are the numbered files in server/migrations (see the README there).
 begin;
 
+create extension if not exists pg_trgm;
+
 -- Core schema generated for the pinned authentication library; applied only at bootstrap.
 create table "auth_users" ("id" text not null primary key, "name" text not null, "email" text not null unique, "emailVerified" boolean not null, "image" text, "createdAt" timestamptz default CURRENT_TIMESTAMP not null, "updatedAt" timestamptz default CURRENT_TIMESTAMP not null);
 
@@ -23,6 +25,9 @@ create table public.workspaces (
     id uuid primary key default gen_random_uuid(),
     name text not null check (char_length(name) <= 100 and name ~ '[^[:space:]]'),
     default_currency text not null default 'USD' check (default_currency ~ '^[A-Z]{3}$'),
+    time_zone text not null default 'UTC' check (char_length(time_zone) <= 64),
+    close_reasons text[] not null default '{}'
+        check (cardinality(close_reasons) <= 20 and char_length(array_to_string(close_reasons, E'\n')) <= 2000),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp()
 );
@@ -135,13 +140,15 @@ create table public.deals (
     title text not null check (char_length(title) <= 120 and title ~ '[^[:space:]]'),
     amount_minor bigint check (amount_minor >= 0 and amount_minor <= 9007199254740991),
     currency text not null default 'USD' check (currency ~ '^[A-Z]{3}$'),
-    next_action text not null default '' check (char_length(next_action) <= 160),
+    expected_close_on date,
+    close_reason text check (char_length(close_reason) <= 200),
     notes text not null default '' check (char_length(notes) <= 5000),
     archived_at timestamptz,
     version integer not null default 1 check (version > 0),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp(),
     unique (workspace_id, creation_key),
+    unique (workspace_id, id),
     constraint deals_stage_fk foreign key (workspace_id, pipeline_id, stage_id)
         references public.pipeline_stages (workspace_id, pipeline_id, id) on delete restrict,
     constraint deals_owner_fk foreign key (workspace_id, owner_id)
@@ -214,7 +221,7 @@ create function public.set_updated_at() returns trigger
 language plpgsql set search_path = pg_catalog as $$
 begin
     new.updated_at := statement_timestamp();
-    if tg_table_name in ('companies', 'contacts', 'pipelines') then
+    if tg_table_name in ('companies', 'contacts', 'pipelines', 'tasks') then
         new.version := old.version + 1;
     end if;
     return new;
@@ -386,6 +393,7 @@ begin
         raise exception 'invalid_reassign' using errcode = 'P0001';
     end if;
     update public.deals set owner_id = p_reassign where workspace_id = p_workspace and owner_id = p_target;
+    update public.tasks set assignee_id = p_reassign where workspace_id = p_workspace and assignee_id = p_target;
     delete from public.workspace_members where workspace_id = p_workspace and user_id = p_target;
 end;
 $$;
@@ -409,8 +417,86 @@ begin
 end;
 $$;
 
+create table public.tasks (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    creation_key uuid,
+    creation_hash text check (creation_hash is null or creation_hash ~ '^[0-9a-f]{64}$'),
+    title text not null check (char_length(title) <= 200 and title ~ '[^[:space:]]'),
+    assignee_id text,
+    company_id uuid,
+    contact_id uuid,
+    deal_id uuid,
+    due_on date,
+    due_time time check (due_time is null or due_on is not null),
+    completed_at timestamptz,
+    completed_by text,
+    archived_at timestamptz,
+    created_by text not null,
+    version integer not null default 1 check (version > 0),
+    created_at timestamptz not null default statement_timestamp(),
+    updated_at timestamptz not null default statement_timestamp(),
+    unique (workspace_id, creation_key),
+    constraint tasks_one_record check (num_nonnulls(company_id, contact_id, deal_id) <= 1),
+    constraint tasks_assignee_fk foreign key (workspace_id, assignee_id)
+        references public.workspace_members (workspace_id, user_id) on delete restrict,
+    constraint tasks_company_fk foreign key (workspace_id, company_id)
+        references public.companies (workspace_id, id) on delete restrict,
+    constraint tasks_contact_fk foreign key (workspace_id, contact_id)
+        references public.contacts (workspace_id, id) on delete restrict,
+    constraint tasks_deal_fk foreign key (workspace_id, deal_id)
+        references public.deals (workspace_id, id) on delete restrict
+);
+create index tasks_assignee_idx on public.tasks (workspace_id, assignee_id, due_on, due_time, id)
+    where completed_at is null and archived_at is null;
+create index tasks_deal_idx on public.tasks (workspace_id, deal_id) where deal_id is not null;
+create index tasks_contact_idx on public.tasks (workspace_id, contact_id) where contact_id is not null;
+create index tasks_company_idx on public.tasks (workspace_id, company_id) where company_id is not null;
+create index tasks_title_trgm_idx on public.tasks using gin (lower(title) gin_trgm_ops);
+create trigger set_updated_at before update on public.tasks
+    for each row when (old.* is distinct from new.*) execute function public.set_updated_at();
+
+create table public.notes (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    subject_type text not null check (subject_type in ('company', 'contact', 'deal')),
+    subject_id uuid not null,
+    kind text not null check (kind in ('note', 'call', 'meeting')),
+    body text not null check (char_length(body) <= 5000 and body ~ '[^[:space:]]'),
+    pinned boolean not null default false,
+    author_id text not null,
+    edited_at timestamptz,
+    created_at timestamptz not null default statement_timestamp(),
+    unique (workspace_id, id)
+);
+create index notes_subject_idx on public.notes (workspace_id, subject_type, subject_id);
+create index notes_body_trgm_idx on public.notes using gin (lower(body) gin_trgm_ops);
+
+create table public.activities (
+    seq bigint generated always as identity primary key,
+    id uuid not null unique default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    actor_id text,
+    subject_type text not null check (subject_type in ('company', 'contact', 'deal')),
+    subject_id uuid not null,
+    kind text not null check (char_length(kind) <= 40),
+    payload jsonb not null default '{}' check (pg_column_size(payload) <= 16384),
+    occurred_at timestamptz not null default statement_timestamp()
+);
+create index activities_subject_idx on public.activities
+    (workspace_id, subject_type, subject_id, occurred_at desc, seq desc);
+create index activities_feed_idx on public.activities (workspace_id, occurred_at desc, seq desc);
+
+-- Search by part of a name, email, domain or title.
+create index companies_name_trgm_idx on public.companies using gin (lower(name) gin_trgm_ops);
+create index companies_domain_trgm_idx on public.companies using gin (lower(domain) gin_trgm_ops);
+create index contacts_name_trgm_idx on public.contacts using gin (lower(name) gin_trgm_ops);
+create index contacts_email_trgm_idx on public.contacts using gin (lower(email) gin_trgm_ops);
+create index deals_title_trgm_idx on public.deals using gin (lower(title) gin_trgm_ops);
+
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
-    public.pipelines, public.pipeline_stages, public.workspace_invitations from public;
+    public.pipelines, public.pipeline_stages, public.workspace_invitations,
+    public.tasks, public.notes, public.activities from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
     public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text),
@@ -438,12 +524,15 @@ grant select, insert, update, delete on public.auth_sessions, public.auth_rate_l
 grant select, insert, update on public.companies, public.contacts, public.deals,
     public.pipelines to corecrm_runtime;
 grant select, insert, update, delete on public.pipeline_stages to corecrm_runtime;
-grant update (name, default_currency) on public.workspaces to corecrm_runtime;
+grant update (name, default_currency, time_zone, close_reasons) on public.workspaces to corecrm_runtime;
+grant select, insert, update on public.tasks, public.notes to corecrm_runtime;
+-- The timeline is append-only for the application.
+grant select, insert on public.activities to corecrm_runtime;
 
 -- Which schema version this database is at. Migrations move it forward.
 create table public.schema_version (version integer not null);
 create unique index schema_version_single_row on public.schema_version ((true));
-insert into public.schema_version (version) values (1);
+insert into public.schema_version (version) values (2);
 revoke all on table public.schema_version from public;
 
 commit;

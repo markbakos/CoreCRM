@@ -7,6 +7,12 @@ import { requireAdmin, type WorkspaceAccess } from "./roles.js";
 const settingsSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   defaultCurrency: currencyCode,
+  timeZone: z.string().min(1).max(64).optional(),
+  closeReasons: z
+    .array(z.string().trim().min(1).max(100))
+    .max(20)
+    .refine((reasons) => new Set(reasons).size === reasons.length)
+    .optional(),
 });
 
 export function registerWorkspaceRoutes(
@@ -22,7 +28,8 @@ export function registerWorkspaceRoutes(
     role: string,
   ) {
     const result = await client.query(
-      `select id, name, default_currency as "defaultCurrency" from public.workspaces where id = $1`,
+      `select id, name, default_currency as "defaultCurrency", time_zone as "timeZone",
+         close_reasons as "closeReasons" from public.workspaces where id = $1`,
       [workspaceId],
     );
     if (!result.rowCount)
@@ -40,9 +47,24 @@ export function registerWorkspaceRoutes(
     access(request, request.params.workspaceId, async (client, member) => {
       requireAdmin(member);
       const input = settingsSchema.parse(request.body);
+      if (input.timeZone) {
+        const zone = await client.query(
+          "select 1 from pg_catalog.pg_timezone_names where name = $1",
+          [input.timeZone],
+        );
+        if (!zone.rowCount)
+          throw new ApiError(400, "VALIDATION", "Choose a valid time zone.");
+      }
       await client.query(
-        "update public.workspaces set name = $2, default_currency = $3 where id = $1",
-        [request.params.workspaceId, input.name, input.defaultCurrency],
+        `update public.workspaces set name = $2, default_currency = $3, time_zone = coalesce($4, time_zone),
+           close_reasons = coalesce($5::text[], close_reasons) where id = $1`,
+        [
+          request.params.workspaceId,
+          input.name,
+          input.defaultCurrency,
+          input.timeZone ?? null,
+          input.closeReasons ?? null,
+        ],
       );
       return readSettings(client, request.params.workspaceId, member.role);
     }),
