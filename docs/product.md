@@ -25,9 +25,9 @@ The model is open source under the MIT License, with core features available pub
 
 ## What is included
 
-Included: secure sign-in, teams with roles and invitation links, shared companies and contacts, configurable pipelines with per-deal currency, CSV import and export, first-run setup, and installation on a computer, a server or a hosting platform. Not included: tasks, reminders and notifications, change history, reports, and email. Currency is set per workspace and per deal, and totals are never combined across currencies.
+Included: secure sign-in, teams with roles and invitation links, shared companies and contacts, configurable pipelines with per-deal currency, CSV import and export, first-run setup, and installation on a computer, a server or a hosting platform. Not included: reminders and notifications, reports, and email. Currency is set per workspace and per deal, and totals are never combined across currencies.
 
-Next candidates: calendar views, recurring tasks, tags, custom fields, external integrations, and external email reminders. Attachments, offline editing, advanced record permissions, and automatic provisioning need separate evaluation rather than an assumed commitment.
+Also included: custom fields on companies, contacts and deals, tags, saved filters and views, bulk changes, duplicate warnings with field-by-field merge and undo, several emails and phones per contact, and moving a workspace from the browser edition to a server. Next candidates: calendar views, recurring tasks, external integrations, and external email reminders. Attachments, offline editing, advanced record permissions, and automatic provisioning need separate evaluation rather than an assumed commitment.
 
 ## Experience and correctness
 
