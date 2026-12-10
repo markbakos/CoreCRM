@@ -67,6 +67,13 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
+  await page.context().addInitScript(() => {
+    try {
+      localStorage.setItem("corecrm:landing", "pipeline");
+    } catch {
+      // about:blank has no storage.
+    }
+  });
   page.setDefaultTimeout(7000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

@@ -52,6 +52,9 @@ try {
     viewport: { width: 1440, height: 1000 },
     acceptDownloads: true,
   });
+  await context.addInitScript(() =>
+    localStorage.setItem("corecrm:landing", "pipeline"),
+  );
   const errors = [];
   const open = async () => {
     const page = await context.newPage();
