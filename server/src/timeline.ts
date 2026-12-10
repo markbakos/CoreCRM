@@ -60,9 +60,14 @@ export function registerTimelineRoutes(
         }[query.filter];
         // A record that absorbed duplicates also shows what happened to them.
         const merged = await client.query<{ merged_id: string }>(
-          `select merged_id from public.merges
-           where workspace_id = $1 and survivor_id = $2 and undone_at is null`,
-          [workspaceId, subject.id],
+          `with recursive chain(merged_id) as (
+             select merged_id from public.merges
+               where workspace_id = $1 and entity = $3 and survivor_id = $2 and undone_at is null
+             union
+             select m.merged_id from public.merges m join chain c on m.survivor_id = c.merged_id
+               where m.workspace_id = $1 and m.entity = $3 and m.undone_at is null
+           ) select merged_id from chain`,
+          [workspaceId, subject.id, subject.type],
         );
         const subjectIds = [
           subject.id,

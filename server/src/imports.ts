@@ -1,10 +1,12 @@
 import type { FastifyInstance } from "fastify";
+import { recordActivity } from "./activities.js";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import {
   loadFieldDefs,
   validateCustom,
+  changedFields,
   type CustomValues,
   type FieldDef,
 } from "./custom-values.js";
@@ -320,10 +322,27 @@ export function registerImportRoutes(
   };
 
   app.post<Params>(`${base}/companies`, routeOptions, async (request) =>
-    access(request, request.params.workspaceId, async (client) => {
+    access(request, request.params.workspaceId, async (client, member) => {
       const input = companyBody.parse(request.body);
       const workspaceId = request.params.workspaceId;
       const defs = await loadFieldDefs(client, workspaceId, "company");
+      // Updating by import leaves the same trail as editing by hand.
+      const logChanges = async (
+        entity: "company" | "contact",
+        id: string,
+        before: CustomValues,
+        after: CustomValues,
+      ) => {
+        for (const change of changedFields(defs, before, after))
+          await recordActivity(
+            client,
+            workspaceId,
+            member.userId,
+            { type: entity, id },
+            "field_changed",
+            change,
+          );
+      };
       const lookups = await loadLookups(client, workspaceId);
       const rows = input.rows.map((row) => ({
         name: clean(row.name),
@@ -362,6 +381,7 @@ export function registerImportRoutes(
         id: string;
         row: (typeof rows)[number];
         custom: CustomValues;
+        before: CustomValues;
       }[] = [];
       for (const [index, row] of rows.entries()) {
         const skip = (
@@ -420,7 +440,7 @@ export function registerImportRoutes(
               match.custom,
               "update",
             );
-            toUpdate.push({ id: match.id, row, custom });
+            toUpdate.push({ id: match.id, row, custom, before: match.custom });
             match.pending = true;
             statuses.push({ index, status: "update" });
           } else if (input.mode === "update")
@@ -449,7 +469,7 @@ export function registerImportRoutes(
           ],
         );
       // Blank cells keep what is there; filled cells replace it.
-      for (const { id, row, custom } of toUpdate)
+      for (const { id, row, custom, before } of toUpdate) {
         await client.query(
           `update public.companies set name = $3, domain = coalesce(nullif($4, ''), domain),
              industry = coalesce(nullif($5, ''), industry), notes = case when $6 = '' then notes else $6 end,
@@ -465,15 +485,34 @@ export function registerImportRoutes(
             JSON.stringify(custom),
           ],
         );
+        await logChanges("company", id, before, custom);
+      }
       return { ...summary, created: toInsert.length, updated: toUpdate.length };
     }),
   );
 
   app.post<Params>(`${base}/contacts`, routeOptions, async (request) =>
-    access(request, request.params.workspaceId, async (client) => {
+    access(request, request.params.workspaceId, async (client, member) => {
       const input = contactBody.parse(request.body);
       const workspaceId = request.params.workspaceId;
       const defs = await loadFieldDefs(client, workspaceId, "contact");
+      // Updating by import leaves the same trail as editing by hand.
+      const logChanges = async (
+        entity: "company" | "contact",
+        id: string,
+        before: CustomValues,
+        after: CustomValues,
+      ) => {
+        for (const change of changedFields(defs, before, after))
+          await recordActivity(
+            client,
+            workspaceId,
+            member.userId,
+            { type: entity, id },
+            "field_changed",
+            change,
+          );
+      };
       const lookups = await loadLookups(client, workspaceId);
       const rows = input.rows.map((row) => ({
         name: clean(row.name),
@@ -529,6 +568,7 @@ export function registerImportRoutes(
         id: string;
         row: (typeof rows)[number];
         custom: CustomValues;
+        before: CustomValues;
       }[] = [];
       for (const [index, row] of rows.entries()) {
         const skip = (
@@ -604,7 +644,7 @@ export function registerImportRoutes(
                   "This contact has deals with another company, so its company cannot change.",
                 );
             }
-            toUpdate.push({ id: match.id, row, custom });
+            toUpdate.push({ id: match.id, row, custom, before: match.custom });
             match.pending = true;
             statuses.push({ index, status: "update" });
           } else if (input.mode === "update")
@@ -676,7 +716,7 @@ export function registerImportRoutes(
             ],
           );
       }
-      for (const { id, row, custom } of toUpdate) {
+      for (const { id, row, custom, before } of toUpdate) {
         await client.query(
           `update public.contacts set name = $3,
              email = coalesce(nullif(email, ''), nullif($4, '')),
@@ -697,6 +737,7 @@ export function registerImportRoutes(
             JSON.stringify(custom),
           ],
         );
+        await logChanges("contact", id, before, custom);
         // Anything the contact did not have yet becomes a further email or number, up to ten.
         const current = await client.query<{
           email: string | null;

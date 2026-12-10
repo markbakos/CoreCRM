@@ -16,7 +16,7 @@ const tagColor = z.enum([
 ]);
 const tagName = z.string().trim().min(1).max(40);
 const maxTags = 200;
-const maxTagsPerRecord = 20;
+export const maxTagsPerRecord = 20;
 
 export function registerTagRoutes(
   app: FastifyInstance,

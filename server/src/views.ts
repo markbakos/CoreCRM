@@ -12,7 +12,7 @@ import { ApiError } from "./http-errors.js";
 import type { WorkspaceAccess, WorkspaceMember } from "./roles.js";
 
 const viewEntity = z.enum(["company", "contact", "deal", "task"]);
-const configSchema = z.strictObject({
+export const configSchema = z.strictObject({
   filter: filterSchema.optional(),
   sort: z
     .array(

@@ -172,6 +172,18 @@ try {
   assert.equal(report.update, 0);
   assert.equal(report.duplicate, 1);
 
+  // A huge nested filter is refused, not a server error.
+  let deep = { field: "name", op: "contains", value: "a" };
+  for (let i = 0; i < 20000; i++) deep = { op: "and", items: [deep] };
+  await refused("POST", "query/company", { filter: deep }, "owner", 400);
+
+  // Bulk tagging with a tag that does not exist is reported per record, not applied.
+  const none = await ok("POST", "bulk/company", {
+    selection: { ids: [odd.id] },
+    action: { type: "add_tag", tagId: "00000000-0000-4000-8000-000000000000" },
+  });
+  assert.equal(none.failed, 1);
+
   console.log("Review regression checks passed.");
 } finally {
   await fx.close();

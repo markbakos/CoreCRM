@@ -18,6 +18,7 @@ import {
 import { ApiError } from "./http-errors.js";
 import { taskBucket } from "./tasks.js";
 import type { WorkspaceAccess } from "./roles.js";
+import { escapeLike } from "./filters.js";
 
 const maxListed = 1000;
 const closeFields = {
@@ -101,7 +102,7 @@ export function registerDealRoutes(
       access(request, request.params.workspaceId, async (client) => {
         const filters = listSchema.parse(request.query);
         const search = filters.q
-          ? `%${filters.q.replace(/[\\%_]/g, "\\$&").toLowerCase()}%`
+          ? `%${escapeLike(filters.q.toLowerCase())}%`
           : null;
         const result = await client.query(
           `select ${dealSelect} from ${dealFrom}

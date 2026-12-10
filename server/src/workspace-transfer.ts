@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
+import { normaliseOptions, optionsSchema } from "./custom-fields.js";
+import {
+  normaliseValue,
+  type CustomValues,
+  type FieldDef,
+} from "./custom-values.js";
 import { ApiError } from "./http-errors.js";
+import { configSchema } from "./views.js";
 import { requireAdmin, type WorkspaceAccess } from "./roles.js";
 
 const format = "corecrm-workspace";
@@ -28,6 +35,63 @@ const exportQueries = {
 } as const;
 
 type Row = Record<string, unknown>;
+const notFit = () =>
+  new ApiError(
+    400,
+    "VALIDATION",
+    "Some of the data in this file does not fit CoreCRM's rules, so nothing was loaded.",
+  );
+
+// The file is untrusted: check what the database cannot (options, values, views) before writing.
+function assertFileFits(tables: Tables) {
+  const defs = new Map<string, FieldDef>();
+  const active: Record<string, number> = {};
+  const pinned: Record<string, number> = {};
+  try {
+    for (const row of tables.customFields) {
+      const options = normaliseOptions(
+        row.type as FieldDef["type"],
+        optionsSchema.parse(row.options ?? {}),
+      );
+      const def = { ...row, options } as unknown as FieldDef;
+      defs.set(`${def.entity}:${def.key}`, def);
+      if (!row.archivedAt) {
+        const entity = String(row.entity);
+        active[entity] = (active[entity] ?? 0) + 1;
+        if (row.pinned) pinned[entity] = (pinned[entity] ?? 0) + 1;
+      }
+    }
+    if (Object.values(active).some((n) => n > 60)) throw notFit();
+    if (Object.values(pinned).some((n) => n > 2)) throw notFit();
+    const records = [
+      ["company", tables.companies],
+      ["contact", tables.contacts],
+      ["deal", tables.deals],
+    ] as const;
+    for (const [entity, rows] of records)
+      for (const row of rows) {
+        const values = (row.custom ?? {}) as CustomValues;
+        for (const key of Object.keys(values)) {
+          const def = defs.get(`${entity}:${key}`);
+          if (!def) throw notFit();
+          // People are replaced by the importer afterwards.
+          if (def.type !== "user")
+            normaliseValue(def, values[key], { memberIds: new Set() });
+        }
+      }
+    for (const row of tables.activities) {
+      const noteId = ((row.payload ?? {}) as Row).noteId;
+      if (noteId !== undefined && !z.uuid().safeParse(noteId).success)
+        throw notFit();
+    }
+    for (const row of tables.views) configSchema.parse(row.config);
+  } catch (error) {
+    if (error instanceof ApiError && error.message.startsWith("Some of"))
+      throw error;
+    throw notFit();
+  }
+}
+
 type Tables = { -readonly [K in keyof typeof exportQueries]: Row[] };
 
 const fileSchema = z.object({
@@ -164,6 +228,7 @@ export function registerWorkspaceTransferRoutes(
             "CONFLICT",
             `A file can only be loaded into an empty workspace, and this one already has ${filled.rows.map((r) => r.name).join(", ")}.`,
           );
+        assertFileFits(tables);
         const me = member.userId;
         const ids = new Map<string, string>();
         const fresh = (old: unknown) => {

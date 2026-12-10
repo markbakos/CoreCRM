@@ -33,7 +33,7 @@ const choiceSchema = z.strictObject({
   color: z.enum(colors).optional(),
   archived: z.boolean().optional(),
 });
-const optionsSchema = z.strictObject({
+export const optionsSchema = z.strictObject({
   choices: z.array(choiceSchema).min(1).max(50).optional(),
   currency: currencyCode.optional(),
   decimals: z.number().int().min(0).max(6).optional(),
@@ -48,7 +48,7 @@ const slug = (text: string) =>
     .slice(0, 30);
 
 // Gives every choice a stable id and checks that none disappeared.
-function normaliseOptions(
+export function normaliseOptions(
   type: (typeof fieldTypes)[number],
   raw: z.infer<typeof optionsSchema>,
   previous: Choice[] = [],

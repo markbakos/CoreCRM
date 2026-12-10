@@ -5,6 +5,7 @@ import { entities, loadFieldDefs, type Entity } from "./custom-values.js";
 import { dealFrom, dealSelect } from "./deals.js";
 import {
   compileFilter,
+  escapeLike,
   fieldSpecs,
   filterSchema,
   newCtx,
@@ -80,17 +81,19 @@ function readOffset(after: string | undefined) {
   }
 }
 
-/** Runs a filtered, sorted, paged list for one kind of record. Shared with bulk actions. */
-export async function runQuery(
+// The conditions every list and every "all matching" bulk action share, so they never drift apart.
+async function buildWhere(
   client: PoolClient,
   workspaceId: string,
   meId: string,
   entity: Entity,
-  body: QueryBody,
+  { filter, q, archived }: { filter?: unknown; q?: string; archived: string },
 ) {
   const source = sources[entity];
-  const defs = await loadFieldDefs(client, workspaceId, entity);
-  const specs = fieldSpecs(entity, defs);
+  const specs = fieldSpecs(
+    entity,
+    await loadFieldDefs(client, workspaceId, entity),
+  );
   const tz = (
     await client.query<{ time_zone: string }>(
       "select time_zone from public.workspaces where id = $1",
@@ -100,14 +103,31 @@ export async function runQuery(
   const ctx = newCtx(source.alias, entity, [workspaceId], meId, tz);
   const a = source.alias;
   const conditions = [`${a}.workspace_id = $1`];
-  if (body.archived === "exclude") conditions.push(`${a}.archived_at is null`);
-  if (body.archived === "only") conditions.push(`${a}.archived_at is not null`);
-  if (body.q) {
-    const like = `%${body.q.replace(/[\\%_]/g, "\\$&").toLowerCase()}%`;
-    conditions.push(source.search(a, ctx.add(like)));
-  }
-  conditions.push(compileFilter(body.filter as Filter | undefined, specs, ctx));
-  const where = conditions.join(" and ");
+  if (archived === "exclude") conditions.push(`${a}.archived_at is null`);
+  if (archived === "only") conditions.push(`${a}.archived_at is not null`);
+  if (q)
+    conditions.push(
+      source.search(a, ctx.add(`%${escapeLike(q.toLowerCase())}%`)),
+    );
+  conditions.push(compileFilter(filter as Filter | undefined, specs, ctx));
+  return { source, specs, ctx, where: conditions.join(" and ") };
+}
+
+/** Runs a filtered, sorted, paged list for one kind of record. Shared with bulk actions. */
+export async function runQuery(
+  client: PoolClient,
+  workspaceId: string,
+  meId: string,
+  entity: Entity,
+  body: QueryBody,
+) {
+  const { source, specs, ctx, where } = await buildWhere(
+    client,
+    workspaceId,
+    meId,
+    entity,
+    body,
+  );
 
   const order = body.sort.map(({ field, dir }) => {
     const spec = specs.get(field);
@@ -115,7 +135,7 @@ export async function runQuery(
       throw new ApiError(400, "VALIDATION", `Cannot sort by "${field}".`);
     return `${spec.expr(ctx)} ${dir === "desc" ? "desc" : "asc"} nulls last`;
   });
-  order.push(source.defaultOrder(a));
+  order.push(source.defaultOrder(source.alias));
 
   const offset = readOffset(body.after);
   const limitParam = ctx.add(body.limit + 1);
@@ -152,29 +172,16 @@ export async function matchingIds(
   archived: "exclude" | "include" | "only",
   cap: number,
 ) {
-  const source = sources[entity];
-  const specs = fieldSpecs(
+  const { source, ctx, where } = await buildWhere(
+    client,
+    workspaceId,
+    meId,
     entity,
-    await loadFieldDefs(client, workspaceId, entity),
+    { filter, q, archived },
   );
-  const tz = (
-    await client.query<{ time_zone: string }>(
-      "select time_zone from public.workspaces where id = $1",
-      [workspaceId],
-    )
-  ).rows[0]!.time_zone;
-  const ctx = newCtx(source.alias, entity, [workspaceId], meId, tz);
   const a = source.alias;
-  const conditions = [`${a}.workspace_id = $1`];
-  if (archived === "exclude") conditions.push(`${a}.archived_at is null`);
-  if (archived === "only") conditions.push(`${a}.archived_at is not null`);
-  if (q) {
-    const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-    conditions.push(source.search(a, ctx.add(like.toLowerCase())));
-  }
-  conditions.push(compileFilter(filter, specs, ctx));
   const result = await client.query<{ id: string }>(
-    `select ${a}.id from ${source.from} where ${conditions.join(" and ")} order by ${a}.id limit ${ctx.add(cap + 1)}`,
+    `select ${a}.id from ${source.from} where ${where} order by ${a}.id limit ${ctx.add(cap + 1)}`,
     ctx.params,
   );
   return result.rows.map((row) => row.id);

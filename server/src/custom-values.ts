@@ -3,13 +3,13 @@ import { z } from "zod";
 import { currencyCode } from "./currency.js";
 import { ApiError } from "./http-errors.js";
 
-export const entities = ["company", "contact", "deal"] as const;
-export type Entity = (typeof entities)[number];
-export const entityTable = {
-  company: "companies",
-  contact: "contacts",
-  deal: "deals",
-} as const satisfies Record<Entity, string>;
+// The records that carry custom fields are the same three kinds a timeline belongs to.
+export {
+  subjectTypes as entities,
+  subjectTable as entityTable,
+  type SubjectType as Entity,
+} from "./activities.js";
+import type { SubjectType as Entity } from "./activities.js";
 
 export const fieldTypes = [
   "text",

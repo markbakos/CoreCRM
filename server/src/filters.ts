@@ -16,15 +16,35 @@ const leafSchema = z.strictObject({
   op: z.string().min(1).max(30),
   value: z.unknown().optional(),
 });
-export const filterSchema: z.ZodType<Filter> = z.lazy(() =>
+const groupOrLeaf: z.ZodType<Filter> = z.lazy(() =>
   z.union([
     z.strictObject({
       op: z.enum(["and", "or"]),
-      items: z.array(filterSchema).max(30),
+      items: z.array(groupOrLeaf).max(30),
     }),
     leafSchema,
   ]),
 ) as z.ZodType<Filter>;
+// Measured without recursion first, so a huge nested body is a 400, not a stack overflow.
+function isShallow(value: unknown) {
+  const stack: [unknown, number][] = [[value, 0]];
+  let seen = 0;
+  while (stack.length) {
+    const [node, depth] = stack.pop()!;
+    if (++seen > maxNodes * 4 || depth > maxDepth + 2) return false;
+    const items = (node as { items?: unknown } | null)?.items;
+    if (Array.isArray(items))
+      for (const item of items) stack.push([item, depth + 1]);
+  }
+  return true;
+}
+export const filterSchema: z.ZodType<Filter> = z
+  .unknown()
+  .refine(
+    isShallow,
+    "Groups are nested too deeply or there are too many conditions.",
+  )
+  .pipe(groupOrLeaf) as z.ZodType<Filter>;
 
 export type FilterType =
   | "text"
@@ -125,7 +145,7 @@ const bad = (message: string): never => {
   throw new ApiError(400, "VALIDATION", message);
 };
 
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+export const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" && z.uuid().safeParse(value).success;
 

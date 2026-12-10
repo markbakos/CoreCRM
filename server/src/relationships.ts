@@ -16,6 +16,7 @@ import {
 } from "./contact-methods.js";
 import { ApiError } from "./http-errors.js";
 import type { WorkspaceAccess } from "./roles.js";
+import { escapeLike } from "./filters.js";
 
 const name = z.string().trim().min(1).max(100);
 const archivedAt = z.iso.datetime({ offset: true }).nullable();
@@ -158,7 +159,7 @@ export function registerRelationshipRoutes(
           request.query,
         );
         const cursor = readCursor(after, sort);
-        const search = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
+        const search = q ? `%${escapeLike(q)}%` : null;
         const searchColumns =
           resource.table === "companies"
             ? ["name", "domain", "industry"]

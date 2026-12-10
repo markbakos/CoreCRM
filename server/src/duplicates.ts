@@ -1,3 +1,4 @@
+import { entityTable } from "./custom-values.js";
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -14,7 +15,7 @@ import type { WorkspaceAccess } from "./roles.js";
 
 const mergeEntities = z.enum(["company", "contact"]);
 type MergeEntity = z.infer<typeof mergeEntities>;
-const table = { company: "companies", contact: "contacts" } as const;
+const table = entityTable;
 const undoDays = 7;
 const maxGroups = 50;
 

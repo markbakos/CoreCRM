@@ -15,6 +15,7 @@ import {
 import { filterSchema } from "./filters.js";
 import { ApiError } from "./http-errors.js";
 import { matchingIds } from "./query.js";
+import { maxTagsPerRecord } from "./tags.js";
 import type { WorkspaceAccess } from "./roles.js";
 
 const maxSelected = 5000;
@@ -106,6 +107,22 @@ async function applyOne(
       return true;
     }
     case "add_tag": {
+      const tag = await client.query(
+        "select 1 from public.tags where workspace_id = $1 and id = $2",
+        [workspaceId, action.tagId],
+      );
+      if (!tag.rowCount)
+        throw new ApiError(400, "VALIDATION", "That tag does not exist.");
+      const held = await client.query<{ n: number }>(
+        "select count(*)::int as n from public.record_tags where workspace_id = $1 and subject_type = $2 and subject_id = $3 and tag_id <> $4",
+        [workspaceId, entity, id, action.tagId],
+      );
+      if (held.rows[0]!.n >= maxTagsPerRecord)
+        throw new ApiError(
+          409,
+          "LIMIT",
+          `A record can have at most ${maxTagsPerRecord} tags.`,
+        );
       const result = await client.query(
         `insert into public.record_tags (workspace_id, tag_id, subject_type, subject_id)
          select workspace_id, id, $3, $4 from public.tags where workspace_id = $1 and id = $2
@@ -177,6 +194,11 @@ async function applyOne(
           "VALIDATION",
           "That stage belongs to another pipeline.",
         );
+      // The same pipeline lock a single move takes, so positions stay unique.
+      await client.query(
+        "select id from public.pipelines where workspace_id = $1 and id = $2 for update",
+        [workspaceId, row.pipeline_id],
+      );
       await client.query(
         `update public.deals set stage_id = $3,
            position = (select coalesce(max(position) + 1, 0) from public.deals where workspace_id = $1 and stage_id = $3)

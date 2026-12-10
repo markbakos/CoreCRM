@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { WorkspaceAccess } from "./roles.js";
+import { escapeLike } from "./filters.js";
 
 const perType = 5;
 const querySchema = z.strictObject({ q: z.string().trim().min(1).max(100) });
@@ -26,7 +27,7 @@ export function registerSearchRoutes(
       access(request, request.params.workspaceId, async (client) => {
         const { q } = querySchema.parse(request.query);
         const needle = q.toLowerCase();
-        const escaped = needle.replace(/[\\%_]/g, "\\$&");
+        const escaped = escapeLike(needle);
         const params = [
           request.params.workspaceId,
           `%${escaped}%`,
