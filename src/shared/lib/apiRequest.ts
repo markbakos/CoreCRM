@@ -78,6 +78,7 @@ export async function apiRequest<T>(
     );
   }
   try {
+    if (response.status === 204) return schema.parse(undefined);
     return schema.parse(await response.json());
   } catch {
     throw new RequestError(

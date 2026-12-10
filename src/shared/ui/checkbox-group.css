@@ -1,0 +1,17 @@
+.ui-checkbox-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.ui-checkbox-group > legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+.ui-checkbox-group-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}

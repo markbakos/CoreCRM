@@ -58,8 +58,8 @@ export function parseWorkspaceRoute(
     section:
       section === "team" && !isLocalMode
         ? "team"
-        : section === "pipelines"
-          ? "pipelines"
+        : section === "pipelines" || section === "fields"
+          ? section
           : "general",
     workspaceId: params.get("workspace"),
     filters: {
