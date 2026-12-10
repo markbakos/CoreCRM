@@ -15,6 +15,7 @@ type SetupInput = {
   password: string;
   currency: string;
   template: PipelineTemplate;
+  timeZone?: string;
   setupCode?: string;
 };
 

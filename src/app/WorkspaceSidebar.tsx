@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   ArrowUpDown,
+  CalendarCheck,
   Building2,
   Columns3,
   Layers2,
@@ -58,7 +59,7 @@ export function WorkspaceSidebar({
   const link = { current: page, workspaceId: workspace.id };
   return (
     <>
-      <a className="brand" href={`#pipeline?workspace=${workspace.id}`}>
+      <a className="brand" href={`#home?workspace=${workspace.id}`}>
         <span className="brand-symbol">
           <Layers2 size={22} />
         </span>
@@ -93,6 +94,9 @@ export function WorkspaceSidebar({
       )}
       <p className="nav-label">WORKSPACE</p>
       <nav aria-label="Main navigation">
+        <NavLink page="home" icon={<CalendarCheck size={18} />} {...link}>
+          My day
+        </NavLink>
         <NavLink page="pipeline" icon={<Columns3 size={18} />} {...link}>
           Pipeline
         </NavLink>

@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 // The same bootstrap schema the server uses, so rules and constraints are identical.
 import schema from "../../server/schema.sql?raw";
 import {
@@ -15,6 +16,8 @@ const migrations = parseMigrations(
   }) as Record<string, string>,
 );
 
+// Part-of-a-word search needs the same trigram extension the server uses.
+const extensions = { pg_trgm };
 const dataDir = "idb://corecrm-local";
 const databaseName = "/pglite/corecrm-local";
 
@@ -42,7 +45,7 @@ let opened: Promise<PGlite> | undefined;
 
 export function openLocalDatabase() {
   opened ??= (async () => {
-    const db = new PGlite(dataDir);
+    const db = new PGlite(dataDir, { extensions });
     await db.waitReady;
     const installed = await db.query<{ ready: boolean }>(
       "select to_regclass('public.workspaces') is not null as ready",
@@ -88,7 +91,7 @@ export async function restoreBackup(file: Blob) {
   await db.close();
   opened = undefined;
   await deleteStorage();
-  const restored = new PGlite(dataDir, { loadDataDir: file });
+  const restored = new PGlite(dataDir, { loadDataDir: file, extensions });
   await restored.waitReady;
   const check = await restored.query<{ ready: boolean }>(
     "select to_regclass('public.workspaces') is not null as ready",

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Columns3,
   LayoutGrid,
@@ -22,6 +22,7 @@ import {
   formatTotals,
   totalsByCurrency,
   type Deal,
+  type DealMove,
 } from "./model";
 import { useDealBoard } from "./useDealBoard";
 import { Notice, StatusMessage } from "../../shared/ui/Notice";
@@ -29,6 +30,9 @@ import { EmptyState, ErrorState } from "../../shared/ui/EmptyState";
 import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
 import { CheckboxMenu } from "../../shared/ui/CheckboxMenu";
 import { CheckboxField, InlineField } from "../../shared/ui/ToolbarFields";
+import { useToast } from "../../shared/ui/Toast";
+import { useTasksRevision } from "../tasks";
+import { RecordActivity } from "../timeline";
 
 type Editing =
   | { kind: "new"; stageId: string; requestId: string }
@@ -42,6 +46,9 @@ type DealsWorkspaceProps = {
   // Shown under the page heading, e.g. a getting-started panel.
   banner?: ReactNode;
   onDealSaved?: () => void;
+  // A deal to open as soon as the board has loaded, e.g. from search or a task.
+  openDealId?: string | null;
+  onOpenDealHandled?: () => void;
 };
 
 export function DealsWorkspace({
@@ -51,14 +58,44 @@ export function DealsWorkspace({
   onReauthenticate,
   banner,
   onDealSaved,
+  openDealId,
+  onOpenDealHandled,
 }: DealsWorkspaceProps) {
   const board = useDealBoard(api);
+  const toast = useToast();
+  const tasksRevision = useTasksRevision();
+  const { reloadDeals } = board;
+  // A task that was added, finished or moved changes a card's next step.
+  useEffect(() => {
+    if (tasksRevision > 0) reloadDeals();
+  }, [tasksRevision, reloadDeals]);
   const [view, setView] = useState<"board" | "table">("board");
   // Per-stage choices the user made; stages without one follow the default (open stages shown).
   const [stageChoices, setStageChoices] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<Editing | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [failure, setFailure] = useState<number | null>(null);
+  const { selectPipeline } = board;
+  useEffect(() => {
+    if (!openDealId) return;
+    let isCurrent = true;
+    api.getDeal(openDealId).then(
+      (deal) => {
+        if (!isCurrent) return;
+        selectPipeline(deal.pipelineId);
+        setSaveError(null);
+        setFailure(null);
+        setEditing({ kind: "existing", deal });
+        onOpenDealHandled?.();
+      },
+      () => {
+        if (isCurrent) onOpenDealHandled?.();
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [openDealId, api, selectPipeline, onOpenDealHandled]);
 
   if (board.setup.status === "loading")
     return <StatusMessage>Loading pipeline…</StatusMessage>;
@@ -133,6 +170,43 @@ export function DealsWorkspace({
       board.applySaved(saved);
       onDealSaved?.();
       board.setNotice({ kind: "info", text: `${saved.title} saved.` });
+      if (
+        editing.kind === "existing" &&
+        !!saved.archivedAt !== !!editing.deal.archivedAt
+      )
+        toast({
+          message: saved.archivedAt
+            ? `Archived “${saved.title}”.`
+            : `Restored “${saved.title}”.`,
+          action: {
+            label: "Undo",
+            onAction: () => {
+              void api
+                .updateDeal(saved.id, {
+                  title: saved.title,
+                  companyId: saved.companyId,
+                  contactId: saved.contactId,
+                  ownerId: saved.ownerId,
+                  amountMinor: saved.amountMinor,
+                  currency: saved.currency,
+                  expectedCloseOn: saved.expectedCloseOn,
+                  closeReason: saved.closeReason,
+                  notes: saved.notes,
+                  archivedAt: editing.deal.archivedAt,
+                  expectedVersion: saved.version,
+                })
+                .then(board.applySaved, (error: unknown) =>
+                  board.setNotice({
+                    kind: "error",
+                    text:
+                      error instanceof Error
+                        ? error.message
+                        : "Could not undo.",
+                  }),
+                );
+            },
+          },
+        });
       return true;
     } catch (error) {
       setSaveError(
@@ -141,6 +215,34 @@ export function DealsWorkspace({
       setFailure(error instanceof RequestError ? error.status : null);
       return false;
     }
+  }
+  function handleMove(move: DealMove, stageName: string) {
+    const previous = board.deals.find((deal) => deal.id === move.id);
+    const peers = board.deals.filter(
+      (deal) => deal.stageId === previous?.stageId,
+    );
+    const after = peers[peers.findIndex((deal) => deal.id === move.id) + 1];
+    const isMoved = board.moveDeal(move, stageName);
+    if (isMoved && previous && previous.stageId !== move.stageId)
+      toast({
+        message: `Moved “${previous.title}” to ${stageName}.`,
+        action: {
+          label: "Undo",
+          onAction: () =>
+            board.moveDeal(
+              {
+                id: move.id,
+                stageId: previous.stageId,
+                beforeId: after?.id ?? null,
+              },
+              stageName === ""
+                ? ""
+                : (stages.find((stage) => stage.id === previous.stageId)
+                    ?.name ?? ""),
+            ),
+        },
+      });
+    return isMoved;
   }
   async function loadLatest() {
     if (editing?.kind !== "existing") return;
@@ -276,8 +378,8 @@ export function DealsWorkspace({
           <span className="pipeline-summary">
             <strong>{formatTotals(totalsByCurrency(open))}</strong> open value{" "}
             <span aria-hidden="true">·</span>{" "}
-            {open.filter((deal) => !deal.nextAction).length} without a next
-            action <span aria-hidden="true">·</span>{" "}
+            {open.filter((deal) => !deal.nextTask).length} without a next task{" "}
+            <span aria-hidden="true">·</span>{" "}
             <span aria-live="polite">{shown.length} shown</span>
           </span>
         </div>
@@ -326,7 +428,7 @@ export function DealsWorkspace({
               deals={shown}
               onOpen={openDeal}
               onCreate={createDeal}
-              onMove={board.moveDeal}
+              onMove={handleMove}
             />
           </>
         ) : (
@@ -362,8 +464,8 @@ export function DealsWorkspace({
               },
               {
                 id: "next",
-                header: "Next action",
-                render: (deal) => deal.nextAction || "No next action",
+                header: "Next task",
+                render: (deal) => deal.nextTask?.title ?? "No next task",
               },
               {
                 id: "owner",
@@ -386,6 +488,18 @@ export function DealsWorkspace({
           }}
           stages={stages}
           members={members}
+          closeReasons={settings.closeReasons}
+          activity={
+            editorDeal ? (
+              <RecordActivity
+                workspaceId={workspaceId}
+                currentUserId={currentUserId}
+                canEditAnyNote={settings.role !== "member"}
+                record={{ type: "deal", id: editorDeal.id }}
+                recordName={editorDeal.title}
+              />
+            ) : undefined
+          }
           error={saveError}
           footerActions={actions}
           onSave={handleSave}

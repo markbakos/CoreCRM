@@ -1,0 +1,13 @@
+.ui-editor-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ui-editor-panel[hidden] {
+  display: none;
+}
+.ui-editor-panel > form {
+  overflow: hidden;
+}

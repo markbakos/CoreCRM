@@ -15,6 +15,8 @@ const setupSchema = z.strictObject({
   password: z.string().min(12).max(128),
   currency: currencyCode,
   template: z.enum(pipelineTemplateIds),
+  // Where the people are; "today" for due dates follows it. Ignored if unknown.
+  timeZone: z.string().max(64).optional(),
   setupCode: z.string().max(200).optional(),
 });
 
@@ -68,7 +70,14 @@ export function registerSetupRoutes(
           JSON.stringify(template.stages),
         ],
       );
-      return result.rows[0]?.id;
+      const id = result.rows[0]?.id;
+      if (id && input.timeZone)
+        await pool.query(
+          `update public.workspaces set time_zone = $2
+           where id = $1 and exists (select 1 from pg_catalog.pg_timezone_names where name = $2)`,
+          [id, input.timeZone],
+        );
+      return id;
     });
     return reply.code(201).send({ workspaceId });
   });
