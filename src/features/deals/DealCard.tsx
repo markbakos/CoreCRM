@@ -2,6 +2,7 @@ import { Circle, Clock3 } from "lucide-react";
 import type { ReactNode } from "react";
 import * as ActionCard from "../../shared/ui/ActionCard";
 import { Avatar } from "../../shared/ui/Avatar";
+import { Chip } from "../../shared/ui/Chip";
 import { formatMoney, type Deal } from "./model";
 
 export function DealCard({
@@ -28,13 +29,24 @@ export function DealCard({
         <ActionCard.Value>
           {formatMoney(deal.amountMinor, deal.currency)}
         </ActionCard.Value>
-        <ActionCard.Metadata className={!deal.nextAction ? "missing" : ""}>
-          {deal.nextAction ? (
+        <ActionCard.Metadata className={!deal.nextTask ? "missing" : ""}>
+          {deal.nextTask ? (
             <Clock3 size={13} aria-hidden="true" />
           ) : (
             <Circle size={13} aria-hidden="true" />
           )}
-          <span>{deal.nextAction || "Add a next action"}</span>
+          <span>{deal.nextTask?.title ?? "Add a task"}</span>
+          {deal.nextTask &&
+            (deal.nextTask.bucket === "overdue" ||
+              deal.nextTask.bucket === "today") && (
+              <Chip
+                variant={
+                  deal.nextTask.bucket === "overdue" ? "danger" : "warning"
+                }
+              >
+                {deal.nextTask.bucket === "overdue" ? "Overdue" : "Today"}
+              </Chip>
+            )}
         </ActionCard.Metadata>
         <ActionCard.Footer>
           <span>{deal.contactName ?? "No contact yet"}</span>

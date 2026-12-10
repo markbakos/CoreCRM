@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { recordActivity, recordArchiveChange } from "./activities.js";
 import { ApiError } from "./http-errors.js";
 import type { WorkspaceAccess } from "./roles.js";
 
@@ -102,6 +103,9 @@ const resources = [
   },
 ] as const;
 
+const subjectOfTable = (table: "companies" | "contacts") =>
+  table === "companies" ? "company" : "contact";
+
 export function registerRelationshipRoutes(
   app: FastifyInstance,
   access: WorkspaceAccess,
@@ -185,7 +189,7 @@ export function registerRelationshipRoutes(
         const record = await access(
           request,
           request.params.workspaceId,
-          async (client) => {
+          async (client, member) => {
             const input = createSchema.parse(request.body);
             const values = resource.keys.map(
               (key) => input[key as keyof typeof input],
@@ -208,7 +212,16 @@ export function registerRelationshipRoutes(
                 ...values,
               ],
             );
-            if (result.rowCount) return result.rows[0];
+            if (result.rowCount) {
+              await recordActivity(
+                client,
+                request.params.workspaceId,
+                member.userId,
+                { type: subjectOfTable(resource.table), id: result.rows[0].id },
+                "created",
+              );
+              return result.rows[0];
+            }
             const replay = await client.query(
               `select ${resource.select} from ${table}
                where workspace_id = $1 and creation_key = $2 and creation_hash = $3`,
@@ -230,9 +243,15 @@ export function registerRelationshipRoutes(
     app.patch<{ Params: { workspaceId: string; recordId: string } }>(
       `${path}/:recordId`,
       async (request) =>
-        access(request, request.params.workspaceId, async (client) => {
+        access(request, request.params.workspaceId, async (client, member) => {
           const recordId = recordIdSchema.parse(request.params.recordId);
           const input = updateSchema.parse(request.body);
+          const before = (
+            await client.query<{ archived_at: Date | null }>(
+              `select archived_at from ${table} where workspace_id = $1 and id = $2 for update`,
+              [request.params.workspaceId, recordId],
+            )
+          ).rows[0];
           const values = resource.keys.map(
             (key) => input[key as keyof typeof input],
           );
@@ -249,7 +268,18 @@ export function registerRelationshipRoutes(
               ...values,
             ],
           );
-          if (result.rowCount) return result.rows[0];
+          if (result.rowCount) {
+            if (before)
+              await recordArchiveChange(
+                client,
+                request.params.workspaceId,
+                member.userId,
+                { type: subjectOfTable(resource.table), id: recordId },
+                before.archived_at,
+                input.archivedAt,
+              );
+            return result.rows[0];
+          }
           const existing = await client.query(
             `select 1 from ${table} where workspace_id = $1 and id = $2`,
             [request.params.workspaceId, recordId],

@@ -419,7 +419,6 @@ try {
         contactId: null,
         ownerId,
         amountMinor: 100,
-        nextAction: "",
         notes: "",
         stageId: stage,
       }),

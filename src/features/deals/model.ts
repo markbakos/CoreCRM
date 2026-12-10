@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { formatMoney, minorDigits } from "../../shared/lib/money";
+
+export { formatMoney };
 
 const timestamp = z.iso.datetime({ offset: true }).nullable();
 export const stageSchema = z.object({
@@ -15,6 +18,13 @@ export const pipelineSchema = z.object({
   version: z.number().int().positive(),
   stages: z.array(stageSchema),
 });
+const nextTaskSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  dueOn: z.string().nullable(),
+  dueTime: z.string().nullable(),
+  bucket: z.enum(["overdue", "today", "upcoming", "later", "none"]),
+});
 export const dealSchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -29,7 +39,13 @@ export const dealSchema = z.object({
   position: z.number().int(),
   amountMinor: z.number().int().nonnegative().nullable(),
   currency: z.string().regex(/^[A-Z]{3}$/),
-  nextAction: z.string(),
+  expectedCloseOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
+  closeReason: z.string().nullable(),
+  // The earliest unfinished task of the deal; null when nobody has planned a next step.
+  nextTask: nextTaskSchema.nullable(),
   notes: z.string(),
   archivedAt: timestamp,
   version: z.number().int().positive(),
@@ -44,6 +60,8 @@ export const settingsSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   defaultCurrency: z.string().regex(/^[A-Z]{3}$/),
+  timeZone: z.string(),
+  closeReasons: z.array(z.string()),
   role: z.enum(["owner", "admin", "member"]),
 });
 export type Stage = z.infer<typeof stageSchema>;
@@ -56,26 +74,6 @@ export type DealMove = {
   stageId: string;
   beforeId: string | null;
 };
-
-function minorDigits(currency: string) {
-  return (
-    new Intl.NumberFormat("en", {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  );
-}
-
-export function formatMoney(amountMinor: number | null, currency: string) {
-  if (amountMinor === null) return "No value";
-  const digits = minorDigits(currency);
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(amountMinor / 10 ** digits);
-}
 
 export function amountToText(amountMinor: number | null, currency: string) {
   if (amountMinor === null) return "";

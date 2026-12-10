@@ -35,7 +35,7 @@ try {
   await expect(editor.getByLabel("Deal owner")).toHaveValue(ownerId);
   await editor.getByLabel("Deal name").fill("Euro deal");
   await editor.getByLabel("Deal value").fill("1250.50");
-  await editor.getByLabel("Next action").fill("Send quote");
+  await editor.getByLabel("Expected close date").fill("2027-03-01");
   await editor.getByRole("button", { name: "Save deal", exact: true }).click();
   await expect(editor).not.toBeVisible();
   await expect(card("New", "Euro deal")).toContainText(/1,250\.50/);
@@ -114,15 +114,15 @@ try {
   await card("Negotiation", "Euro deal").click();
   editor = page.getByRole("dialog", { name: "Euro deal", exact: true });
   await admin.query(
-    "update public.deals set next_action = 'Changed elsewhere' where title = 'Euro deal'",
+    "update public.deals set expected_close_on = '2027-04-02' where title = 'Euro deal'",
   );
-  await editor.getByLabel("Next action").fill("My draft");
+  await editor.getByLabel("Expected close date").fill("2027-05-03");
   await editor.getByRole("button", { name: "Save deal", exact: true }).click();
   await expect(editor.getByRole("alert")).toContainText("changed");
   page.once("dialog", (dialog) => dialog.accept());
   await editor.getByRole("button", { name: "Load latest version" }).click();
-  await expect(editor.getByLabel("Next action")).toHaveValue(
-    "Changed elsewhere",
+  await expect(editor.getByLabel("Expected close date")).toHaveValue(
+    "2027-04-02",
   );
   await editor.getByLabel("Deal value").fill("2000");
   await editor.getByLabel("Currency").selectOption("GBP");

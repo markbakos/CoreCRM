@@ -52,6 +52,9 @@ try {
     viewport: { width: 1440, height: 1000 },
     acceptDownloads: true,
   });
+  await context.addInitScript(() =>
+    localStorage.setItem("corecrm:landing", "pipeline"),
+  );
   const errors = [];
   const open = async () => {
     const page = await context.newPage();
@@ -183,6 +186,46 @@ try {
   ).toBeVisible();
   await page.getByRole("link", { name: "Contacts", exact: true }).click();
   await expect(page.getByText("Ann Lee")).toBeVisible();
+
+  // Tasks, notes, the timeline and search run on the same server code in the browser.
+  await page.getByRole("link", { name: "My day", exact: true }).click();
+  await page
+    .getByRole("button", { name: "New task", exact: true })
+    .first()
+    .click();
+  const taskEditor = page.getByRole("dialog", {
+    name: "New task",
+    exact: true,
+  });
+  await taskEditor.getByLabel("What needs to be done").fill("Call the studio");
+  await taskEditor.getByRole("button", { name: "Today", exact: true }).click();
+  await taskEditor
+    .getByRole("button", { name: "Save task", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Today", exact: true }),
+  ).toContainText("Call the studio");
+  await page.getByRole("link", { name: "Pipeline", exact: true }).click();
+  await page
+    .locator("button.action-card", { hasText: "First local deal" })
+    .click();
+  const dealEditor = page.getByRole("dialog", { name: "First local deal" });
+  await dealEditor.getByRole("tab", { name: "Activity" }).click();
+  await dealEditor.getByLabel("Add to the timeline").fill("Met at the fair");
+  await dealEditor
+    .getByRole("button", { name: "Add note", exact: true })
+    .click();
+  await expect(
+    dealEditor.getByRole("list", { name: "Timeline" }),
+  ).toContainText("Met at the fair");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search CoreCRM" });
+  await palette.getByRole("combobox").fill("fair");
+  await expect(
+    palette.getByRole("option", { name: /Met at the fair/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Only one tab may use the data at a time.
   const second = await context.newPage();

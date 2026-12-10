@@ -501,7 +501,8 @@
   margin: var(--space-4) var(--space-6);
   color: var(--muted);
 }
-.editor-body form {
+.editor-body > form,
+.editor-body > .ui-editor-panel > form {
   min-height: 0;
   flex: 1;
   display: flex;

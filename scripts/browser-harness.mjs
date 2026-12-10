@@ -80,8 +80,19 @@ export async function startHarness({
     });
 
     const errors = [];
-    async function newPage(viewport = { width: 1440, height: 1000 }) {
+    // Older suites expect the pipeline first; pass landing: "home" to see My day.
+    async function newPage(
+      viewport = { width: 1440, height: 1000 },
+      { landing = "pipeline" } = {},
+    ) {
       const context = await resources.browser.newContext({ viewport });
+      await context.addInitScript((value) => {
+        try {
+          localStorage.setItem("corecrm:landing", value);
+        } catch {
+          // about:blank has no storage.
+        }
+      }, landing);
       const page = await context.newPage();
       page.setDefaultTimeout(7000);
       page.on("pageerror", (error) => errors.push(error.message));

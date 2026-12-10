@@ -2,7 +2,7 @@ import type { SettingsSection } from "../features/settings";
 import { isLocalMode } from "../shared/lib/appMode";
 
 export type WorkspacePage =
-  "pipeline" | "companies" | "contacts" | "settings" | "data";
+  "home" | "pipeline" | "companies" | "contacts" | "settings" | "data";
 
 export interface ListFilters {
   q: string;
@@ -10,27 +10,51 @@ export interface ListFilters {
   archived: "include" | "exclude";
 }
 
+export interface RecordTarget {
+  type: "company" | "contact" | "deal";
+  id: string;
+}
+
 export interface WorkspaceRoute {
   page: WorkspacePage;
+  /** A record the page should open as soon as it has loaded (`open=deal:<id>`). */
+  open: RecordTarget | null;
   section: SettingsSection;
   workspaceId: string | null;
   filters: ListFilters;
 }
 
 const pages: readonly WorkspacePage[] = [
+  "home",
+  "pipeline",
   "companies",
   "contacts",
   "settings",
   "data",
 ];
 
+const openPattern =
+  /^(company|contact|deal):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
 /** Reads the page, settings section, workspace and list filters from `#page?query`. */
-export function parseWorkspaceRoute(hash: string): WorkspaceRoute {
+export function parseWorkspaceRoute(
+  hash: string,
+  landing: "home" | "pipeline" = "home",
+): WorkspaceRoute {
   const [rawPage, query = ""] = hash.replace(/^#/, "").split("?");
   const params = new URLSearchParams(query);
   const section = params.get("section");
   return {
-    page: pages.find((page) => page === rawPage) ?? "pipeline",
+    page: pages.find((page) => page === rawPage) ?? landing,
+    open: (() => {
+      const match = openPattern.exec(params.get("open") ?? "");
+      return match
+        ? {
+            type: match[1] as RecordTarget["type"],
+            id: match[2]!.toLowerCase(),
+          }
+        : null;
+    })(),
     section:
       section === "team" && !isLocalMode
         ? "team"

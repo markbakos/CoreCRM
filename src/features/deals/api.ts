@@ -19,7 +19,8 @@ export type DealFields = {
   ownerId: string | null;
   amountMinor: number | null;
   currency: string;
-  nextAction: string;
+  expectedCloseOn: string | null;
+  closeReason: string | null;
   notes: string;
 };
 type NewDeal = DealFields & { stageId: string; requestId: string };
@@ -46,6 +47,8 @@ export interface DealsApi {
   updateSettings(input: {
     name: string;
     defaultCurrency: string;
+    timeZone?: string;
+    closeReasons?: string[];
   }): Promise<WorkspaceSettings>;
   getMembers(signal?: AbortSignal): Promise<Member[]>;
   getPipelines(signal?: AbortSignal): Promise<Pipeline[]>;

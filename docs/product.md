@@ -16,7 +16,7 @@ The model is open source under the MIT License, with core features available pub
 
 - Sign in securely, recover access, invite colleagues, and manage team permissions.
 - Maintain shared company and contact records, their relationships, searchable lists, and archived records.
-- Track deals through configurable sales pipelines, record wins and losses, reopen deals, and retain meaningful change history.
+- Track deals through configurable sales pipelines, record wins and losses, reopen deals, and retain meaningful change history on each record.
 - Assign follow-up tasks, record notes and interactions, and see overdue work and the next action for a deal.
 - Receive private reminders and notifications, with understandable behavior when the installation is unavailable.
 - Understand pipeline value and sales outcomes using clearly defined date ranges and currencies.

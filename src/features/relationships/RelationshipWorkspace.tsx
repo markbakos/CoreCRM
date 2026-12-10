@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Building2, Users, Plus } from "lucide-react";
 import { Avatar } from "../../shared/ui/Avatar";
 import { Button } from "../../shared/ui/Button";
@@ -27,6 +27,7 @@ import type { Company, Contact } from "./model";
 import { Notice, StatusMessage } from "../../shared/ui/Notice";
 import { EmptyState, ErrorState } from "../../shared/ui/EmptyState";
 import { CheckboxField, InlineField } from "../../shared/ui/ToolbarFields";
+import { RecordActivity } from "../timeline";
 
 type Resource = "companies" | "contacts";
 type Editable =
@@ -38,6 +39,11 @@ type RelationshipWorkspaceProps = {
   filters: RelationshipFilters;
   onFiltersChange: (filters: RelationshipFilters) => void;
   onReauthenticate: () => void;
+  currentUserId: string;
+  canEditAnyNote: boolean;
+  // A record to open as soon as the page has loaded, e.g. from search or a task.
+  openId?: string | null;
+  onOpenHandled?: () => void;
 };
 export function RelationshipWorkspace({
   workspaceId,
@@ -45,6 +51,10 @@ export function RelationshipWorkspace({
   filters,
   onFiltersChange,
   onReauthenticate,
+  currentUserId,
+  canEditAnyNote,
+  openId,
+  onOpenHandled,
 }: RelationshipWorkspaceProps) {
   const search = useDebouncedValue(filters.q);
   const load = useCallback(
@@ -117,6 +127,28 @@ export function RelationshipWorkspace({
           },
     );
   }
+  useEffect(() => {
+    if (!openId) return;
+    let isCurrent = true;
+    (resource === "companies"
+      ? getCompany(workspaceId, openId)
+      : getContact(workspaceId, openId)
+    ).then(
+      (record) => {
+        if (!isCurrent) return;
+        open(record);
+        onOpenHandled?.();
+      },
+      () => {
+        if (isCurrent) onOpenHandled?.();
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+    // `open` only sets state, so it is not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, resource, workspaceId]);
   async function loadLatest() {
     if (!editing?.version) return;
     if (!window.confirm("Replace your draft with the latest saved version?"))
@@ -333,6 +365,17 @@ export function RelationshipWorkspace({
           relatedContacts={editing.contactCount}
           relatedDeals={0}
           error={saveError}
+          activity={
+            editing.version ? (
+              <RecordActivity
+                workspaceId={workspaceId}
+                currentUserId={currentUserId}
+                canEditAnyNote={canEditAnyNote}
+                record={{ type: "company", id: editing.record.id }}
+                recordName={editing.record.name}
+              />
+            ) : undefined
+          }
           onSave={(company) =>
             handleSave(() => saveCompany(workspaceId, company, editing.version))
           }
@@ -350,6 +393,17 @@ export function RelationshipWorkspace({
           companies={[]}
           relatedDeals={0}
           error={saveError}
+          activity={
+            editing.version ? (
+              <RecordActivity
+                workspaceId={workspaceId}
+                currentUserId={currentUserId}
+                canEditAnyNote={canEditAnyNote}
+                record={{ type: "contact", id: editing.record.id }}
+                recordName={editing.record.name}
+              />
+            ) : undefined
+          }
           onSave={(contact) =>
             handleSave(() => saveContact(workspaceId, contact, editing.version))
           }

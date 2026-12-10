@@ -1,0 +1,47 @@
+.ui-timeline {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-timeline-item {
+  display: grid;
+  grid-template-columns: var(--control-sm) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.ui-timeline-marker {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+  background: var(--surface-active);
+  color: var(--text-secondary);
+}
+.ui-timeline-content {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ui-timeline-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.ui-timeline-header strong {
+  color: var(--text-heading);
+  font-weight: var(--weight-medium);
+}
+.ui-timeline-time {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+.ui-timeline-body {
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

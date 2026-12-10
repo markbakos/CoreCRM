@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { cp, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -160,9 +160,17 @@ try {
   const work = await mkdtemp(join(tmpdir(), "corecrm-migrations-"));
   try {
     await mkdir(join(work, "migrations"));
-    await cp(
+    // The tests below add their own migrations on top of a copy recorded as version 1.
+    const schemaText = await readFile(
       new URL("../server/schema.sql", import.meta.url),
+      "utf8",
+    );
+    await writeFile(
       join(work, "schema.sql"),
+      schemaText.replace(
+        /(insert into public\.schema_version \(version\) values \()\d+/,
+        "$11",
+      ),
     );
     const schemaFile = pathToFileURL(join(work, "schema.sql"));
     const target = urlFor(names[2]);

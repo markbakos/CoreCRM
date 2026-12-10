@@ -119,6 +119,7 @@ export function SetupPage({ status, onFinished }: SetupPageProps) {
                   ...account,
                   currency,
                   template,
+                  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                   ...(status.requiresSetupCode ? { setupCode } : {}),
                 });
                 await signIn(account);

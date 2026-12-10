@@ -10,7 +10,12 @@ import {
   type Session,
 } from "../features/auth";
 import { DataPage } from "../features/data-transfer";
+import { MyDayPage } from "../features/home";
 import { GettingStarted } from "../features/onboarding";
+import type { RecordRef } from "../features/tasks";
+import { ToastProvider } from "../shared/ui/Toast";
+import { getLanding } from "../shared/lib/preferences";
+import { WorkspaceCommands } from "./WorkspaceCommands";
 import { RelationshipWorkspace } from "../features/relationships";
 import { DealsWorkspace, createServerDealsApi } from "../features/deals";
 import { SetupPage, useSetupStatus } from "../features/setup";
@@ -46,7 +51,10 @@ function SignedInWorkspace({
   onSessionChanged: () => void;
 }) {
   const { hash, replaceHash } = useHashNavigation();
-  const { page, section, workspaceId, filters } = parseWorkspaceRoute(hash);
+  const { page, section, workspaceId, filters, open } = parseWorkspaceRoute(
+    hash,
+    getLanding(),
+  );
   const workspace =
     session.workspaces.find((item) => item.id === workspaceId) ??
     session.workspaces[0];
@@ -65,6 +73,19 @@ function SignedInWorkspace({
   if (!workspace || !dealsApi)
     return <p role="alert">Your account has no workspace access.</p>;
   const currentWorkspaceId = workspace.id;
+  const workspaceHash = (target: string, extra = "") =>
+    `#${target}?workspace=${currentWorkspaceId}${extra}`;
+  function handleOpenRecord(record: RecordRef) {
+    const target =
+      record.type === "deal"
+        ? "pipeline"
+        : record.type === "company"
+          ? "companies"
+          : "contacts";
+    location.hash = workspaceHash(target, `&open=${record.type}:${record.id}`);
+  }
+  // Once the record is open, the address goes back to the plain page.
+  const handleOpenHandled = () => replaceHash(workspaceHash(page));
   function handleFiltersChange(next: ListFilters) {
     if (page !== "companies" && page !== "contacts") return;
     replaceHash(
@@ -102,12 +123,21 @@ function SignedInWorkspace({
           inert={isSigningOut}
         >
           {logoutError && <Notice variant="error">{logoutError}</Notice>}
-          {page === "pipeline" ? (
+          {page === "home" ? (
+            <MyDayPage
+              key={`${session.user.id}:${workspace.id}`}
+              workspaceId={workspace.id}
+              currentUserId={session.user.id}
+              onOpenRecord={handleOpenRecord}
+            />
+          ) : page === "pipeline" ? (
             <DealsWorkspace
               key={`${session.user.id}:${workspace.id}`}
               workspaceId={workspace.id}
               currentUserId={session.user.id}
               api={dealsApi}
+              openDealId={open?.type === "deal" ? open.id : null}
+              onOpenDealHandled={handleOpenHandled}
               onReauthenticate={() => setIsReauthenticating(true)}
               onDealSaved={() => setProgressRevision((value) => value + 1)}
               banner={
@@ -154,6 +184,14 @@ function SignedInWorkspace({
               key={`${session.user.id}:${workspace.id}:${page}`}
               workspaceId={workspace.id}
               resource={page}
+              currentUserId={session.user.id}
+              canEditAnyNote={workspace.role !== "member"}
+              openId={
+                open?.type === (page === "companies" ? "company" : "contact")
+                  ? open.id
+                  : null
+              }
+              onOpenHandled={handleOpenHandled}
               filters={filters}
               onFiltersChange={handleFiltersChange}
               onReauthenticate={() => setIsReauthenticating(true)}
@@ -161,6 +199,14 @@ function SignedInWorkspace({
           )}
         </main>
       </WorkspaceShell>
+      <WorkspaceCommands
+        workspaceId={workspace.id}
+        currentUserId={session.user.id}
+        onOpenRecord={handleOpenRecord}
+        onGoTo={(target) => {
+          location.hash = workspaceHash(target);
+        }}
+      />
       {isReauthenticating && (
         <EditorDialog
           title="Sign in again"
@@ -233,11 +279,13 @@ export function AuthenticatedApp() {
       </AuthPage>
     );
   return (
-    <SignedInWorkspace
-      key={state.session.user.id}
-      session={state.session}
-      onSignedOut={clear}
-      onSessionChanged={refresh}
-    />
+    <ToastProvider>
+      <SignedInWorkspace
+        key={state.session.user.id}
+        session={state.session}
+        onSignedOut={clear}
+        onSessionChanged={refresh}
+      />
+    </ToastProvider>
   );
 }

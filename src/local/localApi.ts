@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { ApiError } from "../../server/src/http-errors";
 import { registerDealRoutes } from "../../server/src/deals";
+import { registerHomeRoutes } from "../../server/src/home";
 import { registerImportRoutes } from "../../server/src/imports";
 import {
   pipelineTemplateIds,
@@ -10,6 +11,9 @@ import {
 } from "../../server/src/pipeline-defaults";
 import { registerPipelineRoutes } from "../../server/src/pipelines";
 import { registerRelationshipRoutes } from "../../server/src/relationships";
+import { registerSearchRoutes } from "../../server/src/search";
+import { registerTaskRoutes } from "../../server/src/tasks";
+import { registerTimelineRoutes } from "../../server/src/timeline";
 import type { WorkspaceAccess, WorkspaceRole } from "../../server/src/roles";
 import { registerWorkspaceRoutes } from "../../server/src/workspace-settings";
 import { currencyCode } from "../../server/src/currency";
@@ -34,6 +38,7 @@ const setupSchema = z.object({
   name: z.string().trim().min(1).max(100),
   currency: currencyCode,
   template: z.enum(pipelineTemplateIds),
+  timeZone: z.string().max(64).optional(),
 });
 
 const localUser = {
@@ -66,6 +71,10 @@ export function createLocalApi(db: PGlite) {
   registerWorkspaceRoutes(fastify, access);
   registerPipelineRoutes(fastify, access);
   registerDealRoutes(fastify, access);
+  registerTaskRoutes(fastify, access);
+  registerTimelineRoutes(fastify, access);
+  registerHomeRoutes(fastify, access);
+  registerSearchRoutes(fastify, access);
   registerImportRoutes(fastify, access);
 
   const hasOwner = async () =>
@@ -99,6 +108,12 @@ export function createLocalApi(db: PGlite) {
         ],
       ),
     );
+    if (input.timeZone)
+      await db.query(
+        `update public.workspaces set time_zone = $2
+         where id = $1 and exists (select 1 from pg_catalog.pg_timezone_names where name = $2)`,
+        [result.rows[0]?.id, input.timeZone],
+      );
     return reply.code(201).send({ workspaceId: result.rows[0]?.id });
   });
   // There are no accounts in this mode: whoever has the browser has the data.
