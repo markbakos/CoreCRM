@@ -1,6 +1,6 @@
 import type { ParsedCsv } from "../../shared/lib/csv";
 import { Button } from "../../shared/ui/Button";
-import { fieldSpecs, missingRequired, type ImportKind } from "./mapping";
+import { missingRequired, type FieldSpec, type ImportKind } from "./mapping";
 import { Hint, Notice } from "../../shared/ui/Notice";
 import { Actions, Stack } from "../../shared/ui/Stack";
 import { TableScroll } from "../../shared/ui/TableScroll";
@@ -8,6 +8,8 @@ import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
 
 type ColumnMapStepProps = {
   kind: ImportKind;
+  /** Everything that can be matched: built-in fields and the workspace's custom fields. */
+  specs: readonly FieldSpec[];
   csv: ParsedCsv;
   mapping: Record<string, number | null>;
   onMappingChange: (mapping: Record<string, number | null>) => void;
@@ -17,6 +19,7 @@ type ColumnMapStepProps = {
 
 export function ColumnMapStep({
   kind,
+  specs,
   csv,
   mapping,
   onMappingChange,
@@ -44,7 +47,7 @@ export function ColumnMapStep({
             </tr>
           </thead>
           <tbody>
-            {fieldSpecs[kind].map((spec) => {
+            {specs.map((spec) => {
               const index = mapping[spec.key] ?? null;
               return (
                 <tr key={spec.key}>

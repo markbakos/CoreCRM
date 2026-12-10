@@ -1,6 +1,6 @@
 import { Button } from "../../shared/ui/Button";
 import { saveCsv } from "../../shared/lib/saveFile";
-import type { DuplicateRule, ImportReport } from "./api";
+import type { DuplicateRule, ImportMode, ImportReport } from "./api";
 import { kindLabel, type ImportKind, type ImportRow } from "./mapping";
 import { buildProblemReport } from "./problemReport";
 import type { LoadedFile } from "./ImportFileStep";
@@ -22,6 +22,24 @@ const duplicateOptions = [
   },
 ] as const;
 
+const modeOptions = [
+  {
+    value: "create",
+    title: "Add new records",
+    hint: "Rows that match something you already have are handled below.",
+  },
+  {
+    value: "update",
+    title: "Update records I already have",
+    hint: "Matches on email for contacts, and website or name for companies. Empty cells never erase anything.",
+  },
+  {
+    value: "upsert",
+    title: "Update existing and add new",
+    hint: "Matching rows change the record; the rest are added.",
+  },
+] as const;
+
 const shownHeldRows = 50;
 
 type ImportPreviewStepProps = {
@@ -31,8 +49,10 @@ type ImportPreviewStepProps = {
   report: ImportReport | null;
   error: string | null;
   duplicates: DuplicateRule;
+  mode: ImportMode;
   isImporting: boolean;
   onDuplicatesChange: (rule: DuplicateRule) => void;
+  onModeChange: (mode: ImportMode) => void;
   onBack: () => void;
   onConfirm: () => void;
 };
@@ -44,14 +64,15 @@ export function ImportPreviewStep({
   report,
   error,
   duplicates,
+  mode,
   isImporting,
   onDuplicatesChange,
+  onModeChange,
   onBack,
   onConfirm,
 }: ImportPreviewStepProps) {
-  const held = report
-    ? report.rows.filter((row) => row.status !== "create")
-    : [];
+  const held = report ? report.rows.filter((row) => "reason" in row) : [];
+  const changes = report ? report.create + report.update : 0;
   return (
     <Stack as="section" aria-labelledby="import-title">
       <h2 id="import-title">Check before importing</h2>
@@ -62,25 +83,42 @@ export function ImportPreviewStep({
       {report && (
         <>
           <p role="status">
-            {report.create} to add, {report.duplicate} already exist,{" "}
-            {report.invalid} with problems
+            {report.create} to add,{" "}
+            {mode === "create"
+              ? `${report.duplicate} already exist`
+              : `${report.update} to update, ${report.missing} not found, ${report.duplicate} repeated in the file`}
+            , {report.invalid} with problems
             {report.companiesToCreate
               ? `; ${report.companiesToCreate} new companies will be created`
               : ""}
             .
           </p>
-          <RadioCardGroup legend="Rows that already exist">
-            {duplicateOptions.map((option) => (
+          <RadioCardGroup legend="What should the import do?">
+            {modeOptions.map((option) => (
               <RadioCard
                 key={option.value}
-                name="duplicates"
+                name="import-mode"
                 title={option.title}
                 description={option.hint}
-                checked={duplicates === option.value}
-                onChange={() => onDuplicatesChange(option.value)}
+                checked={mode === option.value}
+                onChange={() => onModeChange(option.value)}
               />
             ))}
           </RadioCardGroup>
+          {mode === "create" && (
+            <RadioCardGroup legend="Rows that already exist">
+              {duplicateOptions.map((option) => (
+                <RadioCard
+                  key={option.value}
+                  name="duplicates"
+                  title={option.title}
+                  description={option.hint}
+                  checked={duplicates === option.value}
+                  onChange={() => onDuplicatesChange(option.value)}
+                />
+              ))}
+            </RadioCardGroup>
+          )}
           {held.length > 0 && (
             <TableScroll>
               <table>
@@ -96,7 +134,7 @@ export function ImportPreviewStep({
                   {held.slice(0, shownHeldRows).map((row) => (
                     <tr key={row.index}>
                       <td>{row.index + 2}</td>
-                      <td>{rows[row.index]?.name ?? ""}</td>
+                      <td>{String(rows[row.index]?.name ?? "")}</td>
                       <td>{"reason" in row ? row.reason : ""}</td>
                     </tr>
                   ))}
@@ -127,12 +165,14 @@ export function ImportPreviewStep({
         )}
         <Button
           variant="primary"
-          disabled={isImporting || !report || report.create === 0}
+          disabled={isImporting || !report || changes === 0}
           onClick={onConfirm}
         >
           {isImporting
             ? "Importing…"
-            : `Import ${report?.create ?? 0} ${kindLabel[kind]}`}
+            : mode === "create"
+              ? `Import ${report?.create ?? 0} ${kindLabel[kind]}`
+              : `Import: add ${report?.create ?? 0}, update ${report?.update ?? 0}`}
         </Button>
       </Actions>
     </Stack>

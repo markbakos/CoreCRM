@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { parseCsv } from "../../shared/lib/csv";
 import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
 import {
@@ -6,13 +6,22 @@ import {
   maxImportRows,
   submitImport,
   type DuplicateRule,
+  type ImportMode,
   type ImportReport,
 } from "./api";
+import { useLoad } from "../../shared/hooks/useLoad";
+import { getFields } from "../fields";
 import { ColumnMapStep } from "./ColumnMapStep";
 import { ImportDoneStep } from "./ImportDoneStep";
 import { ImportFileStep, type LoadedFile } from "./ImportFileStep";
 import { ImportPreviewStep } from "./ImportPreviewStep";
-import { applyMapping, autoMap, type ImportKind } from "./mapping";
+import {
+  applyMapping,
+  autoMap,
+  customSpecs,
+  fieldSpecs,
+  type ImportKind,
+} from "./mapping";
 
 type ImportWizardProps = {
   workspaceId: string;
@@ -28,7 +37,7 @@ async function readCsvFile(
 ): Promise<{ loaded: LoadedFile } | { error: string }> {
   if (file.size > maxImportBytes)
     return {
-      error: "That file is larger than 1 MB. Split it into smaller files.",
+      error: "That file is larger than 10 MB. Split it into smaller files.",
     };
   try {
     const csv = parseCsv(await file.text());
@@ -58,10 +67,28 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
   const [fileError, setFileError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<Record<string, number | null>>({});
   const [duplicates, setDuplicates] = useState<DuplicateRule>("skip");
+  const [mode, setMode] = useState<ImportMode>("create");
   const [step, setStep] = useState<Step>("file");
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { isPending, submit } = useAsyncSubmit();
+
+  // The workspace's custom fields become columns that can be matched.
+  const loadFields = useCallback(
+    (signal: AbortSignal) =>
+      getFields(
+        workspaceId,
+        { entity: kind === "companies" ? "company" : "contact" },
+        signal,
+      ),
+    [workspaceId, kind],
+  );
+  const { state: fieldState } = useLoad(loadFields);
+  const extra = useMemo(
+    () => (fieldState.status === "ready" ? customSpecs(fieldState.value) : []),
+    [fieldState],
+  );
+  const specs = useMemo(() => [...fieldSpecs[kind], ...extra], [kind, extra]);
 
   const rows = useMemo(
     () => (loaded ? applyMapping(kind, loaded.csv.rows, mapping) : []),
@@ -77,7 +104,7 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
       workspaceId,
       kind,
       rows,
-      { dryRun: true, duplicates },
+      { dryRun: true, duplicates, mode },
       controller.signal,
     ).then(
       (next) => {
@@ -93,7 +120,7 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
       },
     );
     return () => controller.abort();
-  }, [step, workspaceId, kind, rows, duplicates]);
+  }, [step, workspaceId, kind, rows, duplicates, mode]);
 
   async function handleFileChosen(file: File | undefined) {
     setFileError(null);
@@ -102,12 +129,12 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
     const result = await readCsvFile(file);
     if ("error" in result) return setFileError(result.error);
     setLoaded(result.loaded);
-    setMapping(autoMap(kind, result.loaded.csv.header));
+    setMapping(autoMap(kind, result.loaded.csv.header, extra));
   }
 
   function handleKindChange(next: ImportKind) {
     setKind(next);
-    if (loaded) setMapping(autoMap(next, loaded.csv.header));
+    if (loaded) setMapping(autoMap(next, loaded.csv.header, []));
   }
 
   function handleDuplicatesChange(rule: DuplicateRule) {
@@ -121,6 +148,12 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
     setError(null);
     setStep("file");
     setDuplicates("skip");
+    setMode("create");
+  }
+
+  function handleModeChange(next: ImportMode) {
+    setReport(null);
+    setMode(next);
   }
 
   async function handleConfirm() {
@@ -131,6 +164,7 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
           await submitImport(workspaceId, kind, rows, {
             dryRun: false,
             duplicates,
+            mode,
           }),
         );
         return true;
@@ -167,13 +201,21 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
         fileError={fileError}
         onKindChange={handleKindChange}
         onFileChosen={(file) => void handleFileChosen(file)}
-        onContinue={() => setStep("map")}
+        onContinue={() => {
+          // Custom fields may have finished loading after the file was chosen.
+          setMapping((current) => ({
+            ...autoMap(kind, loaded?.csv.header ?? [], extra),
+            ...current,
+          }));
+          setStep("map");
+        }}
       />
     );
   if (step === "map")
     return (
       <ColumnMapStep
         kind={kind}
+        specs={specs}
         csv={loaded.csv}
         mapping={mapping}
         onMappingChange={setMapping}
@@ -189,8 +231,10 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
       report={report}
       error={error}
       duplicates={duplicates}
+      mode={mode}
       isImporting={isPending}
       onDuplicatesChange={handleDuplicatesChange}
+      onModeChange={handleModeChange}
       onBack={() => setStep("map")}
       onConfirm={() => void handleConfirm()}
     />

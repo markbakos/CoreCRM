@@ -47,6 +47,9 @@ describe("applyMapping", () => {
         jobTitle: "",
         notes: "",
         companyName: "Acme",
+        emails: [],
+        phones: [],
+        custom: {},
       },
     ]);
   });

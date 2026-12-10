@@ -5,6 +5,7 @@ import { saveFile } from "../../shared/lib/saveFile";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { fetchExport } from "./api";
 import { ImportWizard } from "./ImportWizard";
+import { WorkspaceTransfer } from "./WorkspaceTransfer";
 import { Hint, Notice } from "../../shared/ui/Notice";
 import { Actions, Section, Stack } from "../../shared/ui/Stack";
 import { Surface } from "../../shared/ui/Surface";
@@ -58,6 +59,10 @@ export function DataPage({
               </Button>
             </Actions>
           </Section>
+          <WorkspaceTransfer
+            workspaceId={workspaceId}
+            onImported={onImported}
+          />
           {storagePanel}
         </Stack>
       </Surface>

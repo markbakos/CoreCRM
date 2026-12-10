@@ -45,6 +45,7 @@
     "test:import": "node scripts/test-import-ui.mjs",
     "test:lists": "node scripts/test-lists-ui.mjs",
     "test:merge-ui": "node scripts/test-merge-ui.mjs",
+    "test:transfer-ui": "node scripts/test-transfer-ui.mjs",
     "dev:local": "vite --host 127.0.0.1 --mode browser",
     "build:local": "tsc -b && vite build --mode browser --outDir dist-local",
     "local": "npm run build:local && vite preview --outDir dist-local --mode browser --host 127.0.0.1 --open"

@@ -21,9 +21,12 @@ describe("buildProblemReport", () => {
           { index: 2, status: "duplicate", reason: "Already exists." },
         ],
         create: 1,
+        update: 0,
         duplicate: 1,
         invalid: 1,
+        missing: 0,
         created: 0,
+        updated: 0,
       },
     );
     expect(csv).toBe(
