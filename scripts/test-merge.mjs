@@ -293,8 +293,15 @@ try {
     mergedId: acme.id,
   });
 
+  // Recent merges are listed while they can be undone.
+  const recent = await ok("GET", "merges?entity=company");
+  assert.equal(recent.items[0].id, merged.mergeId);
+  assert.equal(recent.items[0].survivorId, acme.id);
+  assert.ok(recent.items[0].survivorName && recent.items[0].mergedName);
+
   // Undo puts everything back.
   const undone = await ok("POST", `merges/${merged.mergeId}/undo`);
+  assert.equal((await ok("GET", "merges?entity=company")).items.length, 0);
   assert.equal(undone.restored.archivedAt, null);
   assert.equal(undone.survivor.industry, "");
   assert.equal(undone.survivor.notes, "");

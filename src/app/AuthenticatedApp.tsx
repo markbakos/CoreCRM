@@ -10,6 +10,7 @@ import {
   type Session,
 } from "../features/auth";
 import { DataPage } from "../features/data-transfer";
+import { DuplicatesPage } from "../features/duplicates";
 import { MyDayPage } from "../features/home";
 import { GettingStarted } from "../features/onboarding";
 import type { RecordRef } from "../features/tasks";
@@ -149,6 +150,11 @@ function SignedInWorkspace({
                   revision={progressRevision}
                 />
               }
+            />
+          ) : page === "duplicates" ? (
+            <DuplicatesPage
+              key={`${session.user.id}:${workspace.id}`}
+              workspaceId={workspace.id}
             />
           ) : page === "data" ? (
             <DataPage

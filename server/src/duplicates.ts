@@ -709,6 +709,30 @@ export function registerDuplicateRoutes(
       return { items: groups };
     }),
   );
+  // Merges that can still be undone, newest first.
+  app.get<{ Params: P }>(`${base}/merges`, async (request) =>
+    access(request, request.params.workspaceId, async (client) => {
+      const { entity } = z
+        .strictObject({ entity: mergeEntities })
+        .parse(request.query);
+      const result = await client.query(
+        `select m.id, m.entity, m.survivor_id as "survivorId", m.merged_id as "mergedId",
+           m.merged_at as "mergedAt", u.name as "mergedBy",
+           coalesce(s.name, c.name, '') as "survivorName", coalesce(o.name, d.name, '') as "mergedName"
+         from public.merges m
+         left join public.auth_users u on u.id = m.merged_by
+         left join public.companies s on m.entity = 'company' and s.workspace_id = m.workspace_id and s.id = m.survivor_id
+         left join public.contacts c on m.entity = 'contact' and c.workspace_id = m.workspace_id and c.id = m.survivor_id
+         left join public.companies o on m.entity = 'company' and o.workspace_id = m.workspace_id and o.id = m.merged_id
+         left join public.contacts d on m.entity = 'contact' and d.workspace_id = m.workspace_id and d.id = m.merged_id
+         where m.workspace_id = $1 and m.entity = $2 and m.undone_at is null
+           and m.merged_at >= statement_timestamp() - interval '${undoDays} days'
+         order by m.merged_at desc, m.id limit 20`,
+        [request.params.workspaceId, entity],
+      );
+      return { items: result.rows };
+    }),
+  );
   app.post<{ Params: P }>(`${base}/duplicates/check`, async (request) =>
     access(request, request.params.workspaceId, async (client) => ({
       items: await checkDuplicates(
