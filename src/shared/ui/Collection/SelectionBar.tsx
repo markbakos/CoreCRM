@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { Button } from "../Button";
+import { VisuallyHidden } from "../VisuallyHidden";
 
 type SelectionBarProps = ComponentProps<"div"> & {
   /** How many rows are ticked right now. */
@@ -22,7 +23,12 @@ export function SelectionBar({
   className = "",
   ...props
 }: SelectionBarProps) {
-  if (!count && !isAllMatching) return null;
+  const message = isAllMatching
+    ? `All ${totalMatching} matching selected.`
+    : `${count} selected.`;
+  // The live region stays mounted so the first selection is announced too.
+  if (!count && !isAllMatching)
+    return <VisuallyHidden role="status">{""}</VisuallyHidden>;
   return (
     <div
       role="region"
@@ -30,11 +36,7 @@ export function SelectionBar({
       {...props}
       className={`pipeline-toolbar ${className}`.trim()}
     >
-      <span role="status">
-        {isAllMatching
-          ? `All ${totalMatching} matching selected.`
-          : `${count} selected.`}
-      </span>
+      <span role="status">{message}</span>
       {!isAllMatching && totalMatching > count && (
         <Button variant="text" onClick={onSelectAllMatching}>
           Select all {totalMatching} matching

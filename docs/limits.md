@@ -33,9 +33,7 @@ What CoreCRM covers, what it deliberately leaves out, and what has been checked.
 
 ## Known gaps in 1.2
 
-- Saved views, bulk changes and filters are on the company and contact lists. The deals screen has custom fields, tags and pinned card fields, but not yet filters, views or bulk changes; because of that, the bulk actions to change owner or move deals to a stage are in the API only.
-- Tags can be created and applied; renaming, recolouring, merging and deleting tags is in the API only.
-- A field's default value is honoured by the API but cannot yet be set in the field editor.
-- CSV export is unchanged from 1.1: companies and contacts with the standard columns. Use the workspace file for a complete copy.
+- Filters on a linked company or contact can only pick a stage on deals; other linked-record filters are not offered.
 - Import update modes match companies by website or name and contacts by any of their emails; there is no external id.
-- Grid headers are not sticky and there is no cell-by-cell keyboard navigation.
+- Grids have no column resizing, reordering, inline editing or cell-by-cell keyboard navigation.
+- The duplicate warning while typing a contact checks the main email and phone, not the extra ones; the Duplicates page checks all of them.

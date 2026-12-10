@@ -8,7 +8,7 @@ import {
 } from "../../shared/ui/EditorDialog";
 import { EditorTabs } from "../../shared/ui/EditorTabs";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
-import { contactSchema, type Contact, type Company } from "./model";
+import { contactSchema, type Contact } from "./model";
 import { Hint } from "../../shared/ui/Notice";
 import { DuplicateNotice } from "../duplicates";
 import { RecordExtras, activeValues, type EditorLookups } from "../fields";
@@ -22,14 +22,13 @@ type ContactEditorProps = {
   workspaceId: string;
   lookups: EditorLookups;
   contact: Contact;
-  companies: readonly Company[];
   relatedDeals: number;
   error: string | null;
   children?: ReactNode;
   footerActions?: ReactNode;
   /** Tasks and timeline of an existing record, shown beside the details. */
   activity?: ReactNode;
-  renderCompanyField?: (props: CompanyFieldProps) => ReactNode;
+  renderCompanyField: (props: CompanyFieldProps) => ReactNode;
   onSave: (contact: Contact) => boolean | Promise<boolean>;
   onClose: () => void;
 };
@@ -37,7 +36,6 @@ export function ContactEditor({
   workspaceId,
   lookups,
   contact,
-  companies,
   relatedDeals,
   error,
   onSave,
@@ -174,44 +172,12 @@ export function ContactEditor({
                     onTagIdsChange={(tagIds) => setDraft({ ...draft, tagIds })}
                   />
                   <FormSection heading="Relationships">
-                    {renderCompanyField ? (
-                      renderCompanyField({
-                        value: draft.companyId,
-                        onChange: (companyId) =>
-                          setDraft({ ...draft, companyId }),
-                        disabled: isPending,
-                      })
-                    ) : (
-                      <FormField label="Company">
-                        <select
-                          disabled={isPending}
-                          aria-label="Contact company"
-                          aria-describedby={
-                            relatedDeals > 0 ? companyHintId : undefined
-                          }
-                          value={draft.companyId ?? ""}
-                          onChange={(event) =>
-                            setDraft({
-                              ...draft,
-                              companyId: event.target.value || null,
-                            })
-                          }
-                        >
-                          <option value="">No company</option>
-                          {companies
-                            .filter(
-                              (item) =>
-                                !item.archivedAt || item.id === draft.companyId,
-                            )
-                            .map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.name}
-                                {item.archivedAt ? " (archived)" : ""}
-                              </option>
-                            ))}
-                        </select>
-                      </FormField>
-                    )}
+                    {renderCompanyField({
+                      value: draft.companyId,
+                      onChange: (companyId) =>
+                        setDraft({ ...draft, companyId }),
+                      disabled: isPending,
+                    })}
                     {relatedDeals > 0 && (
                       <Hint id={companyHintId}>
                         A selected company must match the company on any linked

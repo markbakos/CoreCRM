@@ -659,7 +659,6 @@ export function RelationshipWorkspace({
           workspaceId={workspaceId}
           lookups={editorLookups}
           contact={editing.record}
-          companies={[]}
           relatedDeals={0}
           error={saveError}
           activity={

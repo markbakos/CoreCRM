@@ -54,7 +54,9 @@ export function DuplicatesPage({ workspaceId }: DuplicatesPageProps) {
   );
   const { state, reload } = useLoad(load);
 
+  const [undoing, setUndoing] = useState<string | null>(null);
   async function handleUndo(mergeId: string) {
+    setUndoing(mergeId);
     try {
       await undoMerge(workspaceId, mergeId);
       toast({ message: "Merge undone." });
@@ -63,6 +65,8 @@ export function DuplicatesPage({ workspaceId }: DuplicatesPageProps) {
       toast({
         message: caught instanceof Error ? caught.message : "Could not undo.",
       });
+    } finally {
+      setUndoing(null);
     }
   }
 
@@ -198,6 +202,7 @@ export function DuplicatesPage({ workspaceId }: DuplicatesPageProps) {
                         render: (merge) => (
                           <Button
                             size="sm"
+                            disabled={undoing === merge.id}
                             onClick={() => void handleUndo(merge.id)}
                           >
                             Undo merge
