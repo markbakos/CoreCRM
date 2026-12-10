@@ -44,7 +44,7 @@ try {
   await expect(
     page.getByRole("heading", { name: "Custom fields" }),
   ).toBeVisible();
-  await expect(page.getByRole("table")).toContainText("Segment");
+  await expect(page.getByRole("table").first()).toContainText("Segment");
   await page
     .getByRole("button", { name: "New field", exact: true })
     .first()
@@ -54,9 +54,20 @@ try {
   await editor.getByLabel("Type").selectOption("date");
   await editor.getByRole("button", { name: "Add field" }).click();
   await expect(editor).not.toBeVisible();
-  await expect(page.getByRole("table")).toContainText("Renewal date");
+  await expect(page.getByRole("table").first()).toContainText("Renewal date");
   await page.getByRole("button", { name: "Archive" }).last().click();
-  await expect(page.getByRole("table")).toContainText("Archived");
+  await expect(page.getByRole("table").first()).toContainText("Archived");
+
+  // A default value is set in the field editor and fills new records.
+  await page
+    .getByRole("button", { name: "New field", exact: true })
+    .first()
+    .click();
+  editor = page.getByRole("dialog", { name: "New field" });
+  await editor.getByLabel("Name").fill("Region code");
+  await editor.getByLabel("Default value").fill("EU-1");
+  await editor.getByRole("button", { name: "Add field" }).click();
+  await expect(editor).not.toBeVisible();
 
   // A company with a custom field and a new tag, made in the editor.
   await page.goto(`${origin}/#companies?workspace=${workspaceId}`);
@@ -188,6 +199,25 @@ try {
   await expect(
     page.locator("button.action-card", { hasText: "Big renewal" }),
   ).toContainText("Priority: High");
+
+  const stored = await (
+    await page.request.get(`${origin}/api/workspaces/${workspaceId}/companies`)
+  ).json();
+  assert.equal(
+    stored.items.find((c) => c.name === "Acme").custom.region_code,
+    "EU-1",
+    "the default value reached the new record",
+  );
+
+  // Admins manage tags in Settings.
+  await page.goto(
+    `${origin}/#settings?section=fields&workspace=${workspaceId}`,
+  );
+  await page.getByRole("button", { name: "Edit tag VIP" }).click();
+  const tagDialog = page.getByRole("dialog", { name: "Edit VIP" });
+  await tagDialog.getByLabel("Name").fill("Key account");
+  await tagDialog.getByRole("button", { name: "Save tag" }).click();
+  await expect(page.getByRole("table").last()).toContainText("Key account");
 
   assert.deepEqual(errors, []);
   console.log(

@@ -4,7 +4,7 @@ import { isLocalMode } from "../../shared/lib/appMode";
 import { Button } from "../../shared/ui/Button";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useWorkspaceSetup, type DealsApi } from "../deals";
-import { FieldsSettings } from "../fields";
+import { FieldsSettings, TagsSettings } from "../fields";
 import { TeamPanel, createServerTeamApi } from "../team";
 import { GeneralSettings } from "./GeneralSettings";
 import { PipelineSettings } from "./PipelineSettings";
@@ -20,7 +20,7 @@ const settingsSections: readonly {
 }[] = [
   { id: "general", label: "General" },
   { id: "pipelines", label: "Pipelines" },
-  { id: "fields", label: "Fields" },
+  { id: "fields", label: "Fields and tags" },
   { id: "team", label: "Team" },
 ];
 
@@ -98,11 +98,17 @@ export function SettingsPage({
             />
           )}
           {section === "fields" && (
-            <FieldsSettings
-              workspaceId={workspaceId}
-              defaultCurrency={setup.value.settings.defaultCurrency}
-              canEdit={setup.value.settings.role !== "member"}
-            />
+            <>
+              <FieldsSettings
+                workspaceId={workspaceId}
+                defaultCurrency={setup.value.settings.defaultCurrency}
+                canEdit={setup.value.settings.role !== "member"}
+              />
+              <TagsSettings
+                workspaceId={workspaceId}
+                canEdit={setup.value.settings.role !== "member"}
+              />
+            </>
           )}
           {section === "team" && (
             <TeamPanel

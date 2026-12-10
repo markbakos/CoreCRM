@@ -7,6 +7,7 @@ import {
   type Choice,
   type CustomField,
   type Entity,
+  type Tag,
 } from "./model";
 
 const items = <T>(schema: z.ZodType<T>) =>
@@ -23,6 +24,8 @@ export type FieldInput = {
   required: boolean;
   help: string | null;
   pinned: boolean;
+  /** Filled into new records; null clears it. */
+  defaultValue?: unknown;
 };
 
 export function getFields(
@@ -127,4 +130,25 @@ export function getDefaultCurrency(workspaceId: string, signal?: AbortSignal) {
       .transform((v) => v.defaultCurrency),
     { signal },
   );
+}
+
+export function updateTag(
+  workspaceId: string,
+  id: string,
+  input: { name?: string; color?: Tag["color"] },
+) {
+  return apiRequest(`${base(workspaceId)}/tags/${id}`, tagSchema, {
+    method: "PATCH",
+    body: input,
+    trustServerMessage: true,
+  });
+}
+
+/** Removes a tag from every record, or first moves its records onto another tag. */
+export function deleteTag(workspaceId: string, id: string, mergeInto?: string) {
+  const query = mergeInto ? `?mergeInto=${mergeInto}` : "";
+  return apiRequest(`${base(workspaceId)}/tags/${id}${query}`, z.unknown(), {
+    method: "DELETE",
+    trustServerMessage: true,
+  });
 }

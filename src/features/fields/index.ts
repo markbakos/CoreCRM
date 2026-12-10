@@ -1,4 +1,5 @@
 export { FieldsSettings } from "./FieldsSettings";
+export { TagsSettings } from "./TagsSettings";
 export {
   CustomFieldInput,
   CustomFieldInputs,

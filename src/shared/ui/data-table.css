@@ -1,3 +1,12 @@
+/* A long list scrolls inside the table so its column headers stay in view. */
+.ui-data-table {
+  max-height: var(--table-max-height);
+}
+.ui-data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
 .ui-select-cell {
   width: var(--control-md);
   padding-inline: var(--space-3);

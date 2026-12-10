@@ -124,7 +124,7 @@ try {
     page
       .getByRole("navigation", { name: "Settings sections" })
       .getByRole("link"),
-  ).toHaveText(["General", "Pipelines", "Fields"]);
+  ).toHaveText(["General", "Pipelines", "Fields and tags"]);
 
   // Import a spreadsheet, then export it again.
   await page.getByRole("button", { name: "Account menu" }).click();

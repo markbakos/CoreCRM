@@ -229,6 +229,34 @@ function valueFromCell(def: FieldDef, cell: string, lookups: Lookups): unknown {
   }
 }
 
+// The spreadsheet text for a stored value: the form the importer reads back.
+function cellFromValue(def: FieldDef, value: unknown, lookups: Lookups) {
+  if (value === null || value === undefined) return "";
+  const label = (id: unknown) =>
+    def.options.choices?.find((c) => c.id === id)?.label ?? String(id);
+  switch (def.type) {
+    case "money": {
+      const { amountMinor, currency } = value as {
+        amountMinor: number;
+        currency: string;
+      };
+      return (amountMinor / 10 ** minorDigits(currency)).toFixed(
+        minorDigits(currency),
+      );
+    }
+    case "checkbox":
+      return value ? "yes" : "no";
+    case "choice":
+      return label(value);
+    case "multichoice":
+      return (value as unknown[]).map(label).join("; ");
+    case "user":
+      return lookups.members.find((m) => m.id === value)?.email ?? "";
+    default:
+      return String(value);
+  }
+}
+
 // Reads a row's custom cells. Cells are matched to fields by key or by label.
 function customFromCells(
   defs: FieldDef[],
@@ -796,6 +824,75 @@ export function registerImportRoutes(
   const toCsv = (header: string[], rows: unknown[][]) =>
     `﻿${[header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
 
+  // Columns after the standard ones: custom fields, tags and (contacts) further emails and phones.
+  const exportExtras = async (
+    client: PoolClient,
+    workspaceId: string,
+    entity: "company" | "contact",
+    rows: { id: string; custom: CustomValues }[],
+  ) => {
+    const defs = (await loadFieldDefs(client, workspaceId, entity)).filter(
+      (def) => !def.archivedAt,
+    );
+    const lookups = await loadLookups(client, workspaceId);
+    const tags = await client.query<{ subject_id: string; name: string }>(
+      `select rt.subject_id, t.name from public.record_tags rt
+         join public.tags t on t.workspace_id = rt.workspace_id and t.id = rt.tag_id
+       where rt.workspace_id = $1 and rt.subject_type = $2 order by t.name`,
+      [workspaceId, entity],
+    );
+    const tagsOf = new Map<string, string[]>();
+    for (const row of tags.rows)
+      tagsOf.set(row.subject_id, [
+        ...(tagsOf.get(row.subject_id) ?? []),
+        row.name,
+      ]);
+    const methodsOf = new Map<string, { kind: string; value: string }[]>();
+    if (entity === "contact") {
+      const methods = await client.query<{
+        contact_id: string;
+        kind: string;
+        value: string;
+      }>(
+        `select contact_id, kind, value from public.contact_methods
+         where workspace_id = $1 order by position, id`,
+        [workspaceId],
+      );
+      for (const row of methods.rows)
+        methodsOf.set(row.contact_id, [
+          ...(methodsOf.get(row.contact_id) ?? []),
+          row,
+        ]);
+    }
+    const header = [
+      ...defs.map((def) => def.label),
+      "Tags",
+      ...(entity === "contact"
+        ? ["Second email", "Third email", "Second phone"]
+        : []),
+    ];
+    return {
+      header,
+      rows: rows.map((row) => {
+        const values = row.custom ?? {};
+        const methods = methodsOf.get(row.id) ?? [];
+        const emails = methods.filter((m) => m.kind === "email");
+        const phones = methods.filter((m) => m.kind === "phone");
+        return [
+          ...defs.map((def) => cellFromValue(def, values[def.key], lookups)),
+          (tagsOf.get(row.id) ?? []).join("; "),
+          ...(entity === "contact"
+            ? [
+                emails[0]?.value ?? "",
+                emails[1]?.value ?? "",
+                phones[0]?.value ?? "",
+              ]
+            : []),
+        ];
+      }),
+    };
+  };
+
   app.get<Params & { Params: { workspaceId: string; kind: string } }>(
     "/api/workspaces/:workspaceId/exports/:kind",
     async (request, reply) => {
@@ -810,30 +907,50 @@ export function registerImportRoutes(
         async (client) => {
           if (kind === "companies") {
             const result = await client.query(
-              `select name, coalesce(domain, '') as domain, coalesce(industry, '') as industry,
-                    coalesce(notes, '') as notes, archived_at is not null as archived
+              `select id, name, coalesce(domain, '') as domain, coalesce(industry, '') as industry,
+                    coalesce(notes, '') as notes, archived_at is not null as archived, custom
              from public.companies where workspace_id = $1 order by lower(name), id`,
               [request.params.workspaceId],
             );
+            const extra = await exportExtras(
+              client,
+              request.params.workspaceId,
+              "company",
+              result.rows,
+            );
             return toCsv(
-              ["Name", "Website", "Industry", "Notes", "Archived"],
-              result.rows.map((r) => [
+              [
+                "Name",
+                "Website",
+                "Industry",
+                "Notes",
+                "Archived",
+                ...extra.header,
+              ],
+              result.rows.map((r, i) => [
                 r.name,
                 r.domain,
                 r.industry,
                 r.notes,
                 r.archived ? "yes" : "no",
+                ...extra.rows[i]!,
               ]),
             );
           }
           const result = await client.query(
-            `select c.name, coalesce(c.email, '') as email, coalesce(c.phone, '') as phone,
+            `select c.id, c.custom, c.name, coalesce(c.email, '') as email, coalesce(c.phone, '') as phone,
                   coalesce(c.job_title, '') as job_title, co.name as company, c.notes,
                   c.archived_at is not null as archived
            from public.contacts c left join public.companies co
              on co.workspace_id = c.workspace_id and co.id = c.company_id
            where c.workspace_id = $1 order by lower(c.name), c.id`,
             [request.params.workspaceId],
+          );
+          const extra = await exportExtras(
+            client,
+            request.params.workspaceId,
+            "contact",
+            result.rows,
           );
           return toCsv(
             [
@@ -844,8 +961,9 @@ export function registerImportRoutes(
               "Company",
               "Notes",
               "Archived",
+              ...extra.header,
             ],
-            result.rows.map((r) => [
+            result.rows.map((r, i) => [
               r.name,
               r.email,
               r.phone,
@@ -853,6 +971,7 @@ export function registerImportRoutes(
               r.company,
               r.notes,
               r.archived ? "yes" : "no",
+              ...extra.rows[i]!,
             ]),
           );
         },

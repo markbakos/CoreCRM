@@ -9,6 +9,7 @@ import {
 } from "../../shared/ui/EditorDialog";
 import { FormField, FormRow, FormSection } from "../../shared/ui/FormField";
 import { Hint } from "../../shared/ui/Notice";
+import { CustomFieldInput } from "./CustomFieldInput";
 import { CheckboxField } from "../../shared/ui/ToolbarFields";
 import { CurrencySelect } from "../../shared/ui/CurrencySelect";
 import type { FieldInput } from "./api";
@@ -47,6 +48,7 @@ export function FieldEditor({
           required: field.required,
           help: field.help,
           pinned: field.pinned,
+          defaultValue: field.defaultValue ?? null,
         }
       : {
           label: "",
@@ -55,6 +57,7 @@ export function FieldEditor({
           required: false,
           help: null,
           pinned: false,
+          defaultValue: null,
         },
   );
   const [choices, setChoices] = useState<DraftChoice[]>(
@@ -72,9 +75,34 @@ export function FieldEditor({
         required: field.required,
         help: field.help,
         pinned: field.pinned,
+        defaultValue: field.defaultValue ?? null,
         c: field.options.choices ?? [{ label: "" }],
       })
     : draft.label !== "" || choices.some((choice) => choice.label);
+
+  // A default for a choice needs saved choice ids, and a person has no sensible default.
+  const canDefault = draft.type !== "user" && (!hasChoices || !!field);
+  const defaultField: CustomField = {
+    id: "default-value",
+    entity: field?.entity ?? "company",
+    key: "default",
+    label: "Default value",
+    type: draft.type,
+    options: {
+      ...(draft.options.currency ? { currency: draft.options.currency } : {}),
+      ...(draft.options.decimals !== undefined
+        ? { decimals: draft.options.decimals }
+        : {}),
+      ...(hasChoices ? { choices: field?.options.choices ?? [] } : {}),
+    },
+    required: false,
+    defaultValue: null,
+    help: "Filled into new records.",
+    position: 0,
+    pinned: false,
+    archivedAt: null,
+    version: 1,
+  };
 
   async function handleSubmit() {
     setError(null);
@@ -89,7 +117,12 @@ export function FieldEditor({
           ? { decimals: draft.options.decimals }
           : {};
     try {
-      await onSave({ ...draft, label: draft.label.trim(), options });
+      await onSave({
+        ...draft,
+        label: draft.label.trim(),
+        options,
+        defaultValue: canDefault ? (draft.defaultValue ?? null) : null,
+      });
       return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save.");
@@ -139,6 +172,7 @@ export function FieldEditor({
                   setDraft({
                     ...draft,
                     type: event.target.value as CustomField["type"],
+                    defaultValue: null,
                   })
                 }
               >
@@ -185,6 +219,18 @@ export function FieldEditor({
                   }
                 />
               </FormField>
+            )}
+            {canDefault && (
+              <CustomFieldInput
+                field={defaultField}
+                value={draft.defaultValue ?? null}
+                members={[]}
+                defaultCurrency={defaultCurrency}
+                disabled={isPending}
+                onChange={(value) =>
+                  setDraft({ ...draft, defaultValue: value })
+                }
+              />
             )}
             <FormField label="Help text" hint="Shown under the field.">
               <input

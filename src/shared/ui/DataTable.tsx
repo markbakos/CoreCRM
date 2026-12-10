@@ -49,7 +49,7 @@ export function DataTable<T>({
     ? items.filter((item) => selection.selectedIds.has(getId(item))).length
     : 0;
   return (
-    <TableScroll>
+    <TableScroll className="ui-data-table">
       <table {...props}>
         <caption>{caption}</caption>
         <thead>

@@ -384,8 +384,16 @@ export function RelationshipWorkspace({
     remove_tag: "add_tag",
   };
   async function handleBulk(action: BulkAction) {
-    setIsBulkBusy(true);
     const everything = selected.isAllMatching;
+    if (
+      everything &&
+      action.type === "archive" &&
+      !window.confirm(
+        `Archive every ${noun} that matches (${page.data?.total ?? "all"})? You can undo this for a short while.`,
+      )
+    )
+      return;
+    setIsBulkBusy(true);
     try {
       const result = await runBulk(
         workspaceId,
@@ -402,8 +410,15 @@ export function RelationshipWorkspace({
       const changedIds = result.results
         .filter((r) => r.ok && r.changed)
         .map((r) => r.id);
+      const nameOf = (id: string) =>
+        items.find((item) => item.id === id)?.name ?? "a record";
+      const problems = result.results
+        .filter((r) => !r.ok)
+        .slice(0, 3)
+        .map((r) => `${nameOf(r.id)}: ${r.error ?? "not changed"}`)
+        .join("; ");
       const failed = result.failed
-        ? ` ${result.failed} could not be changed.`
+        ? ` ${result.failed} could not be changed (${problems}${result.failed > 3 ? "; …" : ""}).`
         : "";
       const undoType = inverse[action.type];
       toast({
@@ -421,7 +436,13 @@ export function RelationshipWorkspace({
                     { ids: changedIds },
                     back,
                   ).then(
-                    () => page.refresh(),
+                    (undone) => {
+                      page.refresh();
+                      if (undone.failed)
+                        toast({
+                          message: `${undone.failed} could not be changed back.`,
+                        });
+                    },
                     () => toast({ message: "Could not undo that change." }),
                   );
                 },

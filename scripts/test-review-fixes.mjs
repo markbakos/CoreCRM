@@ -172,6 +172,14 @@ try {
   assert.equal(report.update, 0);
   assert.equal(report.duplicate, 1);
 
+  // The CSV export carries custom fields and tags.
+  const exported = (
+    await fx.call("GET", "exports/companies", undefined, "owner")
+  ).body;
+  assert.ok(exported.split("\r\n")[0].includes("Level"), "custom field column");
+  assert.ok(exported.split("\r\n")[0].endsWith("Tags"), "tags column");
+  assert.ok(exported.includes("Old"), "choice shown by its label");
+
   // A huge nested filter is refused, not a server error.
   let deep = { field: "name", op: "contains", value: "a" };
   for (let i = 0; i < 20000; i++) deep = { op: "and", items: [deep] };

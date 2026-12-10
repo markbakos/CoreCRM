@@ -218,7 +218,7 @@ try {
   const csv = new TextDecoder("utf-8", { ignoreBOM: true })
     .decode(bytes)
     .slice(1);
-  assert.ok(csv.startsWith("Name,Website,Industry,Notes,Archived\r\n"));
+  assert.ok(csv.startsWith("Name,Website,Industry,Notes,Archived,Tags\r\n"));
   assert.ok(
     csv.includes(`"'=HYPERLINK(""x"")"`),
     "formula cells are neutralised",
