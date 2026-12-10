@@ -107,3 +107,24 @@ export function setRecordTags(
     { method: "PUT", body: { tagIds }, trustServerMessage: true },
   );
 }
+
+const memberSchema = z.object({ userId: z.string(), name: z.string() });
+export type MemberRef = z.infer<typeof memberSchema>;
+
+/** The people a person-type field or filter can point at. */
+export function getMemberRefs(workspaceId: string, signal?: AbortSignal) {
+  return apiRequest(`${base(workspaceId)}/members`, items(memberSchema), {
+    signal,
+  });
+}
+
+/** The currency money fields use when a field names none. */
+export function getDefaultCurrency(workspaceId: string, signal?: AbortSignal) {
+  return apiRequest(
+    `${base(workspaceId)}/settings`,
+    z
+      .object({ defaultCurrency: z.string() })
+      .transform((v) => v.defaultCurrency),
+    { signal },
+  );
+}

@@ -15,7 +15,8 @@ type ApiRequestOptions = Omit<
   body?: unknown;
   // Use the server's own message for rule violations (never for sign-in expiry).
   // Only enable for endpoints whose messages are written for people.
-  trustServerMessage?: boolean;
+  // `"validation"` trusts it only for rejected input (400), so conflicts keep their standard wording.
+  trustServerMessage?: boolean | "validation";
 };
 export async function apiRequest<T>(
   path: string,
@@ -55,7 +56,11 @@ export async function apiRequest<T>(
       429: "Too many attempts. Wait a minute before trying again.",
     };
     let serverMessage: string | undefined;
-    if (trustServerMessage && response.status !== 401) {
+    if (
+      trustServerMessage &&
+      response.status !== 401 &&
+      (trustServerMessage !== "validation" || response.status === 400)
+    ) {
       try {
         const detail: unknown = await response.json();
         if (

@@ -203,14 +203,19 @@ export function CustomFieldInputs({
     ));
 }
 
-/** Only fields that are active are sent back; the others keep their stored value. */
+/**
+ * What to send for a record's custom fields: active fields only, since archived ones keep their
+ * stored value. A field nobody has filled in is left out, so a new record gets its default.
+ */
 export function activeValues(
   fields: readonly CustomField[],
   values: CustomValues,
+  stored: CustomValues = {},
 ): CustomValues {
   return Object.fromEntries(
     fields
       .filter((field) => !field.archivedAt)
+      .filter((field) => values[field.key] != null || field.key in stored)
       .map((field) => [field.key, values[field.key] ?? null]),
   );
 }

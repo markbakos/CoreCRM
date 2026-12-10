@@ -15,6 +15,8 @@ type ToastInput = {
   message: string;
   /** One follow-up choice, for example Undo. The toast closes when it is used. */
   action?: { label: string; onAction: () => void };
+  /** How long it stays, in milliseconds. Longer for a message that offers to undo something big. */
+  durationMs?: number;
 };
 type ToastItem = ToastInput & { id: number };
 
@@ -39,9 +41,12 @@ function ToastView({
   const [isPaused, setIsPaused] = useState(false);
   useEffect(() => {
     if (isPaused) return;
-    const timer = window.setTimeout(() => onDismiss(toast.id), lifetime);
+    const timer = window.setTimeout(
+      () => onDismiss(toast.id),
+      toast.durationMs ?? lifetime,
+    );
     return () => window.clearTimeout(timer);
-  }, [isPaused, onDismiss, toast.id]);
+  }, [isPaused, onDismiss, toast.id, toast.durationMs]);
   return (
     <li
       className="ui-toast"

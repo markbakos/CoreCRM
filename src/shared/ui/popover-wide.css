@@ -1,0 +1,6 @@
+.popover.popover-wide {
+  width: min(640px, calc(100vw - var(--space-6)));
+  max-height: 80dvh;
+  overflow: auto;
+  padding: var(--space-4);
+}

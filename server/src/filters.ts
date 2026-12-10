@@ -46,6 +46,8 @@ export type FieldSpec = {
   expr: (ctx: Ctx) => string;
   choices?: Choice[];
   custom?: boolean;
+  /** Amounts are compared in the smallest currency unit (cents). */
+  unit?: "minor";
   sortable: boolean;
 };
 
@@ -460,6 +462,7 @@ export function fieldSpecs(
       expr: customExpr(def),
       choices: def.options.choices,
       custom: true,
+      ...(def.type === "money" ? { unit: "minor" as const } : {}),
       sortable: type !== "multichoice",
     });
   }

@@ -1,0 +1,11 @@
+.ui-select-cell {
+  width: var(--control-md);
+  padding-inline: var(--space-3);
+}
+.ui-sort-button {
+  font-weight: inherit;
+  color: inherit;
+}
+tbody tr[aria-selected="true"] {
+  background: var(--surface-active);
+}

@@ -1,7 +1,19 @@
 export { FieldsSettings } from "./FieldsSettings";
-export { CustomFieldInputs, activeValues } from "./CustomFieldInput";
+export {
+  CustomFieldInput,
+  CustomFieldInputs,
+  activeValues,
+} from "./CustomFieldInput";
 export { formatCustomValue } from "./format";
-export { getFields, getTags, createTag, setRecordTags } from "./api";
+export {
+  getDefaultCurrency,
+  getFields,
+  getMemberRefs,
+  getTags,
+  createTag,
+  setRecordTags,
+} from "./api";
+export type { MemberRef } from "./api";
 export {
   customValuesSchema,
   fieldSchema,
@@ -9,3 +21,4 @@ export {
   entityLabels,
 } from "./model";
 export type { CustomField, CustomValues, Entity, Tag } from "./model";
+export { TagField } from "./TagField";

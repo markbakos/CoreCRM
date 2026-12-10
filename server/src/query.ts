@@ -203,6 +203,7 @@ export function registerQueryRoutes(
           operators: operatorsByType[spec.type],
           choices: spec.choices?.filter((c) => !c.archived) ?? null,
           custom: spec.custom ?? false,
+          unit: spec.unit ?? (spec.key === "amount" ? "minor" : null),
           sortable: spec.sortable,
         })),
       };

@@ -9,15 +9,20 @@ import {
 import { EditorTabs } from "../../shared/ui/EditorTabs";
 import { FormField, FormPair, FormSection } from "../../shared/ui/FormField";
 import { contactSchema, type Contact, type Company } from "./model";
-import { Hint, Notice } from "../../shared/ui/Notice";
+import { Hint } from "../../shared/ui/Notice";
+import { DuplicateNotice } from "../duplicates";
+import { activeValues } from "../fields";
+import { MethodsField } from "./MethodsField";
+import { RecordExtras, type EditorLookups } from "./RecordExtras";
 type CompanyFieldProps = {
   value: string | null;
   onChange: (value: string | null) => void;
   disabled: boolean;
 };
 type ContactEditorProps = {
+  workspaceId: string;
+  lookups: EditorLookups;
   contact: Contact;
-  contacts: readonly Contact[];
   companies: readonly Company[];
   relatedDeals: number;
   error: string | null;
@@ -30,8 +35,9 @@ type ContactEditorProps = {
   onClose: () => void;
 };
 export function ContactEditor({
+  workspaceId,
+  lookups,
   contact,
-  contacts,
   companies,
   relatedDeals,
   error,
@@ -48,14 +54,6 @@ export function ContactEditor({
   const companyHintId = useId();
   const isDirty = JSON.stringify(draft) !== JSON.stringify(contact);
   const isArchiveChangePending = draft.archivedAt !== contact.archivedAt;
-  const duplicate =
-    draft.email &&
-    contacts.some(
-      (item) =>
-        item.id !== draft.id &&
-        item.email.toLocaleLowerCase() ===
-          draft.email.trim().toLocaleLowerCase(),
-    );
   return (
     <EditorDialog
       title={contact.name || "New contact"}
@@ -74,7 +72,17 @@ export function ContactEditor({
               <form
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  const parsed = contactSchema.safeParse(draft);
+                  const parsed = contactSchema.safeParse({
+                    ...draft,
+                    methods: draft.methods.filter((method) =>
+                      method.value.trim(),
+                    ),
+                    custom: activeValues(
+                      lookups.fields,
+                      draft.custom,
+                      contact.custom,
+                    ),
+                  });
                   if (!parsed.success) {
                     setValidation(
                       parsed.error.issues[0]?.message ?? "Check the fields.",
@@ -111,12 +119,17 @@ export function ContactEditor({
                         }
                       />
                     </FormField>
-                    {duplicate && (
-                      <Notice variant="warning">
-                        Another contact uses this email. Check for a duplicate
-                        before saving.
-                      </Notice>
-                    )}
+                    <DuplicateNotice
+                      workspaceId={workspaceId}
+                      probe={{
+                        entity: "contact",
+                        name: draft.name.trim(),
+                        email: draft.email.trim(),
+                        phone: draft.phone.trim(),
+                        companyId: draft.companyId,
+                        excludeId: contact.id,
+                      }}
+                    />
                     <FormPair>
                       <FormField label="Phone">
                         <input
@@ -145,6 +158,22 @@ export function ContactEditor({
                       </FormField>
                     </FormPair>
                   </FormSection>
+                  <FormSection heading="More emails and phone numbers">
+                    <MethodsField
+                      value={draft.methods}
+                      disabled={isPending}
+                      onChange={(methods) => setDraft({ ...draft, methods })}
+                    />
+                  </FormSection>
+                  <RecordExtras
+                    workspaceId={workspaceId}
+                    lookups={lookups}
+                    custom={draft.custom}
+                    tagIds={draft.tagIds}
+                    disabled={isPending}
+                    onCustomChange={(custom) => setDraft({ ...draft, custom })}
+                    onTagIdsChange={(tagIds) => setDraft({ ...draft, tagIds })}
+                  />
                   <FormSection heading="Relationships">
                     {renderCompanyField ? (
                       renderCompanyField({

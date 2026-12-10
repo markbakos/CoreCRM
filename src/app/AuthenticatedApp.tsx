@@ -186,6 +186,7 @@ function SignedInWorkspace({
               resource={page}
               currentUserId={session.user.id}
               canEditAnyNote={workspace.role !== "member"}
+              canShareViews={workspace.role !== "member"}
               openId={
                 open?.type === (page === "companies" ? "company" : "contact")
                   ? open.id
