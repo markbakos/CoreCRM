@@ -13,7 +13,9 @@ import { registerRelationshipRoutes } from "./relationships.js";
 import { registerPipelineRoutes } from "./pipelines.js";
 import { registerCustomFieldRoutes } from "./custom-fields.js";
 import { registerDealRoutes } from "./deals.js";
+import { registerQueryRoutes } from "./query.js";
 import { registerTagRoutes } from "./tags.js";
+import { registerViewRoutes } from "./views.js";
 import { registerHomeRoutes } from "./home.js";
 import { registerSearchRoutes } from "./search.js";
 import { registerTaskRoutes } from "./tasks.js";
@@ -71,6 +73,8 @@ export async function buildServer({
     registerPipelineRoutes(app, access);
     registerCustomFieldRoutes(app, access);
     registerTagRoutes(app, access);
+    registerQueryRoutes(app, access);
+    registerViewRoutes(app, access);
     registerDealRoutes(app, access);
     registerTaskRoutes(app, access);
     registerTimelineRoutes(app, access);

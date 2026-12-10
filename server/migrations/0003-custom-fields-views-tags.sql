@@ -30,6 +30,9 @@ alter table public.deals add column custom jsonb not null default '{}' check (pg
 create index companies_custom_idx on public.companies using gin (custom jsonb_path_ops);
 create index contacts_custom_idx on public.contacts using gin (custom jsonb_path_ops);
 create index deals_custom_idx on public.deals using gin (custom jsonb_path_ops);
+-- Name order is how lists are shown, so keep it cheap to page through.
+create index companies_name_sort_idx on public.companies (workspace_id, lower(name), id);
+create index contacts_name_sort_idx on public.contacts (workspace_id, lower(name), id);
 
 -- Further emails and phone numbers of a contact. The main one stays on the contact itself.
 create table public.contact_methods (

@@ -120,6 +120,11 @@ const resources = [
   },
 ] as const;
 
+export const recordSelects = {
+  company: resources[0].select,
+  contact: resources[1].select,
+};
+
 const subjectOfTable = (table: "companies" | "contacts") =>
   table === "companies" ? "company" : "contact";
 

@@ -59,7 +59,7 @@ const listSchema = z.strictObject({
   archived: z.enum(["exclude", "include"]).default("exclude"),
 });
 
-const dealSelect = `d.id, d.title, d.company_id as "companyId", c.name as "companyName",
+export const dealSelect = `d.id, d.title, d.company_id as "companyId", c.name as "companyName",
   d.contact_id as "contactId", ct.name as "contactName", d.owner_id as "ownerId",
   u.name as "ownerName", d.pipeline_id as "pipelineId", d.stage_id as "stageId",
   d.position, d.amount_minor::float8 as "amountMinor", d.currency,
@@ -74,7 +74,7 @@ const dealSelect = `d.id, d.title, d.company_id as "companyId", c.name as "compa
      where t.workspace_id = d.workspace_id and t.deal_id = d.id
        and t.completed_at is null and t.archived_at is null
      order by t.due_on nulls last, t.due_time nulls last, t.created_at, t.id limit 1) as "nextTask"`;
-const dealFrom = `public.deals d
+export const dealFrom = `public.deals d
   left join public.companies c on c.workspace_id = d.workspace_id and c.id = d.company_id
   left join public.contacts ct on ct.workspace_id = d.workspace_id and ct.id = d.contact_id
   left join public.auth_users u on u.id = d.owner_id`;
