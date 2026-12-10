@@ -114,8 +114,8 @@ export function DataTable<T>({
             return (
               <tr
                 key={id}
-                aria-selected={
-                  selection ? selection.selectedIds.has(id) : undefined
+                data-selected={
+                  selection?.selectedIds.has(id) ? "true" : undefined
                 }
               >
                 {selection && (

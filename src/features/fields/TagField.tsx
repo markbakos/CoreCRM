@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "../../shared/ui/Button";
 import { CheckboxGroup } from "../../shared/ui/CheckboxGroup";
 import { FormRow } from "../../shared/ui/FormField";
-import { Hint } from "../../shared/ui/Notice";
+import { Hint, Notice } from "../../shared/ui/Notice";
 import { CheckboxField } from "../../shared/ui/ToolbarFields";
 import { createTag } from "./api";
 import type { Tag } from "./model";
@@ -89,7 +89,7 @@ export function TagField({
           Add tag
         </Button>
       </FormRow>
-      {error && <Hint role="alert">{error}</Hint>}
+      {error && <Notice variant="error">{error}</Notice>}
     </>
   );
 }

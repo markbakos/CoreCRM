@@ -210,6 +210,9 @@ export async function validateCustom(
     if (mode === "update") return existing;
     input = {};
   }
+  // Plain copies without a prototype, so a field called "constructor" is just a key.
+  input = Object.assign(Object.create(null), input) as CustomValues;
+  existing = Object.assign(Object.create(null), existing) as CustomValues;
   const byKey = new Map(defs.map((def) => [def.key, def]));
   for (const key of Object.keys(input))
     if (!byKey.has(key))
@@ -219,7 +222,7 @@ export async function validateCustom(
       ? await memberIdSet(client, workspaceId)
       : new Set(),
   };
-  const next: CustomValues = {};
+  const next = Object.create(null) as CustomValues;
   for (const def of defs) {
     if (def.archivedAt) {
       if (
@@ -236,7 +239,17 @@ export async function validateCustom(
       continue;
     }
     let value: unknown;
-    if (def.key in input) value = normaliseValue(def, input[def.key], context);
+    // A value that is sent back unchanged stays, even if its choice was archived
+    // or its person left since; only a changed value is checked again.
+    if (
+      mode === "update" &&
+      def.key in input &&
+      existing[def.key] !== undefined &&
+      JSON.stringify(input[def.key]) === JSON.stringify(existing[def.key])
+    )
+      value = existing[def.key];
+    else if (def.key in input)
+      value = normaliseValue(def, input[def.key], context);
     else if (
       mode === "create" &&
       def.defaultValue !== null &&
@@ -244,7 +257,12 @@ export async function validateCustom(
     )
       value = normaliseValue(def, def.defaultValue, context);
     else value = mode === "update" ? (existing[def.key] ?? null) : null;
-    if (def.required && value === null)
+    // Making a field required later must not block edits to other fields.
+    if (
+      def.required &&
+      value === null &&
+      (mode === "create" || def.key in input)
+    )
       throw new ApiError(400, "VALIDATION", `${def.label} is required.`);
     if (value !== null) next[def.key] = value;
   }
@@ -257,6 +275,8 @@ export function changedFields(
   before: CustomValues,
   after: CustomValues,
 ) {
+  before = Object.assign(Object.create(null), before) as CustomValues;
+  after = Object.assign(Object.create(null), after) as CustomValues;
   return defs
     .filter(
       (def) =>

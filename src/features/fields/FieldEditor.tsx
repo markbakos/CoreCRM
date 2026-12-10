@@ -7,7 +7,7 @@ import {
   EditorDialog,
   EditorFooter,
 } from "../../shared/ui/EditorDialog";
-import { FormField, FormSection } from "../../shared/ui/FormField";
+import { FormField, FormRow, FormSection } from "../../shared/ui/FormField";
 import { Hint } from "../../shared/ui/Notice";
 import { CheckboxField } from "../../shared/ui/ToolbarFields";
 import { CurrencySelect } from "../../shared/ui/CurrencySelect";
@@ -219,24 +219,23 @@ export function FieldEditor({
                 A choice that is in use can be archived but not removed.
               </Hint>
               {choices.map((choice, index) => (
-                <FormField
-                  key={choice.id ?? `new-${index}`}
-                  label={`Choice ${index + 1}`}
-                >
-                  <input
-                    maxLength={60}
-                    disabled={isPending}
-                    value={choice.label}
-                    onChange={(event) =>
-                      setChoices(
-                        choices.map((item, at) =>
-                          at === index
-                            ? { ...item, label: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
+                <FormRow key={choice.id ?? `new-${index}`}>
+                  <FormField label={`Choice ${index + 1}`}>
+                    <input
+                      maxLength={60}
+                      disabled={isPending}
+                      value={choice.label}
+                      onChange={(event) =>
+                        setChoices(
+                          choices.map((item, at) =>
+                            at === index
+                              ? { ...item, label: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </FormField>
                   {choice.id && (
                     <CheckboxField
                       label="Archived"
@@ -253,7 +252,7 @@ export function FieldEditor({
                       }
                     />
                   )}
-                </FormField>
+                </FormRow>
               ))}
               <div>
                 <Button

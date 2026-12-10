@@ -56,6 +56,9 @@ import {
   type Resource,
 } from "./recordColumns";
 
+const messageOf = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
+
 export type RelationshipFilters = {
   q: string;
   sort: "asc" | "desc";
@@ -188,15 +191,22 @@ export function RelationshipWorkspace({
   const page = useCursorPage<CompanyRecord | ContactRecord>(listKey, load);
 
   // Selection belongs to one list state: change the filter and it starts over.
+  const selectionKey = JSON.stringify([
+    workspaceId,
+    resource,
+    filter,
+    search,
+    archived,
+  ]);
   const [selection, setSelection] = useState({
-    key: listKey,
+    key: selectionKey,
     ids: new Set<string>(),
     isAllMatching: false,
   });
   const selected =
-    selection.key === listKey
+    selection.key === selectionKey
       ? selection
-      : { key: listKey, ids: new Set<string>(), isAllMatching: false };
+      : { key: selectionKey, ids: new Set<string>(), isAllMatching: false };
   const items = page.data?.items ?? [];
   const total = page.data?.total ?? 0;
 
@@ -209,14 +219,16 @@ export function RelationshipWorkspace({
   const title = resource === "companies" ? "Companies" : "Contacts";
   const noun = resource === "companies" ? "company" : "contact";
 
-  const editorLookups: EditorLookups | null = lookups && {
-    fields: lookups.fields,
-    members: lookups.members,
+  // Editors still open when the lookups failed to load; the warning above explains what is missing.
+  const known = lookups?.tags ?? [];
+  const editorLookups: EditorLookups = {
+    fields: lookups?.fields ?? [],
+    members: lookups?.members ?? [],
     tags: [
-      ...lookups.tags,
-      ...extraTags.filter((t) => !lookups.tags.some((x) => x.id === t.id)),
+      ...known,
+      ...extraTags.filter((t) => !known.some((x) => x.id === t.id)),
     ] as Tag[],
-    defaultCurrency: lookups.defaultCurrency,
+    defaultCurrency: lookups?.defaultCurrency ?? "USD",
     onTagCreated: (tag) => setExtraTags((all) => [...all, tag]),
   };
 
@@ -326,13 +338,17 @@ export function RelationshipWorkspace({
       );
     }
   }
-  async function handleSave(action: () => Promise<unknown>) {
+  async function handleSave(
+    action: () => Promise<{ tagError?: string | undefined }>,
+  ) {
     setSaveError(null);
     setIsSignInNeeded(false);
     setHasConflict(false);
     try {
-      await action();
+      const { tagError } = await action();
       setNotice("Record saved.");
+      if (tagError)
+        toast({ message: `Saved, but the tags were not updated: ${tagError}` });
       page.reset();
       reloadLookups();
       return true;
@@ -354,7 +370,6 @@ export function RelationshipWorkspace({
         dir: current?.field === field && current.dir === "asc" ? "desc" : "asc",
       },
     ]);
-    setActiveViewId((id) => id);
   }
   function toggleColumn(id: string, isShown: boolean) {
     setColumnIds(
@@ -413,7 +428,7 @@ export function RelationshipWorkspace({
               }
             : undefined,
       });
-      setSelection({ key: listKey, ids: new Set(), isAllMatching: false });
+      setSelection({ key: selectionKey, ids: new Set(), isAllMatching: false });
       page.refresh();
     } catch (error) {
       toast({
@@ -453,7 +468,7 @@ export function RelationshipWorkspace({
   const filterFields = lookups
     ? toFilterFields(lookups.queryFields, {
         members: lookups.members,
-        tags: editorLookups?.tags ?? [],
+        tags: editorLookups.tags,
       })
     : [];
   const selectedCount = selected.ids.size;
@@ -517,9 +532,15 @@ export function RelationshipWorkspace({
                 }
                 onUpdate={async () => {
                   if (!activeView) return;
-                  await updateViewConfig(workspaceId, activeView, config);
+                  try {
+                    await updateViewConfig(workspaceId, activeView, config);
+                    toast({ message: "View updated." });
+                  } catch (error) {
+                    toast({
+                      message: messageOf(error, "Could not update the view."),
+                    });
+                  }
                   reloadLookups();
-                  toast({ message: "View updated." });
                 }}
                 onCreate={async (input) => {
                   const view = await createView(workspaceId, entity, {
@@ -531,8 +552,14 @@ export function RelationshipWorkspace({
                 }}
                 onDelete={async () => {
                   if (!activeView) return;
-                  await deleteView(workspaceId, activeView);
-                  applyView(null);
+                  try {
+                    await deleteView(workspaceId, activeView);
+                    applyView(null);
+                  } catch (error) {
+                    toast({
+                      message: messageOf(error, "Could not delete the view."),
+                    });
+                  }
                   reloadLookups();
                 }}
               />
@@ -569,7 +596,11 @@ export function RelationshipWorkspace({
             setSelection({ ...selected, isAllMatching: true })
           }
           onClear={() =>
-            setSelection({ key: listKey, ids: new Set(), isAllMatching: false })
+            setSelection({
+              key: selectionKey,
+              ids: new Set(),
+              isAllMatching: false,
+            })
           }
         >
           {lookups && (
@@ -579,7 +610,7 @@ export function RelationshipWorkspace({
                   ? `${total} ${total === 1 ? noun : resource}`
                   : `${selectedCount} ${selectedCount === 1 ? noun : resource}`
               }
-              tags={editorLookups?.tags ?? []}
+              tags={editorLookups.tags}
               fields={lookups.fields.filter((f) => !f.archivedAt)}
               members={lookups.members}
               defaultCurrency={lookups.defaultCurrency}
@@ -622,7 +653,7 @@ export function RelationshipWorkspace({
                 const ids = new Set(selected.ids);
                 if (isSelected) ids.add(id);
                 else ids.delete(id);
-                setSelection({ key: listKey, ids, isAllMatching: false });
+                setSelection({ key: selectionKey, ids, isAllMatching: false });
               },
               onTogglePage: (isSelected) => {
                 const ids = new Set(selected.ids);
@@ -630,7 +661,7 @@ export function RelationshipWorkspace({
                   if (isSelected) ids.add(item.id);
                   else ids.delete(item.id);
                 }
-                setSelection({ key: listKey, ids, isAllMatching: false });
+                setSelection({ key: selectionKey, ids, isAllMatching: false });
               },
               getLabel: (item) => `Select ${item.name}`,
             }}
@@ -646,7 +677,7 @@ export function RelationshipWorkspace({
           {page.data ? ` · ${page.data.total} records` : ""}
         </Collection.Pagination>
       </Collection.Root>
-      {editing?.kind === "company" && editorLookups && (
+      {editing?.kind === "company" && (
         <CompanyEditor
           key={`${editing.record.id}:${editing.version ?? 0}`}
           workspaceId={workspaceId}
@@ -675,7 +706,7 @@ export function RelationshipWorkspace({
           }
         />
       )}
-      {editing?.kind === "contact" && editorLookups && (
+      {editing?.kind === "contact" && (
         <ContactEditor
           key={`${editing.record.id}:${editing.version ?? 0}`}
           workspaceId={workspaceId}

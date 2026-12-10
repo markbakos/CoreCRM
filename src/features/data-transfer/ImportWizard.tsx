@@ -100,6 +100,7 @@ export function ImportWizard({ workspaceId, onImported }: ImportWizardProps) {
     if (step !== "preview") return;
     const controller = new AbortController();
     setError(null);
+    setReport(null);
     submitImport(
       workspaceId,
       kind,

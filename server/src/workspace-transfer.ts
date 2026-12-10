@@ -171,6 +171,17 @@ export function registerWorkspaceTransferRoutes(
           if (!ids.has(key)) ids.set(key, randomUUID());
           return ids.get(key)!;
         };
+        // Saved views mention records by id (stages, tags, pipelines); point them at the new ones.
+        const remapIds = (value: unknown): unknown =>
+          typeof value === "string"
+            ? (ids.get(value) ?? value)
+            : Array.isArray(value)
+              ? value.map(remapIds)
+              : value && typeof value === "object"
+                ? Object.fromEntries(
+                    Object.entries(value).map(([k, v]) => [k, remapIds(v)]),
+                  )
+                : value;
         const mapId = (old: unknown) =>
           old === null || old === undefined ? null : fresh(old);
         const owner = (old: unknown) =>
@@ -524,7 +535,7 @@ export function registerWorkspaceTransferRoutes(
               name: r.name,
               entity: r.entity,
               owner_id: null,
-              config: r.config,
+              config: remapIds(r.config),
               is_default: r.isDefault,
               position: r.position,
               created_by: me,

@@ -209,11 +209,21 @@ export function DealsWorkspace({
       const sameTags =
         saved.tags.length === tagIds.length &&
         tagIds.every((id) => saved.tags.some((tag) => tag.id === id));
+      let shown = saved;
       if (!sameTags) {
-        await setRecordTags(workspaceId, "deal", saved.id, tagIds);
-        reloadLookups();
+        try {
+          await setRecordTags(workspaceId, "deal", saved.id, tagIds);
+          shown = await api.getDeal(saved.id);
+          reloadLookups();
+        } catch (error) {
+          toast({
+            message: `Saved, but the tags were not updated: ${
+              error instanceof Error ? error.message : "try again."
+            }`,
+          });
+        }
       }
-      board.applySaved(sameTags ? saved : await api.getDeal(saved.id));
+      board.applySaved(shown);
       onDealSaved?.();
       board.setNotice({ kind: "info", text: `${saved.title} saved.` });
       if (
@@ -429,6 +439,14 @@ export function DealsWorkspace({
             <span aria-live="polite">{shown.length} shown</span>
           </span>
         </div>
+        {lookupState.status === "error" && (
+          <Notice variant="warning" isPageLevel>
+            Custom fields and tags could not be loaded. {lookupState.message}{" "}
+            <Button size="sm" onClick={reloadLookups}>
+              Retry
+            </Button>
+          </Notice>
+        )}
         {board.notice &&
           (board.notice.kind === "error" ? (
             <Notice variant="error" isPageLevel>

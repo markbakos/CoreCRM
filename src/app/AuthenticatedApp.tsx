@@ -160,6 +160,7 @@ function SignedInWorkspace({
             <DataPage
               key={`${session.user.id}:${workspace.id}`}
               workspaceId={workspace.id}
+              canMoveWorkspace={workspace.role !== "member"}
               onImported={() => setProgressRevision((value) => value + 1)}
               storagePanel={
                 BrowserDataPanel && (

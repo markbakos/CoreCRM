@@ -12,6 +12,8 @@ import { Surface } from "../../shared/ui/Surface";
 
 type DataPageProps = {
   workspaceId: string;
+  /** Saving and loading a whole workspace is for owners and admins. */
+  canMoveWorkspace: boolean;
   onImported: () => void;
   // Extra controls for where the data lives, e.g. backup of browser storage.
   storagePanel?: ReactNode;
@@ -19,6 +21,7 @@ type DataPageProps = {
 
 export function DataPage({
   workspaceId,
+  canMoveWorkspace,
   onImported,
   storagePanel,
 }: DataPageProps) {
@@ -59,10 +62,12 @@ export function DataPage({
               </Button>
             </Actions>
           </Section>
-          <WorkspaceTransfer
-            workspaceId={workspaceId}
-            onImported={onImported}
-          />
+          {canMoveWorkspace && (
+            <WorkspaceTransfer
+              workspaceId={workspaceId}
+              onImported={onImported}
+            />
+          )}
           {storagePanel}
         </Stack>
       </Surface>

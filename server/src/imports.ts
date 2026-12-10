@@ -9,6 +9,7 @@ import {
   type FieldDef,
 } from "./custom-values.js";
 import {
+  maxMethods,
   methodsSchema,
   normaliseEmail,
   normalisePhone,
@@ -34,8 +35,8 @@ const contactRow = z.strictObject({
   jobTitle: text(500),
   notes: text(6000),
   companyName: text(500),
-  emails: z.array(text(500)).max(10).default([]),
-  phones: z.array(text(500)).max(10).default([]),
+  emails: z.array(text(254)).max(10).default([]),
+  phones: z.array(text(254)).max(10).default([]),
   custom: z.record(z.string().max(60), text(1000)).default({}),
 });
 const options = {
@@ -105,6 +106,8 @@ function companyProblem(row: CompanyDraft) {
 }
 
 type ContactDraft = {
+  emails: string[];
+  phones: string[];
   name: string;
   email: string;
   phone: string;
@@ -125,7 +128,13 @@ function contactProblem(row: ContactDraft) {
       [row.jobTitle, 100, "Job title is longer than 100 characters."],
       [row.companyName, 100, "Company name is longer than 100 characters."],
       [row.notes, 5000, "Notes are longer than 5000 characters."],
-    ])
+    ]) ??
+    (row.emails.length + row.phones.length > maxMethods
+      ? `A contact can have at most ${maxMethods} extra emails and phones.`
+      : null) ??
+    (row.phones.some((phone) => phone.length > 50 || !/\d/.test(phone))
+      ? "An extra phone number is not valid."
+      : null)
   );
 }
 
@@ -295,7 +304,20 @@ export function registerImportRoutes(
   type Params = { Params: { workspaceId: string } };
   const routeOptions = { bodyLimit: importBodyLimit };
 
-  type Known = { id: string; custom: CustomValues; pending: boolean };
+  type Known = {
+    id: string;
+    custom: CustomValues;
+    pending: boolean;
+    ambiguous?: boolean;
+  };
+  // Two different records under one key: updating either would be a guess.
+  const remember = (known: Map<string, Known>, key: string, entry: Known) => {
+    const before = known.get(key);
+    known.set(
+      key,
+      before && before.id !== entry.id ? { ...before, ambiguous: true } : entry,
+    );
+  };
 
   app.post<Params>(`${base}/companies`, routeOptions, async (request) =>
     access(request, request.params.workspaceId, async (client) => {
@@ -327,8 +349,8 @@ export function registerImportRoutes(
       const known = new Map<string, Known>();
       for (const row of existing.rows) {
         const entry = { id: row.id, custom: row.custom, pending: false };
-        known.set(`n:${row.name}`, entry);
-        if (row.domain) known.set(`d:${row.domain}`, entry);
+        remember(known, `n:${row.name}`, entry);
+        if (row.domain) remember(known, `d:${row.domain}`, entry);
       }
       const statuses: RowStatus[] = [];
       const toInsert: {
@@ -387,6 +409,8 @@ export function registerImportRoutes(
             else await create();
           } else if (match?.pending)
             skip("duplicate", "This company appears earlier in the file.");
+          else if (match?.ambiguous)
+            skip("duplicate", "More than one company matches this row.");
           else if (match) {
             const custom = await validateCustom(
               client,
@@ -397,6 +421,7 @@ export function registerImportRoutes(
               "update",
             );
             toUpdate.push({ id: match.id, row, custom });
+            match.pending = true;
             statuses.push({ index, status: "update" });
           } else if (input.mode === "update")
             skip("missing", "No company with this name or website exists.");
@@ -481,7 +506,7 @@ export function registerImportRoutes(
       );
       const known = new Map<string, Known>();
       for (const row of existing.rows)
-        known.set(row.email, {
+        remember(known, row.email, {
           id: row.id,
           custom: row.custom,
           pending: false,
@@ -527,7 +552,11 @@ export function registerImportRoutes(
         try {
           const cells = customFromCells(defs, row.cells, lookups);
           const mine = addresses(row);
-          const match = mine.map((a) => known.get(a)).find(Boolean);
+          const found = mine.flatMap((a) => known.get(a) ?? []);
+          const match =
+            new Set(found.map((m) => m.id)).size > 1
+              ? { ...found[0]!, ambiguous: true }
+              : found[0];
           const create = async () => {
             const id = randomUUID();
             const custom = await validateCustom(
@@ -548,6 +577,8 @@ export function registerImportRoutes(
             else await create();
           } else if (match?.pending)
             skip("duplicate", "This contact appears earlier in the file.");
+          else if (match?.ambiguous)
+            skip("duplicate", "More than one contact matches this row.");
           else if (match) {
             const custom = await validateCustom(
               client,
@@ -557,7 +588,24 @@ export function registerImportRoutes(
               match.custom,
               "update",
             );
+            // A contact's deals must stay with its company.
+            if (row.companyName) {
+              const blocked = await client.query(
+                `select 1 from public.deals where workspace_id = $1 and contact_id = $2
+                   and company_id is distinct from $3::uuid limit 1`,
+                [
+                  workspaceId,
+                  match.id,
+                  companyIds.get(key(row.companyName)) ?? null,
+                ],
+              );
+              if (blocked.rowCount)
+                throw new Error(
+                  "This contact has deals with another company, so its company cannot change.",
+                );
+            }
             toUpdate.push({ id: match.id, row, custom });
+            match.pending = true;
             statuses.push({ index, status: "update" });
           } else if (input.mode === "update")
             skip("missing", "No contact with this email exists.");

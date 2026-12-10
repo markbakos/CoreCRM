@@ -278,6 +278,32 @@ export function registerCustomFieldRoutes(
           input.archivedAt === undefined
             ? current.archivedAt
             : input.archivedAt;
+        if (archivedAt && !current.archivedAt) {
+          // A view that filters or sorts on the field would stop working.
+          const used = await client.query<{ name: string }>(
+            `select name from public.views
+             where workspace_id = $1 and entity = $2 and archived_at is null and position($3 in config::text) > 0 limit 1`,
+            [workspaceId, current.entity, `"custom.${current.key}"`],
+          );
+          if (used.rows[0])
+            throw new ApiError(
+              409,
+              "CONFLICT",
+              `The view "${used.rows[0].name}" uses this field. Change or delete that view first.`,
+            );
+        }
+        if (!archivedAt && current.archivedAt) {
+          const active = await client.query<{ n: number }>(
+            "select count(*)::int as n from public.custom_fields where workspace_id = $1 and entity = $2 and archived_at is null",
+            [workspaceId, current.entity],
+          );
+          if (active.rows[0]!.n >= maxActiveFields)
+            throw new ApiError(
+              409,
+              "LIMIT",
+              `A workspace can have ${maxActiveFields} active fields per record type.`,
+            );
+        }
         if (pinned && !current.pinned && !archivedAt) {
           const count = await client.query<{ n: number }>(
             "select count(*)::int as n from public.custom_fields where workspace_id = $1 and entity = $2 and pinned and archived_at is null",

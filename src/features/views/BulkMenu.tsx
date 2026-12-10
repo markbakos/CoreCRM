@@ -43,9 +43,17 @@ export function BulkMenu({
       <Popover id={id} aria-label="Change selected records" size="wide">
         <Stack gap="md">
           <Stack gap="sm">
-            <Button onClick={() => onRun({ type: "archive" })}>Archive</Button>
+            <Button
+              disabled={isBusy}
+              onClick={() => onRun({ type: "archive" })}
+            >
+              Archive
+            </Button>
             {showsArchived && (
-              <Button onClick={() => onRun({ type: "restore" })}>
+              <Button
+                disabled={isBusy}
+                onClick={() => onRun({ type: "restore" })}
+              >
                 Restore
               </Button>
             )}
@@ -67,10 +75,16 @@ export function BulkMenu({
           )}
           {tagId && (
             <Stack gap="sm">
-              <Button onClick={() => onRun({ type: "add_tag", tagId })}>
+              <Button
+                disabled={isBusy}
+                onClick={() => onRun({ type: "add_tag", tagId })}
+              >
                 Add tag
               </Button>
-              <Button onClick={() => onRun({ type: "remove_tag", tagId })}>
+              <Button
+                disabled={isBusy}
+                onClick={() => onRun({ type: "remove_tag", tagId })}
+              >
                 Remove tag
               </Button>
             </Stack>

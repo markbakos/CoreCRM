@@ -522,9 +522,6 @@ create trigger set_updated_at before update on public.custom_fields
 alter table public.companies add column custom jsonb not null default '{}' check (pg_column_size(custom) <= 32768);
 alter table public.contacts add column custom jsonb not null default '{}' check (pg_column_size(custom) <= 32768);
 alter table public.deals add column custom jsonb not null default '{}' check (pg_column_size(custom) <= 32768);
-create index companies_custom_idx on public.companies using gin (custom jsonb_path_ops);
-create index contacts_custom_idx on public.contacts using gin (custom jsonb_path_ops);
-create index deals_custom_idx on public.deals using gin (custom jsonb_path_ops);
 
 -- Further emails and phone numbers of a contact. The main one stays on the contact itself.
 create table public.contact_methods (

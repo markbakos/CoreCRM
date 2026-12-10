@@ -6,6 +6,6 @@
   font-weight: inherit;
   color: inherit;
 }
-tbody tr[aria-selected="true"] {
+tbody tr[data-selected="true"] {
   background: var(--surface-active);
 }

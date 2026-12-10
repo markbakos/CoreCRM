@@ -6,8 +6,8 @@ Fit your business.
 
 - **Custom fields:** add text, long text, number, money, date, yes/no, choice, multiple choice, link, email, phone and person fields to companies, contacts and deals in Settings, Fields. Reorder, rename and archive them; archived fields keep their values. Up to two fields can be pinned to deal cards.
 - **Tags:** coloured labels on companies, contacts and deals, created as you type.
-- **Filters and views:** build nested all/any filters on any field, sort from the column headers, choose columns, and save the result as a personal or shared view with an optional default.
-- **Bulk changes:** select rows, or everything that matches the filter, to archive, restore, tag, change owner, move deals to a stage or set a field. Undo is offered right after.
+- **Filters and views:** on the company and contact lists, build nested all/any filters on any field, sort from the column headers, choose columns, and save the result as a personal or shared view with an optional default.
+- **Bulk changes:** select rows, or everything that matches the filter, to archive, restore, add or remove a tag, or set a field on companies and contacts. Undo is offered right after.
 - **Duplicates:** a warning while typing a record that looks like an existing one, a Duplicates page that groups likely matches, and a field-by-field merge. A merge moves tasks, notes, deals and history to the survivor and can be undone for 7 days.
 - **Emails and phones:** a contact can carry extra emails and phones; duplicate checks and import matching use all of them.
 - **Import:** custom field and extra email columns, a mode for adding only, updating only or both, a check before importing that lists what would happen to every row, and files up to 10,000 rows and 10 MB.

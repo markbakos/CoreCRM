@@ -10,6 +10,7 @@ A CRM for companies that want to deploy, operate and own their customer relation
 - **My day:** your tasks grouped as overdue, today and the next seven days, deals that have no next step, and what teammates changed. Tasks belong to a company, contact or deal, and a deal's card shows its next task.
 - **Timeline and search:** notes, calls and meetings on every record with a history of changes, and a Ctrl+K (Cmd+K) palette that finds records, tasks and notes and jumps to Settings or other pages.
 - **Companies and contacts:** search, sort, archive and restore, link contacts to companies and deals, with conflict detection so one person's edit never silently overwrites another's.
+- **Fit your business:** custom fields and tags on companies, contacts and deals, saved filters and views, bulk changes, duplicate warnings with field-by-field merge and undo, several emails and phones per contact, and a workspace file to move from the browser edition to a server.
 - **Team:** owner, admin and member roles, single-use invitation links, removal with deal reassignment, ownership transfer.
 - **Getting started:** a first-run setup screen, a checklist that follows what you have actually created, and a short welcome for invited members.
 - **Your data in and out:** CSV import with column matching, a preview, duplicate handling and a downloadable list of rows that were left out; CSV export of companies and contacts.
@@ -59,16 +60,19 @@ npm run check         # formatting, types, unit tests, both frontend builds and 
 
 Integration and browser suites need a throwaway PostgreSQL that can create databases and roles, supplied as `DATABASE_URL` (for example a disposable container), and a built server (`npm run build:all`). Browser tests use Chromium at `CHROMIUM_PATH` (default `/opt/brave-bin/brave`). Each suite creates and removes its own temporary database.
 
-| Command                                                                             | Covers                                                     |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `npm run test:db:identity`                                                          | sign-in, sessions, restricted database login, recovery     |
-| `npm run test:db:records`                                                           | company and contact API, scoping, conflicts, replays       |
-| `npm run test:db:deals`                                                             | pipelines, deals, currency, ordering, roles                |
-| `npm run test:db:team`                                                              | invitations, roles, removal, ownership transfer            |
-| `npm run test:db:setup`, `test:db:bootstrap`                                        | first-run setup rules, automatic database preparation      |
-| `npm run test:db:imports`                                                           | CSV import and export rules                                |
-| `npm run test:signed-in`, `test:pipeline`, `test:team`, `test:setup`, `test:import` | the matching screens in a real browser                     |
-| `npm run test:local`                                                                | the browser-only edition, built with `npm run build:local` |
+| Command                                                                             | Covers                                                           |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `npm run test:db:identity`                                                          | sign-in, sessions, restricted database login, recovery           |
+| `npm run test:db:records`                                                           | company and contact API, scoping, conflicts, replays             |
+| `npm run test:db:deals`                                                             | pipelines, deals, currency, ordering, roles                      |
+| `npm run test:db:team`                                                              | invitations, roles, removal, ownership transfer                  |
+| `npm run test:db:setup`, `test:db:bootstrap`                                        | first-run setup rules, automatic database preparation            |
+| `npm run test:db:imports`, `test:db:import-modes`                                   | CSV import and export rules, update modes                        |
+| `npm run test:db:fields`, `test:db:views`, `test:db:merge`, `test:db:transfer`      | custom fields and tags, filters and views, merge, workspace file |
+| `npm run test:db:tasks`, `test:db:upgrade`                                          | tasks and timeline, upgrading an older database                  |
+| `npm run test:lists`, `test:merge-ui`, `test:transfer-ui`, `test:tasks`             | lists, merge and workspace file screens, tasks                   |
+| `npm run test:signed-in`, `test:pipeline`, `test:team`, `test:setup`, `test:import` | the matching screens in a real browser                           |
+| `npm run test:local`                                                                | the browser-only edition, built with `npm run build:local`       |
 
 `npm run build:all` builds the frontend and server, `npm run build:local` builds the static browser-only edition into `dist-local`.
 

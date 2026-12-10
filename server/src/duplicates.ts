@@ -214,6 +214,7 @@ function chooseValue(
   if (choice === "merged") return merged;
   if (
     choice === "both" &&
+    key === "notes" &&
     typeof survivor === "string" &&
     typeof merged === "string" &&
     survivor &&
@@ -580,28 +581,49 @@ async function undoMerge(
     );
 
   if (entity === "company") {
-    // Contacts and deals only go back if they still belong to the surviving company.
-    if (r.dealContacts.length)
-      await client.query(
-        "update public.deals set contact_id = null where workspace_id = $1 and id = any($2::uuid[])",
-        [workspaceId, r.dealContacts.map((d) => d.id)],
-      );
+    // Contacts and deals only go back if they still belong to the surviving company,
+    // and a deal's contact only if nobody changed it since the merge.
+    const detached = await ids(
+      client,
+      `update public.deals d set contact_id = null
+       from unnest($2::uuid[], $3::uuid[]) as x(id, contact_id)
+       where d.workspace_id = $1 and d.id = x.id and d.company_id = $4 and d.contact_id = x.contact_id
+       returning d.id`,
+      [
+        workspaceId,
+        r.dealContacts.map((d) => d.id),
+        r.dealContacts.map((d) => d.contactId),
+        survivorId,
+      ],
+    );
     await client.query(
       "update public.contacts set company_id = $3 where workspace_id = $1 and id = any($2::uuid[]) and company_id = $4",
       [workspaceId, r.contactIds, mergedId, survivorId],
     );
     await client.query(
       "update public.deals set company_id = $3 where workspace_id = $1 and id = any($2::uuid[]) and company_id = $4",
-      [workspaceId, r.dealIds, mergedId, survivorId],
+      [
+        workspaceId,
+        // A deal whose contact was changed since stays with the survivor.
+        r.dealIds.filter(
+          (id) =>
+            detached.includes(id) || !r.dealContacts.some((d) => d.id === id),
+        ),
+        mergedId,
+        survivorId,
+      ],
     );
-    if (r.dealContacts.length)
+    const restorable = r.dealContacts.filter((d) => detached.includes(d.id));
+    if (restorable.length)
       await client.query(
         `update public.deals d set contact_id = x.contact_id
-         from unnest($2::uuid[], $3::uuid[]) as x(id, contact_id) where d.workspace_id = $1 and d.id = x.id`,
+         from unnest($2::uuid[], $3::uuid[]) as x(id, contact_id)
+         where d.workspace_id = $1 and d.id = x.id and d.contact_id is null and d.company_id = $4`,
         [
           workspaceId,
-          r.dealContacts.map((d) => d.id),
-          r.dealContacts.map((d) => d.contactId),
+          restorable.map((d) => d.id),
+          restorable.map((d) => d.contactId),
+          mergedId,
         ],
       );
     await client.query(

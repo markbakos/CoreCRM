@@ -52,6 +52,14 @@ jobs:
           npm run test:db:setup
           npm run test:db:bootstrap
           npm run test:db:imports
+          npm run test:db:tasks
+          npm run test:db:fields
+          npm run test:db:views
+          npm run test:db:merge
+          npm run test:db:transfer
+          npm run test:db:import-modes
+          npm run test:db:upgrade
+          npm run test:db:review
       - name: Browser workflow tests
         run: |
           npm run test:signed-in
@@ -59,6 +67,10 @@ jobs:
           npm run test:team
           npm run test:setup
           npm run test:import
+          npm run test:tasks
+          npm run test:lists
+          npm run test:merge-ui
+          npm run test:transfer-ui
           npm run test:local
 
   install:

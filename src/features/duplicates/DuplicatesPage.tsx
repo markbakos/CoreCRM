@@ -106,8 +106,13 @@ export function DuplicatesPage({ workspaceId }: DuplicatesPageProps) {
               ) : (
                 state.value.groups.map((group) => {
                   const groupId = `${group.rule}:${group.key}`;
-                  const keepId = keepIds[groupId] ?? group.records[0]!.id;
-                  const kept = group.records.find((r) => r.id === keepId)!;
+                  const chosen = keepIds[groupId];
+                  const keepId = group.records.some((r) => r.id === chosen)
+                    ? chosen
+                    : group.records[0]!.id;
+                  const kept =
+                    group.records.find((r) => r.id === keepId) ??
+                    group.records[0]!;
                   return (
                     <Section key={groupId} aria-label={group.reason}>
                       <h2>{group.reason}</h2>

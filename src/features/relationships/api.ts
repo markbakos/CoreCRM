@@ -114,7 +114,14 @@ async function syncTags(
   const same =
     wanted.length === current.length &&
     wanted.every((tagId) => current.some((tag) => tag.id === tagId));
-  if (!same) await setRecordTags(workspaceId, type, id, [...wanted]);
+  if (same) return undefined;
+  try {
+    await setRecordTags(workspaceId, type, id, [...wanted]);
+    return undefined;
+  } catch (error) {
+    // The record itself is saved; report the tags instead of failing the whole save.
+    return error instanceof Error ? error.message : "Could not save the tags.";
+  }
 }
 
 export async function saveCompany(
@@ -135,8 +142,14 @@ export async function saveCompany(
       trustServerMessage: "validation",
     },
   );
-  await syncTags(workspaceId, "company", saved.id, tagIds, saved.tags);
-  return saved;
+  const tagError = await syncTags(
+    workspaceId,
+    "company",
+    saved.id,
+    tagIds,
+    saved.tags,
+  );
+  return { ...saved, tagError };
 }
 export async function saveContact(
   workspaceId: string,
@@ -156,6 +169,12 @@ export async function saveContact(
       trustServerMessage: "validation",
     },
   );
-  await syncTags(workspaceId, "contact", saved.id, tagIds, saved.tags);
-  return saved;
+  const tagError = await syncTags(
+    workspaceId,
+    "contact",
+    saved.id,
+    tagIds,
+    saved.tags,
+  );
+  return { ...saved, tagError };
 }
