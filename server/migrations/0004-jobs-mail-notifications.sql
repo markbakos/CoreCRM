@@ -248,3 +248,6 @@ alter table public.notification_prefs add column push boolean not null default f
 revoke all on table public.instance_settings, public.push_subscriptions from public;
 grant select, insert on public.instance_settings to corecrm_runtime;
 grant select, insert, update, delete on public.push_subscriptions to corecrm_runtime;
+
+-- The health report shows which database version is running.
+grant select on public.schema_version to corecrm_runtime;
