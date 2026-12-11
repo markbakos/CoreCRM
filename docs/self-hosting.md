@@ -2,7 +2,7 @@
 
 CoreCRM runs as one web application plus PostgreSQL. For a step by step guide to installing it on your computer, a server with your own domain, or a hosting platform, read [deploy.md](deploy.md). This page covers how the pieces behave once it is running.
 
-Deals, pipelines, teams, first-run setup, the getting-started checklist and CSV import and export all run on the server. Reminders and reports are not included. The browser-only edition (a static build with no server) is described in [deploy.md](deploy.md#e-this-browser-only); it has no accounts, teams or invitations.
+Deals, pipelines, teams, first-run setup, the getting-started checklist and CSV import and export all run on the server. Reminders, notifications and a calendar are included (see [notifications](notifications.md)); reports are not. The browser-only edition (a static build with no server) is described in [deploy.md](deploy.md#e-this-browser-only); it has no accounts, teams or invitations.
 
 ## Configuration
 
