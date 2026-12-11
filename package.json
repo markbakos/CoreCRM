@@ -56,6 +56,7 @@
     "test:import": "node scripts/test-import-ui.mjs",
     "test:lists": "node scripts/test-lists-ui.mjs",
     "test:mail": "node scripts/test-mail-ui.mjs",
+    "test:notifications": "node scripts/test-notifications-ui.mjs",
     "test:merge-ui": "node scripts/test-merge-ui.mjs",
     "test:transfer-ui": "node scripts/test-transfer-ui.mjs",
     "dev:local": "vite --host 127.0.0.1 --mode browser",

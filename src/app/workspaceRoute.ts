@@ -7,6 +7,7 @@ export type WorkspacePage =
   | "companies"
   | "contacts"
   | "duplicates"
+  | "notifications"
   | "settings"
   | "data";
 
@@ -36,6 +37,7 @@ const pages: readonly WorkspacePage[] = [
   "companies",
   "contacts",
   "duplicates",
+  "notifications",
   "settings",
   "data",
 ];
@@ -52,7 +54,11 @@ export function parseWorkspaceRoute(
   const params = new URLSearchParams(query);
   const section = params.get("section");
   return {
-    page: pages.find((page) => page === rawPage) ?? landing,
+    page:
+      pages.find(
+        (page) =>
+          page === rawPage && !(isLocalMode && page === "notifications"),
+      ) ?? landing,
     open: (() => {
       const match = openPattern.exec(params.get("open") ?? "");
       return match
