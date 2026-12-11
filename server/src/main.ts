@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { buildServer, MissingStaticIndexError } from "./server.js";
 import { createAuth } from "./auth.js";
 import { createJobWorker } from "./jobs.js";
+import { taskReminderHandler } from "./reminders.js";
 import { mailJobHandler, readServerMail } from "./mail.js";
 
 import {
@@ -166,6 +167,7 @@ async function start(): Promise<void> {
   const worker = createJobWorker({
     pool,
     handlers: {
+      "task.remind": taskReminderHandler(pool),
       "mail.send": mailJobHandler(pool, {
         secret: config.secret,
         server: config.mail,
