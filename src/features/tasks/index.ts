@@ -7,3 +7,4 @@ export { useTaskActions, useTaskList } from "./useTasks";
 export { useTaskEditor } from "./useTaskEditor";
 export { taskSchema } from "./model";
 export type { RecordRef, Task, TaskBucket } from "./model";
+export { useInTabReminders } from "./useInTabReminders";
