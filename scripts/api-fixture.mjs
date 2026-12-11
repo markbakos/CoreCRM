@@ -140,6 +140,7 @@ export async function startApiFixture(prefix = "fx") {
   }
   return {
     admin,
+    runtime,
     app,
     W,
     users: { owner: a.user_id, member, other: other.user_id },
