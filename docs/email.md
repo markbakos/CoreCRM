@@ -44,6 +44,11 @@ The test message explains the usual causes. Also check:
 - **Mail lands in spam or is rejected.** Send from an address on a domain you control and add the SPF and DKIM records your provider asks for. A transactional provider (rows above) is far more reliable than a home or office server.
 - **Sent but nothing arrives.** Settings, then Email, lists the most recent messages and their status.
 
+## What it is used for
+
+- **Invitations.** When you invite someone, the invitation is also emailed to them. The link is still shown to you, so you can share it yourself if email is off or slow.
+- **Forgotten passwords.** With email on, the sign-in page offers "Forgot password?". The emailed link works once, expires in an hour and signs the person out everywhere when used. Asking always gets the same answer, so it never shows whether an address has an account, and one address can be mailed at most three times an hour. Without email, the owner command on the server still resets a password (see the install guide).
+
 ## Limits and good to know
 
 - A workspace queues at most 100 emails an hour; the rest are recorded as not sent.

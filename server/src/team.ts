@@ -8,6 +8,8 @@ import type { Auth } from "./auth.js";
 import { ApiError } from "./http-errors.js";
 import { guarded, throttle } from "./database-guards.js";
 import { requireAdmin, type WorkspaceAccess } from "./roles.js";
+import { queueMail, type MailOptions } from "./mail.js";
+import { renderMail } from "./mail-templates.js";
 
 const inviteLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 const password = z.string().min(12).max(128);
@@ -107,6 +109,7 @@ export function registerTeamRoutes(
   app: FastifyInstance,
   access: WorkspaceAccess,
   origin: string,
+  mail?: MailOptions,
 ) {
   const base = "/api/workspaces/:workspaceId";
   type Params = { Params: { workspaceId: string; userId: string } };
@@ -178,12 +181,46 @@ export function registerTeamRoutes(
               new Date(Date.now() + inviteLifetimeMs),
             ],
           );
+          const link = `${origin}/#join=${token}`;
+          // Email is optional: when it is off the link shown to the inviter is all there is.
+          let emailed: "queued" | "off" | "limited" = "off";
+          if (mail) {
+            const names = await client.query<{
+              workspace: string;
+              inviter: string;
+            }>(
+              `select w.name as workspace, u.name as inviter from public.workspaces w, public.auth_users u
+               where w.id = $1 and u.id = $2`,
+              [workspaceId, member.userId],
+            );
+            const { workspace, inviter } = names.rows[0]!;
+            emailed = await queueMail(
+              client,
+              workspaceId,
+              "invitation",
+              {
+                to: input.email,
+                subject: `${inviter} invited you to ${workspace} on CoreCRM`,
+                ...renderMail({
+                  heading: `Join ${workspace}`,
+                  paragraphs: [
+                    `${inviter} invited you to ${workspace} on CoreCRM as ${input.role === "admin" ? "an admin" : "a member"}.`,
+                    "The link works once, for this email address, and expires in 7 days.",
+                  ],
+                  button: { label: "Accept the invitation", url: link },
+                  footer: "If you were not expecting this, you can ignore it.",
+                }),
+              },
+              mail,
+            );
+          }
           return {
             ...result.rows[0],
             email: input.email,
             role: input.role,
+            emailed,
             // The fragment is never sent to a server and is removed once the page loads.
-            link: `${origin}/#join=${token}`,
+            link,
           };
         },
       );

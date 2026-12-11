@@ -4,6 +4,7 @@ import { Button } from "../shared/ui/Button";
 import { EditorDialog } from "../shared/ui/EditorDialog";
 import {
   SignInForm,
+  ResetPasswordForm,
   SignInPage,
   signOut,
   useSession,
@@ -22,7 +23,7 @@ import { DealsWorkspace, createServerDealsApi } from "../features/deals";
 import { SetupPage, useSetupStatus } from "../features/setup";
 import { JoinInvitation } from "../features/team";
 import { useHashNavigation } from "./useHashNavigation";
-import { useInvitationToken } from "./useInvitationToken";
+import { useInvitationToken, useResetToken } from "./useInvitationToken";
 import { useSignOut } from "./useSignOut";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { parseWorkspaceRoute, type ListFilters } from "./workspaceRoute";
@@ -234,7 +235,19 @@ function SignedInWorkspace({
 export function AuthenticatedApp() {
   const { state, reload, clear, refresh } = useSession();
   const invitation = useInvitationToken();
+  const reset = useResetToken();
   const setup = useSetupStatus(state.status === "signedOut");
+  if (reset.token) {
+    const token = reset.token;
+    return (
+      <AuthPage>
+        <AuthPanel>
+          <h1>Choose a new password</h1>
+          <ResetPasswordForm token={token} onFinished={reset.clear} />
+        </AuthPanel>
+      </AuthPage>
+    );
+  }
   if (invitation.token && state.status !== "loading") {
     const token = invitation.token;
     return (

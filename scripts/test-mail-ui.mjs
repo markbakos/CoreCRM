@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
 import { startHarness } from "./browser-harness.mjs";
 import { startFakeSmtp } from "./fake-smtp.mjs";
+import { createJobWorker } from "../server/dist/jobs.js";
+import { mailJobHandler } from "../server/dist/mail.js";
 
 // Setting up optional email from Settings, as an owner would.
 const smtp = await startFakeSmtp();
@@ -86,6 +88,55 @@ try {
   await expect(page.locator('input[type="password"]')).toHaveValue("");
   await expect(
     page.getByText("A password is saved. Leave this empty to keep it."),
+  ).toBeVisible();
+
+  // With email on, the sign-in page offers "Forgot password?" and the emailed link sets a new password.
+  const worker = createJobWorker({
+    pool: harness.runtime,
+    handlers: {
+      "mail.send": mailJobHandler(harness.runtime, {
+        secret: harness.mailSecret,
+        server: null,
+      }),
+    },
+  });
+  await harness.addMember("lee@example.test", "Lee Forgetful", "member");
+  const lost = await harness.newPage();
+  await lost.goto(harness.origin);
+  await lost.getByRole("button", { name: "Forgot password?" }).click();
+  await lost.getByLabel("Email").fill("lee@example.test");
+  await lost.getByRole("button", { name: "Send reset link" }).click();
+  await expect(lost.getByText("If that address has an account")).toBeVisible();
+  smtp.messages.length = 0;
+  await worker.tick();
+  assert.equal(smtp.messages.length, 1);
+  const link = /(https?:\/\/[^\s"<]+#reset=[A-Za-z0-9_-]{43})/.exec(
+    smtp.messages[0].raw.replaceAll("=\r\n", "").replaceAll("=3D", "="),
+  )?.[1];
+  assert.ok(link, "the email carries the reset link");
+  await lost.goto(link);
+  await expect(
+    lost.getByRole("heading", { name: "Choose a new password" }),
+  ).toBeVisible();
+  await expect(lost).toHaveURL(harness.origin + "/");
+  await lost
+    .getByRole("textbox", { name: /^New password/ })
+    .fill("a-brand-new-password-7");
+  await lost
+    .getByRole("textbox", { name: "Repeat the new password" })
+    .fill("different-password-77");
+  await expect(lost.getByText("The passwords do not match.")).toBeVisible();
+  await lost
+    .getByRole("textbox", { name: "Repeat the new password" })
+    .fill("a-brand-new-password-7");
+  await lost.getByRole("button", { name: "Change password" }).click();
+  await expect(lost.getByText("Your password was changed.")).toBeVisible();
+  await lost.getByRole("button", { name: "Go to sign in" }).click();
+  await lost.getByLabel("Email").fill("lee@example.test");
+  await lost.getByLabel("Password").fill("a-brand-new-password-7");
+  await lost.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    lost.getByRole("button", { name: "Account menu" }),
   ).toBeVisible();
 
   // Removing the settings turns it off again.
