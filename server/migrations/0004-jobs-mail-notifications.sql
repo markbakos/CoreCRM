@@ -193,3 +193,39 @@ grant select, insert, delete on public.watches to corecrm_runtime;
 
 -- A private link for subscribing to your tasks from a calendar app.
 alter table public.user_settings add column ics_token_hash text unique;
+
+-- Large imports: a run is uploaded in parts, then worked through in the background, a part at a time.
+create table public.import_runs (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    user_id text not null,
+    kind text not null check (kind in ('companies', 'contacts')),
+    options jsonb not null check (pg_column_size(options) <= 1024),
+    status text not null default 'uploading' check (status in ('uploading', 'queued', 'running', 'done', 'cancelled', 'failed')),
+    parts_total integer not null default 0,
+    parts_done integer not null default 0,
+    rows_total integer not null default 0 check (rows_total <= 100000),
+    rows_done integer not null default 0,
+    created integer not null default 0,
+    updated integer not null default 0,
+    duplicate integer not null default 0,
+    invalid integer not null default 0,
+    missing integer not null default 0,
+    companies_created integer not null default 0,
+    -- the first problems found, with their row numbers, for the report
+    problems jsonb not null default '[]' check (pg_column_size(problems) <= 262144),
+    error text check (char_length(error) <= 500),
+    created_at timestamptz not null default statement_timestamp(),
+    finished_at timestamptz
+);
+create index import_runs_workspace_idx on public.import_runs (workspace_id, created_at desc);
+
+create table public.import_parts (
+    run_id uuid not null references public.import_runs (id) on delete cascade,
+    seq integer not null check (seq >= 0),
+    first_row integer not null check (first_row >= 0),
+    rows jsonb not null check (pg_column_size(rows) <= 16777216),
+    primary key (run_id, seq)
+);
+revoke all on table public.import_runs, public.import_parts from public;
+grant select, insert, update, delete on public.import_runs, public.import_parts to corecrm_runtime;

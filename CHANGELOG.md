@@ -11,6 +11,7 @@ Stay in the loop (in progress).
 - **Stalled deals and daily digest:** set "stalled after N days" on a pipeline and the owner is told once when a deal with no activity and no planned task goes quiet. An opt-in morning email lists what is overdue, due today and stalled, and is skipped when empty.
 - **Mentions and watching:** mention teammates in a note and they are notified once, even if you edit the note; follow a company, contact or deal to hear when someone else adds a note, moves it or changes its owner.
 - **Calendar feed:** a calendar view of tasks and expected deal close dates (API in this step), and a private subscription link for Google, Apple or Outlook calendars. The link is shown once, replaceable and removable, and shows only your own tasks and deals.
+- **Large imports:** files of more than 10,000 rows (up to 100,000) can be uploaded in parts and imported in the background with progress and a row-numbered report. A stopped server carries on where it left off, and an import can be cancelled; what was already imported stays. (The import page uses this in a later step.)
 
 ## 1.2.0
 

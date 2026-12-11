@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import type { FastifyInstance } from "fastify";
 import { buildServer, MissingStaticIndexError } from "./server.js";
 import { createAuth } from "./auth.js";
+import { importRunHandler } from "./import-runs.js";
 import { createJobWorker } from "./jobs.js";
 import { taskReminderHandler } from "./reminders.js";
 import {
@@ -175,6 +176,7 @@ async function start(): Promise<void> {
     pool,
     schedules,
     handlers: {
+      "import.run": importRunHandler(pool),
       "task.remind": taskReminderHandler(pool),
       "deals.stalled": stalledDealsHandler(pool),
       "digest.send": digestHandler(pool),
