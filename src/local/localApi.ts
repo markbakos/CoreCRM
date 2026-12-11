@@ -11,6 +11,7 @@ import { registerTagRoutes } from "../../server/src/tags";
 import { registerViewRoutes } from "../../server/src/views";
 import { registerHomeRoutes } from "../../server/src/home";
 import { registerImportRoutes } from "../../server/src/imports";
+import { registerNotificationRoutes } from "../../server/src/notifications";
 import {
   pipelineTemplateIds,
   pipelineTemplates,
@@ -88,6 +89,7 @@ export function createLocalApi(db: PGlite) {
   registerTaskRoutes(fastify, access);
   registerTimelineRoutes(fastify, access);
   registerHomeRoutes(fastify, access);
+  registerNotificationRoutes(fastify, access, { stream: false });
   registerSearchRoutes(fastify, access);
   registerImportRoutes(fastify, access);
 

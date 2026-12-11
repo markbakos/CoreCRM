@@ -212,7 +212,7 @@ async function deliver(config: MailConfig, message: Message) {
 const hourlyLimit = 100;
 
 /**
- * Queues an email to be sent in the background and returns what happened: "queued", "off" (no email is set up, so show the link instead) or "limited" (the hourly cap was reached).
+ * Queues an email to be sent in the background and returns what happened: "queued", "off" (no email is set up, so show the link instead), "limited" (the hourly cap was reached) or "duplicate" (the same dedupe key was already queued).
  * Pass a transaction client to queue it together with the change that needs it.
  */
 export async function queueMail(
@@ -221,6 +221,8 @@ export async function queueMail(
   kind: string,
   message: Message,
   { server }: Pick<Options, "server">,
+  /** `runAt` holds the email until then; `dedupeKey` makes repeating the same request a no-op. */
+  when: { runAt?: Date; dedupeKey?: string } = {},
 ) {
   if (!(await savedSettings(db, workspaceId)) && !server) return "off" as const;
   const recent = await db.query<{ n: number }>(
@@ -243,11 +245,19 @@ export async function queueMail(
     ],
   );
   if (limited) return "limited" as const;
-  await enqueueJob(db, {
+  const job = await enqueueJob(db, {
     kind: "mail.send",
     workspaceId,
     payload: { logId: log.rows[0]!.id, ...message },
+    ...(when.runAt ? { runAt: when.runAt } : {}),
+    ...(when.dedupeKey ? { dedupeKey: when.dedupeKey } : {}),
   });
+  if (!job) {
+    await db.query("delete from public.mail_log where id = $1", [
+      log.rows[0]!.id,
+    ]);
+    return "duplicate" as const;
+  }
   return "queued" as const;
 }
 
