@@ -10,7 +10,11 @@ import { provisionOwner } from "../server/dist/provision-owner.js";
 
 // An isolated database, the real server and three signed-in people: `owner` and `member` in
 // workspace A, and `other` who owns workspace B. Returns helpers for calling the API.
-export async function startApiFixture(prefix = "fx") {
+export async function startApiFixture(
+  prefix = "fx",
+  { serverMail = null } = {},
+) {
+  const mailSecret = randomBytes(32).toString("hex");
   if (!process.env.DATABASE_URL)
     throw new Error("Set an installer DATABASE_URL.");
   const installer = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -76,6 +80,7 @@ export async function startApiFixture(prefix = "fx") {
   const app = await buildServer({
     checkDatabase: async () => undefined,
     identity: { auth, pool: runtime, origin },
+    mail: { secret: mailSecret, server: serverMail },
   });
   async function signIn(email) {
     const result = await app.inject({
@@ -141,6 +146,7 @@ export async function startApiFixture(prefix = "fx") {
   return {
     admin,
     runtime,
+    mailSecret,
     app,
     W,
     users: { owner: a.user_id, member, other: other.user_id },

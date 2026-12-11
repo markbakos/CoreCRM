@@ -79,6 +79,7 @@ Integration and browser suites need a throwaway PostgreSQL that can create datab
 ## More
 
 - [Install and deploy guide](docs/deploy.md), including backups, upgrades and troubleshooting
+- [Email setup](docs/email.md): optional, two lines or one settings form
 - [How it behaves when running](docs/self-hosting.md): configuration, health checks, roles, invitations, import and export
 - [Product direction](docs/product.md), [limits and what to know](docs/limits.md), [security reporting](SECURITY.md), the [changelog](CHANGELOG.md) and [application structure](docs/architecture.md)
 

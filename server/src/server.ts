@@ -28,6 +28,7 @@ import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
 import { registerSetupRoutes } from "./setup.js";
 import { registerImportRoutes } from "./imports.js";
 import { registerJobRoutes } from "./jobs.js";
+import { registerMailRoutes, type MailConfig } from "./mail.js";
 
 interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
@@ -38,6 +39,8 @@ interface BuildServerOptions {
     origin: string;
     setupCode?: string | undefined;
   };
+  /** Email: the key that protects saved passwords, and the server-wide settings from SMTP_URL if any. */
+  mail?: { secret: string; server: MailConfig | null };
 }
 
 export class MissingStaticIndexError extends Error {
@@ -50,6 +53,7 @@ export async function buildServer({
   checkDatabase,
   staticRoot,
   identity,
+  mail,
 }: BuildServerOptions): Promise<FastifyInstance> {
   if (staticRoot !== undefined) {
     const indexPath = resolve(staticRoot, "index.html");
@@ -89,6 +93,7 @@ export async function buildServer({
     registerSearchRoutes(app, access);
     registerImportRoutes(app, access);
     registerJobRoutes(app, access);
+    if (mail) registerMailRoutes(app, access, mail);
     registerTeamRoutes(app, access, identity.origin);
     registerInvitationRoutes(app, identity.auth, identity.pool);
     registerSetupRoutes(app, identity.pool, identity.setupCode);
