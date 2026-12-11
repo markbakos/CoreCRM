@@ -1,5 +1,7 @@
 # CoreCRM
 
+[![Check](https://github.com/markbakos/CoreCRM/actions/workflows/check.yml/badge.svg)](https://github.com/markbakos/CoreCRM/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/markbakos/CoreCRM)](https://github.com/markbakos/CoreCRM/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A CRM for companies that want to deploy, operate and own their customer relationships and data. Open source under the MIT License.
 
 **Try it now, nothing to install:** [markbakos.github.io/CoreCRM](https://markbakos.github.io/CoreCRM/) runs the single-user browser edition and keeps your data in your browser.
@@ -81,6 +83,10 @@ Integration and browser suites need a throwaway PostgreSQL that can create datab
 - [Install and deploy guide](docs/deploy.md), including backups, upgrades and troubleshooting
 - [How it behaves when running](docs/self-hosting.md): configuration, health checks, roles, invitations, import and export
 - [Product direction](docs/product.md), [limits and what to know](docs/limits.md), [security reporting](SECURITY.md), the [changelog](CHANGELOG.md) and [application structure](docs/architecture.md)
+
+## Contributing
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and [SUPPORT.md](SUPPORT.md).
 
 ## License
 
