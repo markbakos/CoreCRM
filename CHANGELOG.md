@@ -5,7 +5,7 @@
 Stay in the loop (in progress).
 
 - **Background jobs:** the server now works through a queue of background jobs stored in the database. Jobs survive restarts, retry with increasing waits, and cannot run twice at once, even with several servers. Owners and admins can list, retry and cancel their workspace's jobs. Reminders, email and notifications in this release run on it. The upgrade is automatic (database version 4).
-- **Email, optional:** CoreCRM works without it. To send mail, an owner or admin fills in Settings, Email (with a one-click test), or the server operator sets `SMTP_URL` and `MAIL_FROM`. Saved passwords are encrypted, failures come back as plain advice, and mail goes through the job queue with a log and an hourly cap. See [Email](docs/email.md). Nothing is sent yet beyond test messages; invitations, reminders and notifications use it as they land in this release.
+- **Email, optional:** CoreCRM works without it. To send mail, an owner or admin fills in Settings, Email (with a one-click test), or the server operator sets `SMTP_URL` and `MAIL_FROM`. Saved passwords are encrypted, failures come back as plain advice, and mail goes through the job queue with a log and an hourly cap. Invitations are emailed as well as shown as a link, and the sign-in page offers a password reset by email. See [Email](docs/email.md).
 
 ## 1.2.0
 

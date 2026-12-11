@@ -9,7 +9,11 @@ const invitationSchema = z.object({
   createdAt: z.iso.datetime({ offset: true }).optional(),
   invitedBy: z.string().optional(),
 });
-const createdSchema = invitationSchema.extend({ link: z.string() });
+const createdSchema = invitationSchema.extend({
+  link: z.string(),
+  /** Whether the invitation was also emailed, when email is set up. */
+  emailed: z.enum(["queued", "off", "limited"]).optional(),
+});
 const lookupSchema = z.object({
   workspace: z.string(),
   role: z.enum(["admin", "member"]),

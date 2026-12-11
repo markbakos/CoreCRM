@@ -75,7 +75,7 @@ export async function startApiFixture(
   const auth = createAuth({
     pool: runtime,
     origin,
-    secret: randomBytes(32).toString("hex"),
+    secret: mailSecret,
   });
   const app = await buildServer({
     checkDatabase: async () => undefined,
@@ -149,6 +149,7 @@ export async function startApiFixture(
     mailSecret,
     app,
     W,
+    cookies,
     users: { owner: a.user_id, member, other: other.user_id },
     otherWorkspace: other.workspace_id,
     call,

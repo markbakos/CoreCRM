@@ -98,8 +98,13 @@ export function InviteForm({ api, onInvited }: InviteFormProps) {
       {created && (
         <Panel role="status">
           <p>
-            Invitation for <strong>{created.email}</strong> is ready. Share this
-            link privately; it is shown only now.
+            Invitation for <strong>{created.email}</strong> is ready.{" "}
+            {created.emailed === "queued"
+              ? "We are also emailing it to them. "
+              : created.emailed === "limited"
+                ? "The hourly email limit was reached, so it was not emailed. "
+                : ""}
+            Share this link privately; it is shown only now.
           </p>
           <input
             readOnly
