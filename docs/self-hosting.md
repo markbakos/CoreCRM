@@ -25,6 +25,8 @@ The web process uses a restricted database login with no permission to change th
 
 The server runs a worker inside the same process. It takes jobs from the `jobs` table in order, one worker per job even with several servers on the same database, and gives a job up to five attempts with waits of 30 seconds doubling to an hour. A job left running by a server that stopped is picked up again after two minutes. Handlers can run more than once, so each one is written to be safe to repeat. Finished jobs are removed after 14 days. Owners and admins can list, retry and cancel a workspace's jobs at `GET /api/workspaces/<id>/jobs`, `POST .../jobs/<jobId>/retry` and `.../cancel`. The browser-only edition has no worker.
 
+The worker also runs on a schedule: every hour it checks for stalled deals, every 15 minutes it sends the daily digest to people whose chosen time has passed, and every night it removes expired reset links, mail log lines older than 90 days and old read notifications, and checks custom field values against their definitions (the result is kept for the health page). Reminders for tasks are queued when a task is saved and also run here, so a server that was down catches up when it starts again. Nothing here needs setting up.
+
 ## Backups
 
 `./backup.sh` writes a compressed copy of the whole database to `backups/`, and `./restore.sh <file>` replaces the database with it after asking for confirmation. Backups contain accounts, password hashes and all records, so store them privately and away from the server. They do not include `.env`; keep your `AUTH_SECRET` and `POSTGRES_PASSWORD` somewhere safe as well. Restoring into a freshly installed copy on another machine works the same way.
