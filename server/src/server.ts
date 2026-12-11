@@ -20,6 +20,7 @@ import { registerTagRoutes } from "./tags.js";
 import { registerViewRoutes } from "./views.js";
 import { registerHomeRoutes } from "./home.js";
 import { registerSearchRoutes } from "./search.js";
+import { registerPushRoutes, queuePush } from "./push.js";
 import { enableReminders } from "./reminders.js";
 import { registerCalendarRoutes } from "./calendar.js";
 import { registerIcsRoutes } from "./ics-feed.js";
@@ -104,6 +105,8 @@ export async function buildServer({
     registerDealRoutes(app, access);
     registerTaskRoutes(app, access);
     registerWatchRoutes(app, access);
+    if (mail)
+      registerPushRoutes(app, identity.auth, identity.pool, mail.secret);
     registerCalendarRoutes(app, access);
     registerIcsRoutes(app, access, identity.pool, identity.origin);
     registerTimelineRoutes(app, access);
@@ -115,6 +118,7 @@ export async function buildServer({
     enableReminders();
     configureNotifications({
       origin: identity.origin,
+      queuePush: mail ? queuePush : undefined,
       queueEmail: mail
         ? (db, workspaceId, kind, message, when) =>
             queueMail(db, workspaceId, kind, message, mail, when)

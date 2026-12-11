@@ -229,3 +229,22 @@ create table public.import_parts (
 );
 revoke all on table public.import_runs, public.import_parts from public;
 grant select, insert, update, delete on public.import_runs, public.import_parts to corecrm_runtime;
+
+-- Push notifications to phones and browsers: this installation's signing keys, and each device that subscribed.
+create table public.instance_settings (
+    key text primary key check (char_length(key) <= 60),
+    value jsonb not null check (pg_column_size(value) <= 8192)
+);
+create table public.push_subscriptions (
+    id uuid primary key default gen_random_uuid(),
+    user_id text not null references public.auth_users (id) on delete cascade,
+    endpoint text not null unique check (char_length(endpoint) <= 1000),
+    p256dh text not null check (char_length(p256dh) <= 200),
+    auth text not null check (char_length(auth) <= 100),
+    created_at timestamptz not null default statement_timestamp()
+);
+create index push_subscriptions_user_idx on public.push_subscriptions (user_id);
+alter table public.notification_prefs add column push boolean not null default false;
+revoke all on table public.instance_settings, public.push_subscriptions from public;
+grant select, insert on public.instance_settings to corecrm_runtime;
+grant select, insert, update, delete on public.push_subscriptions to corecrm_runtime;
