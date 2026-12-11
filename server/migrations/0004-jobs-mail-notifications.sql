@@ -190,3 +190,6 @@ create table public.watches (
 create index watches_subject_idx on public.watches (workspace_id, subject_type, subject_id);
 revoke all on table public.watches from public;
 grant select, insert, delete on public.watches to corecrm_runtime;
+
+-- A private link for subscribing to your tasks from a calendar app.
+alter table public.user_settings add column ics_token_hash text unique;
