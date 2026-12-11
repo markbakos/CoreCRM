@@ -63,6 +63,7 @@ jobs:
           npm run test:db:import-modes
           npm run test:db:upgrade
           npm run test:db:review
+          npm run test:db:jobs
       - name: Browser workflow tests
         run: |
           npm run test:signed-in
