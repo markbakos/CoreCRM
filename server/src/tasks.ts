@@ -390,6 +390,42 @@ export function registerTaskRoutes(
     );
   }
 
+  // Moves a task to another day (and time) without touching anything else about it, so a calendar can reschedule safely.
+  app.post<Params>(`${path}/:taskId/reschedule`, async (request) =>
+    access(request, request.params.workspaceId, async (client) => {
+      const workspaceId = request.params.workspaceId;
+      const taskId = z.uuid().parse(request.params.taskId);
+      const input = z
+        .strictObject({
+          dueOn: dueFields.dueOn.unwrap(),
+          dueTime: dueFields.dueTime,
+          expectedVersion: z.number().int().positive().max(2_147_483_647),
+        })
+        .parse(request.body);
+      const result = await client.query(
+        `update public.tasks set due_on = $4, due_time = $5, snoozed_until = null
+         where workspace_id = $1 and id = $2 and version = $3 and archived_at is null returning id`,
+        [
+          workspaceId,
+          taskId,
+          input.expectedVersion,
+          input.dueOn,
+          input.dueTime,
+        ],
+      );
+      if (!result.rowCount) {
+        await readTask(client, workspaceId, taskId);
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Task has changed. Reload and try again.",
+        );
+      }
+      await planReminder(client, workspaceId, taskId);
+      return readTask(client, workspaceId, taskId);
+    }),
+  );
+
   // Snoozing hides a due task's reminder until a later time; saving the task again clears it.
   app.post<Params>(`${path}/:taskId/snooze`, async (request) =>
     access(request, request.params.workspaceId, async (client) => {

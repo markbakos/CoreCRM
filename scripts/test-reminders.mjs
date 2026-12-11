@@ -318,6 +318,70 @@ try {
     ).rowCount === 1,
   );
 
+  // Rescheduling from the calendar changes only the date and time, and replans the reminder.
+  const rule = {
+    unit: "week",
+    every: 1,
+    weekdays: [],
+    ends: { type: "never" },
+  };
+  const plain = await make({
+    title: "Move me",
+    dueOn: await date(2),
+    dueTime: "10:00",
+    remindBeforeMinutes: 60,
+    recurrence: rule,
+  });
+  const moved2 = await ok(
+    "POST",
+    `tasks/${plain.id}/reschedule`,
+    { dueOn: await date(5), dueTime: null, expectedVersion: plain.version },
+    "owner",
+  );
+  assert.deepEqual(
+    [
+      moved2.dueOn,
+      moved2.dueTime,
+      moved2.remindBeforeMinutes,
+      moved2.snoozedUntil,
+    ],
+    [await date(5), null, 60, null],
+  );
+  assert.deepEqual(moved2.recurrence, rule, "the repeat rule is kept");
+  assert.ok(
+    (
+      await admin.query(
+        "select 1 from public.jobs where kind = 'task.remind' and status = 'queued' and payload->>'taskId' = $1 and payload->>'at' like $2",
+        [plain.id, `${await date(5)}%`],
+      )
+    ).rowCount,
+    "a reminder for the new day",
+  );
+  await refused(
+    "POST",
+    `tasks/${plain.id}/reschedule`,
+    { dueOn: await date(6), dueTime: null, expectedVersion: plain.version },
+    "owner",
+    409,
+  );
+  await refused(
+    "POST",
+    `tasks/${plain.id}/reschedule`,
+    { dueOn: null, dueTime: null, expectedVersion: moved2.version },
+    "owner",
+  );
+  await refused(
+    "POST",
+    `tasks/${plain.id}/reschedule`,
+    {
+      dueOn: await date(6),
+      dueTime: null,
+      expectedVersion: moved2.version,
+      title: "x",
+    },
+    "owner",
+  );
+
   // Other workspaces cannot snooze these.
   await refused(
     "POST",

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   ArrowUpDown,
   Bell,
+  CalendarDays,
   CalendarCheck,
   Building2,
   Columns3,
@@ -106,6 +107,9 @@ export function WorkspaceSidebar({
       <nav aria-label="Main navigation">
         <NavLink page="home" icon={<CalendarCheck size={18} />} {...link}>
           My day
+        </NavLink>
+        <NavLink page="calendar" icon={<CalendarDays size={18} />} {...link}>
+          Calendar
         </NavLink>
         <NavLink page="pipeline" icon={<Columns3 size={18} />} {...link}>
           Pipeline

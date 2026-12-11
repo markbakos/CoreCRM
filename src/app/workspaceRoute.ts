@@ -7,6 +7,7 @@ export type WorkspacePage =
   | "companies"
   | "contacts"
   | "duplicates"
+  | "calendar"
   | "notifications"
   | "settings"
   | "data";
@@ -37,6 +38,7 @@ const pages: readonly WorkspacePage[] = [
   "companies",
   "contacts",
   "duplicates",
+  "calendar",
   "notifications",
   "settings",
   "data",
