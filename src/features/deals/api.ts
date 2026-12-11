@@ -60,6 +60,8 @@ export interface DealsApi {
     input: {
       name: string;
       archivedAt: string | null;
+      /** Left out, the setting stays as it is. */
+      stalledAfterDays?: number | null;
       stages: StageDraft[];
       expectedVersion: number;
     },

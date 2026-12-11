@@ -19,6 +19,8 @@ Stay in the loop (in progress).
 - **Reminders and repeats in the task editor:** choose when to be reminded (at the due time, 15 minutes, an hour or a day before), make a task repeat every N days, weeks (on chosen days) or months (by date or weekday) until a count or date, and snooze a reminder for an hour, until tomorrow or until next week.
 - **Follow records and mention people:** a Follow button on a record's activity tells you about changes, tasks and notes; pick someone from "Mention…" in a note to notify them.
 - **Reminders in the browser-only edition:** with no background worker, a task's reminder shows as a message while the tab is open (checked every half minute and when you come back to the tab), once per reminder, with a one-hour snooze.
+- **Stalled deals setting:** Settings, then Pipelines, has "Flag deals with no activity after (days)"; the owner of a stalled open deal with no upcoming task is told once.
+- **Documentation:** a guide to reminders, notifications, push and the calendar link, and the email guide covers what email is used for.
 
 ## 1.2.0
 
