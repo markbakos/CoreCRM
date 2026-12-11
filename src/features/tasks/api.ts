@@ -31,6 +31,7 @@ export interface TasksApi {
   complete(id: string): Promise<Task>;
   reopen(id: string): Promise<Task>;
   archive(id: string): Promise<void>;
+  snooze(id: string, until: Date): Promise<Task>;
   getMembers(signal?: AbortSignal): Promise<TaskMember[]>;
 }
 
@@ -77,6 +78,12 @@ export function createServerTasksApi(workspaceId: string): TasksApi {
       }),
     reopen: (id) =>
       apiRequest(`${base}/tasks/${id}/reopen`, taskSchema, { method: "POST" }),
+    snooze: (id, until) =>
+      apiRequest(`${base}/tasks/${id}/snooze`, taskSchema, {
+        ...options,
+        method: "POST",
+        body: { until: until.toISOString() },
+      }),
     archive: async (id) => {
       await fetch(`${base}/tasks/${id}`, {
         method: "DELETE",
