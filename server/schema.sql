@@ -469,6 +469,7 @@ create table public.notes (
     kind text not null check (kind in ('note', 'call', 'meeting')),
     body text not null check (char_length(body) <= 5000 and body ~ '[^[:space:]]'),
     pinned boolean not null default false,
+    mentions text[] not null default '{}' check (cardinality(mentions) <= 20),
     author_id text not null,
     edited_at timestamptz,
     created_at timestamptz not null default statement_timestamp(),
@@ -749,11 +750,22 @@ create table public.health_reports (
     primary key (workspace_id, kind)
 );
 
+create table public.watches (
+    workspace_id uuid not null,
+    user_id text not null,
+    subject_type text not null check (subject_type in ('company', 'contact', 'deal')),
+    subject_id uuid not null,
+    created_at timestamptz not null default statement_timestamp(),
+    primary key (user_id, subject_type, subject_id),
+    constraint watches_member_fk foreign key (workspace_id, user_id)
+        references public.workspace_members (workspace_id, user_id) on delete cascade
+);
+create index watches_subject_idx on public.watches (workspace_id, subject_type, subject_id);
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
     public.pipelines, public.pipeline_stages, public.workspace_invitations,
     public.tasks, public.notes, public.activities, public.custom_fields, public.contact_methods,
     public.tags, public.record_tags, public.views, public.merges, public.jobs, public.mail_settings, public.mail_log, public.password_resets,
-    public.notifications, public.notification_prefs, public.user_settings, public.health_reports from public;
+    public.notifications, public.notification_prefs, public.user_settings, public.health_reports, public.watches from public;
 revoke execute on function public.reset_password(text, text) from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
@@ -790,6 +802,7 @@ grant select, insert, delete on public.record_tags to corecrm_runtime;
 grant select, insert, update, delete on public.jobs, public.mail_settings, public.mail_log to corecrm_runtime;
 grant select, insert, delete on public.password_resets to corecrm_runtime;
 grant select, insert, update, delete on public.health_reports to corecrm_runtime;
+grant select, insert, delete on public.watches to corecrm_runtime;
 grant select, insert, update, delete on public.notifications, public.notification_prefs, public.user_settings to corecrm_runtime;
 grant execute on function public.reset_password(text, text) to corecrm_runtime;
 -- The timeline is append-only for the application.

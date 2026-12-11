@@ -7,6 +7,7 @@ import {
   type SubjectType,
 } from "./activities.js";
 import { ApiError } from "./http-errors.js";
+import { checkMentions, notifyMentions } from "./watches.js";
 import type { WorkspaceAccess } from "./roles.js";
 
 const noteText = z
@@ -16,9 +17,14 @@ const noteText = z
 const createNote = z.strictObject({
   kind: z.enum(["note", "call", "meeting"]),
   body: noteText,
+  mentions: z.array(z.string().min(1).max(100)).max(20).default([]),
 });
 const updateNote = z
-  .strictObject({ body: noteText.optional(), pinned: z.boolean().optional() })
+  .strictObject({
+    body: noteText.optional(),
+    pinned: z.boolean().optional(),
+    mentions: z.array(z.string().min(1).max(100)).max(20).optional(),
+  })
   .refine((value) => value.body !== undefined || value.pinned !== undefined);
 const timelineQuery = z.strictObject({
   filter: z.enum(["all", "notes", "tasks", "changes"]).default("all"),
@@ -26,7 +32,7 @@ const timelineQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
-const noteSelect = `n.id, n.kind, n.body, n.pinned, n.author_id as "authorId", u.name as "authorName",
+const noteSelect = `n.id, n.kind, n.body, n.pinned, n.mentions, n.author_id as "authorId", u.name as "authorName",
   n.created_at as "createdAt", n.edited_at as "editedAt"`;
 
 export function registerTimelineRoutes(
@@ -135,9 +141,15 @@ export function registerTimelineRoutes(
             subject.type,
             subject.id,
           );
+          const mentions = await checkMentions(
+            client,
+            workspaceId,
+            member.userId,
+            input.mentions,
+          );
           const created = await client.query<{ id: string }>(
-            `insert into public.notes (workspace_id, subject_type, subject_id, kind, body, author_id)
-             values ($1, $2, $3, $4, $5, $6) returning id`,
+            `insert into public.notes (workspace_id, subject_type, subject_id, kind, body, author_id, mentions)
+             values ($1, $2, $3, $4, $5, $6, $7) returning id`,
             [
               workspaceId,
               subject.type,
@@ -145,18 +157,26 @@ export function registerTimelineRoutes(
               input.kind,
               input.body.trim(),
               member.userId,
+              mentions,
             ],
           );
           const id = created.rows[0]!.id;
+          await notifyMentions(
+            client,
+            workspaceId,
+            member.userId,
+            subject,
+            id,
+            input.body.trim(),
+            mentions,
+          );
           await recordActivity(
             client,
             workspaceId,
             member.userId,
             subject,
             "note_added",
-            {
-              noteId: id,
-            },
+            { noteId: id, mentions },
           );
           return readNote(client, workspaceId, id);
         },
@@ -183,6 +203,12 @@ export function registerTimelineRoutes(
       const note = current.rows[0];
       if (!note) throw new ApiError(404, "NOT_FOUND", "Note not found.");
       const body = input.body?.trim();
+      if (input.mentions !== undefined && body === undefined)
+        throw new ApiError(
+          400,
+          "VALIDATION",
+          "Send the text with its mentions.",
+        );
       if (body !== undefined && body !== note.body) {
         if (note.author_id !== member.userId && member.role === "member")
           throw new ApiError(
@@ -194,6 +220,28 @@ export function registerTimelineRoutes(
           "update public.notes set body = $3, edited_at = statement_timestamp() where workspace_id = $1 and id = $2",
           [workspaceId, noteId, body],
         );
+        if (input.mentions !== undefined) {
+          const mentions = await checkMentions(
+            client,
+            workspaceId,
+            member.userId,
+            input.mentions,
+          );
+          await client.query(
+            "update public.notes set mentions = $3 where workspace_id = $1 and id = $2",
+            [workspaceId, noteId, mentions],
+          );
+          // The notice is recorded once per person and note, so editing never tells anyone twice.
+          await notifyMentions(
+            client,
+            workspaceId,
+            member.userId,
+            { type: note.subject_type, id: note.subject_id },
+            noteId,
+            body,
+            mentions,
+          );
+        }
         await recordActivity(
           client,
           workspaceId,

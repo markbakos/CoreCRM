@@ -68,6 +68,7 @@ jobs:
           npm run test:db:notifications
           npm run test:db:reminders
           npm run test:db:scheduled
+          npm run test:db:watches
       - name: Browser workflow tests
         run: |
           npm run test:signed-in
