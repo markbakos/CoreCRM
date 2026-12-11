@@ -24,6 +24,7 @@ import { SetupPage, useSetupStatus } from "../features/setup";
 import { JoinInvitation } from "../features/team";
 import { useHashNavigation } from "./useHashNavigation";
 import { useInvitationToken, useResetToken } from "./useInvitationToken";
+import { CalendarPage } from "../features/calendar";
 import { useSignOut } from "./useSignOut";
 import {
   NotificationsPage,
@@ -167,6 +168,11 @@ function SignedInWorkspace({
             />
           ) : page === "duplicates" ? (
             <DuplicatesPage
+              key={`${session.user.id}:${workspace.id}`}
+              workspaceId={workspace.id}
+            />
+          ) : page === "calendar" ? (
+            <CalendarPage
               key={`${session.user.id}:${workspace.id}`}
               workspaceId={workspace.id}
             />
