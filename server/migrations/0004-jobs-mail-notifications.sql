@@ -173,3 +173,20 @@ create table public.health_reports (
 revoke all on table public.health_reports from public;
 grant select, insert, update, delete on public.health_reports to corecrm_runtime;
 grant delete on public.password_resets to corecrm_runtime;
+
+-- Watching records, and who a note mentions.
+alter table public.notes add column mentions text[] not null default '{}' check (cardinality(mentions) <= 20);
+
+create table public.watches (
+    workspace_id uuid not null,
+    user_id text not null,
+    subject_type text not null check (subject_type in ('company', 'contact', 'deal')),
+    subject_id uuid not null,
+    created_at timestamptz not null default statement_timestamp(),
+    primary key (user_id, subject_type, subject_id),
+    constraint watches_member_fk foreign key (workspace_id, user_id)
+        references public.workspace_members (workspace_id, user_id) on delete cascade
+);
+create index watches_subject_idx on public.watches (workspace_id, subject_type, subject_id);
+revoke all on table public.watches from public;
+grant select, insert, delete on public.watches to corecrm_runtime;

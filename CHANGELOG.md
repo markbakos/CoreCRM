@@ -9,6 +9,7 @@ Stay in the loop (in progress).
 - **Notifications:** an inbox per person with unread counts and live updates, choices per kind of notice (in the app, by email when email is on), and quiet hours that hold emails until they end. You are told when a task is given to you and when someone you invited joins.
 - **Reminders and repeating tasks:** remind me 0 minutes, 15 minutes, an hour or a day before a task is due, snooze it, and repeat it daily, weekly on chosen days, or monthly by date or weekday, ending never, after a count or on a date. Finishing a repeating task late skips the dates that have passed.
 - **Stalled deals and daily digest:** set "stalled after N days" on a pipeline and the owner is told once when a deal with no activity and no planned task goes quiet. An opt-in morning email lists what is overdue, due today and stalled, and is skipped when empty.
+- **Mentions and watching:** mention teammates in a note and they are notified once, even if you edit the note; follow a company, contact or deal to hear when someone else adds a note, moves it or changes its owner.
 
 ## 1.2.0
 
