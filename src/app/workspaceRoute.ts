@@ -63,7 +63,8 @@ export function parseWorkspaceRoute(
         : null;
     })(),
     section:
-      (section === "team" || section === "email") && !isLocalMode
+      (section === "team" || section === "email" || section === "health") &&
+      !isLocalMode
         ? section
         : section === "pipelines" || section === "fields"
           ? section
