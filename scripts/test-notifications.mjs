@@ -73,7 +73,7 @@ try {
   );
   assert.deepEqual(
     defaults.prefs.find((p) => p.kind === "task_due"),
-    { kind: "task_due", inApp: true, email: true },
+    { kind: "task_due", inApp: true, email: true, push: true },
   );
   assert.deepEqual(
     [defaults.quietStart, defaults.digestEnabled, defaults.digestTime],

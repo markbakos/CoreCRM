@@ -19,13 +19,17 @@ export type NotificationKind = (typeof notificationKinds)[number];
 const kindSchema = z.enum(notificationKinds);
 
 // Reminders and mentions are worth an email when email is on; the rest stay in the app unless someone opts in.
-const defaults: Record<NotificationKind, { inApp: boolean; email: boolean }> = {
-  task_due: { inApp: true, email: true },
-  task_assigned: { inApp: true, email: false },
-  mentioned: { inApp: true, email: true },
-  stalled_deal: { inApp: true, email: false },
-  invitation_accepted: { inApp: true, email: false },
-  watched: { inApp: true, email: false },
+// Push only reaches devices the person has set up, so its default can be on.
+const defaults: Record<
+  NotificationKind,
+  { inApp: boolean; email: boolean; push: boolean }
+> = {
+  task_due: { inApp: true, email: true, push: true },
+  task_assigned: { inApp: true, email: false, push: true },
+  mentioned: { inApp: true, email: true, push: true },
+  stalled_deal: { inApp: true, email: false, push: false },
+  invitation_accepted: { inApp: true, email: false, push: false },
+  watched: { inApp: true, email: false, push: false },
 };
 
 // shortcut: one server process per installation, so live updates travel through memory; with several processes the client's polling picks changes up, upgrade to LISTEN/NOTIFY if that becomes common.
@@ -52,10 +56,21 @@ type QueueEmail = (
   message: { to: string; subject: string; text: string; html?: string },
   when: { runAt?: Date; dedupeKey?: string },
 ) => Promise<unknown>;
-let context: { queueEmail: QueueEmail | undefined; origin: string } | null =
-  null;
+type QueuePush = (
+  db: Db,
+  workspaceId: string,
+  userId: string,
+  message: { title: string; body: string; url: string },
+  when: { runAt?: Date; dedupeKey?: string },
+) => Promise<unknown>;
+let context: {
+  queueEmail: QueueEmail | undefined;
+  queuePush?: QueuePush | undefined;
+  origin: string;
+} | null = null;
 export function configureNotifications(next: {
   queueEmail: QueueEmail | undefined;
+  queuePush?: QueuePush | undefined;
   origin: string;
 }) {
   context = next;
@@ -112,15 +127,15 @@ export type NotifyInput = {
  */
 export async function notify(db: Db, input: NotifyInput, now = new Date()) {
   const prefRow = (
-    await db.query<{ in_app: boolean; email: boolean }>(
-      "select in_app, email from public.notification_prefs where workspace_id = $1 and user_id = $2 and kind = $3",
+    await db.query<{ in_app: boolean; email: boolean; push: boolean }>(
+      "select in_app, email, push from public.notification_prefs where workspace_id = $1 and user_id = $2 and kind = $3",
       [input.workspaceId, input.userId, input.kind],
     )
   ).rows[0];
   const wants = prefRow
-    ? { inApp: prefRow.in_app, email: prefRow.email }
+    ? { inApp: prefRow.in_app, email: prefRow.email, push: prefRow.push }
     : defaults[input.kind];
-  if (!wants.inApp && !wants.email) return null;
+  if (!wants.inApp && !wants.email && !wants.push) return null;
 
   let id: string | null = null;
   if (wants.inApp) {
@@ -159,6 +174,40 @@ export async function notify(db: Db, input: NotifyInput, now = new Date()) {
       },
       now,
     );
+  if (wants.push && context?.queuePush) {
+    const quiet = (
+      await db.query<{
+        time_zone: string;
+        quiet_start: string | null;
+        quiet_end: string | null;
+      }>(
+        `select coalesce(s.time_zone, w.time_zone) as time_zone, s.quiet_start, s.quiet_end
+         from public.workspaces w
+         left join public.user_settings s on s.workspace_id = w.id and s.user_id = $2
+         where w.id = $1`,
+        [input.workspaceId, input.userId],
+      )
+    ).rows[0];
+    const runAt = quiet
+      ? quietUntil(now, quiet.time_zone, quiet.quiet_start, quiet.quiet_end)
+      : null;
+    await context.queuePush(
+      db,
+      input.workspaceId,
+      input.userId,
+      {
+        title: input.title.slice(0, 100),
+        body: (input.body ?? "").slice(0, 200),
+        url: context.origin,
+      },
+      {
+        ...(runAt ? { runAt } : {}),
+        ...(input.dedupeKey
+          ? { dedupeKey: `push:${input.userId}:${input.dedupeKey}` }
+          : {}),
+      },
+    );
+  }
   return id;
 }
 
@@ -236,6 +285,7 @@ const settingsBody = z.strictObject({
         kind: kindSchema,
         inApp: z.boolean(),
         email: z.boolean(),
+        push: z.boolean().optional(),
       }),
     )
     .max(20)
@@ -302,8 +352,9 @@ export function registerNotificationRoutes(
       kind: string;
       in_app: boolean;
       email: boolean;
+      push: boolean;
     }>(
-      "select kind, in_app, email from public.notification_prefs where workspace_id = $1 and user_id = $2",
+      "select kind, in_app, email, push from public.notification_prefs where workspace_id = $1 and user_id = $2",
       [workspaceId, userId],
     );
     const saved = new Map(prefs.rows.map((row) => [row.kind, row]));
@@ -321,6 +372,7 @@ export function registerNotificationRoutes(
         kind,
         inApp: saved.get(kind)?.in_app ?? defaults[kind].inApp,
         email: saved.get(kind)?.email ?? defaults[kind].email,
+        push: saved.get(kind)?.push ?? defaults[kind].push,
       })),
       quietStart: own?.quiet_start?.slice(0, 5) ?? null,
       quietEnd: own?.quiet_end?.slice(0, 5) ?? null,
@@ -349,9 +401,18 @@ export function registerNotificationRoutes(
       }
       for (const pref of input.prefs ?? [])
         await client.query(
-          `insert into public.notification_prefs (workspace_id, user_id, kind, in_app, email) values ($1, $2, $3, $4, $5)
-           on conflict (workspace_id, user_id, kind) do update set in_app = excluded.in_app, email = excluded.email`,
-          [workspaceId, member.userId, pref.kind, pref.inApp, pref.email],
+          `insert into public.notification_prefs (workspace_id, user_id, kind, in_app, email, push) values ($1, $2, $3, $4, $5, coalesce($6::boolean, $7::boolean))
+           on conflict (workspace_id, user_id, kind) do update set in_app = excluded.in_app, email = excluded.email,
+             push = coalesce($6::boolean, public.notification_prefs.push)`,
+          [
+            workspaceId,
+            member.userId,
+            pref.kind,
+            pref.inApp,
+            pref.email,
+            pref.push ?? null,
+            defaults[pref.kind].push,
+          ],
         );
       const has = (key: keyof typeof input) => input[key] !== undefined;
       if (
