@@ -370,7 +370,7 @@ export function registerCustomFieldRoutes(
          where f.workspace_id = $1 and f.entity = $2 and f.id = o.id`,
         [request.params.workspaceId, input.entity, all],
       );
-      return reply.code(204).send();
-    }),
+      return undefined;
+    }).then(() => reply.code(204).send()),
   );
 }
