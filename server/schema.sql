@@ -762,11 +762,46 @@ create table public.watches (
         references public.workspace_members (workspace_id, user_id) on delete cascade
 );
 create index watches_subject_idx on public.watches (workspace_id, subject_type, subject_id);
+
+-- Large imports: a run is uploaded in parts, then worked through in the background, a part at a time.
+create table public.import_runs (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    user_id text not null,
+    kind text not null check (kind in ('companies', 'contacts')),
+    options jsonb not null check (pg_column_size(options) <= 1024),
+    status text not null default 'uploading' check (status in ('uploading', 'queued', 'running', 'done', 'cancelled', 'failed')),
+    parts_total integer not null default 0,
+    parts_done integer not null default 0,
+    rows_total integer not null default 0 check (rows_total <= 100000),
+    rows_done integer not null default 0,
+    created integer not null default 0,
+    updated integer not null default 0,
+    duplicate integer not null default 0,
+    invalid integer not null default 0,
+    missing integer not null default 0,
+    companies_created integer not null default 0,
+    -- the first problems found, with their row numbers, for the report
+    problems jsonb not null default '[]' check (pg_column_size(problems) <= 262144),
+    error text check (char_length(error) <= 500),
+    created_at timestamptz not null default statement_timestamp(),
+    finished_at timestamptz
+);
+create index import_runs_workspace_idx on public.import_runs (workspace_id, created_at desc);
+
+create table public.import_parts (
+    run_id uuid not null references public.import_runs (id) on delete cascade,
+    seq integer not null check (seq >= 0),
+    first_row integer not null check (first_row >= 0),
+    rows jsonb not null check (pg_column_size(rows) <= 16777216),
+    primary key (run_id, seq)
+);
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
     public.pipelines, public.pipeline_stages, public.workspace_invitations,
     public.tasks, public.notes, public.activities, public.custom_fields, public.contact_methods,
     public.tags, public.record_tags, public.views, public.merges, public.jobs, public.mail_settings, public.mail_log, public.password_resets,
-    public.notifications, public.notification_prefs, public.user_settings, public.health_reports, public.watches from public;
+    public.notifications, public.notification_prefs, public.user_settings, public.health_reports, public.watches,
+    public.import_runs, public.import_parts from public;
 revoke execute on function public.reset_password(text, text) from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
@@ -804,6 +839,7 @@ grant select, insert, update, delete on public.jobs, public.mail_settings, publi
 grant select, insert, delete on public.password_resets to corecrm_runtime;
 grant select, insert, update, delete on public.health_reports to corecrm_runtime;
 grant select, insert, delete on public.watches to corecrm_runtime;
+grant select, insert, update, delete on public.import_runs, public.import_parts to corecrm_runtime;
 grant select, insert, update, delete on public.notifications, public.notification_prefs, public.user_settings to corecrm_runtime;
 grant execute on function public.reset_password(text, text) to corecrm_runtime;
 -- The timeline is append-only for the application.

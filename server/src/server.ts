@@ -30,6 +30,7 @@ import { registerWorkspaceRoutes } from "./workspace-settings.js";
 import { registerWorkspaceTransferRoutes } from "./workspace-transfer.js";
 import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
 import { registerSetupRoutes } from "./setup.js";
+import { registerImportRunRoutes } from "./import-runs.js";
 import { registerImportRoutes } from "./imports.js";
 import { registerJobRoutes } from "./jobs.js";
 import {
@@ -109,6 +110,7 @@ export async function buildServer({
     registerHomeRoutes(app, access);
     registerSearchRoutes(app, access);
     registerImportRoutes(app, access);
+    registerImportRunRoutes(app, access);
     registerJobRoutes(app, access);
     enableReminders();
     configureNotifications({

@@ -39,6 +39,7 @@
     "test:db:scheduled": "node scripts/test-scheduled.mjs",
     "test:db:watches": "node scripts/test-watches.mjs",
     "test:db:calendar": "node scripts/test-calendar.mjs",
+    "test:db:import-runs": "node scripts/test-import-runs.mjs",
     "test:db:upgrade": "node scripts/test-upgrade.mjs",
     "test:db:team": "node scripts/test-team.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",
