@@ -16,6 +16,8 @@ Stay in the loop (in progress).
 - **Notifications page:** a Notifications link in the sidebar with an unread count that updates live, an inbox that opens the record a notice is about, mark one or all as read, and settings for what reaches you in the app, by email and by push, plus quiet hours, a morning summary and your own time zone.
 - **Health page:** owners and admins see in Settings whether background work is running, failed jobs and why, recent email results and the nightly data check.
 - **Calendar page:** a month grid of your tasks and deals' expected close dates (or everyone's), moved around with the arrow keys, Page Up and Page Down. Pick a day to see its tasks, mark them done or move them to another date, and create a private link to see them in your own calendar app.
+- **Reminders and repeats in the task editor:** choose when to be reminded (at the due time, 15 minutes, an hour or a day before), make a task repeat every N days, weeks (on chosen days) or months (by date or weekday) until a count or date, and snooze a reminder for an hour, until tomorrow or until next week.
+- **Follow records and mention people:** a Follow button on a record's activity tells you about changes, tasks and notes; pick someone from "Mention…" in a note to notify them.
 
 ## 1.2.0
 

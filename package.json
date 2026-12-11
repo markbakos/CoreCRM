@@ -58,6 +58,7 @@
     "test:mail": "node scripts/test-mail-ui.mjs",
     "test:notifications": "node scripts/test-notifications-ui.mjs",
     "test:calendar": "node scripts/test-calendar-ui.mjs",
+    "test:task-loop": "node scripts/test-task-loop-ui.mjs",
     "test:merge-ui": "node scripts/test-merge-ui.mjs",
     "test:transfer-ui": "node scripts/test-transfer-ui.mjs",
     "dev:local": "vite --host 127.0.0.1 --mode browser",

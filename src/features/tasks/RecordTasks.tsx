@@ -47,6 +47,8 @@ export function RecordTasks({
           assigneeId: currentUserId,
           dueOn: dueOn || null,
           dueTime: null,
+          remindBeforeMinutes: null,
+          recurrence: null,
         },
         record,
         crypto.randomUUID(),

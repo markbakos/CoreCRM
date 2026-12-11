@@ -11,7 +11,10 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { z } from "zod";
 import { useLoad } from "../../shared/hooks/useLoad";
+import { isLocalMode } from "../../shared/lib/appMode";
+import { apiRequest } from "../../shared/lib/apiRequest";
 import { Button } from "../../shared/ui/Button";
 import { ErrorState } from "../../shared/ui/EmptyState";
 import { InlineField } from "../../shared/ui/ToolbarFields";
@@ -28,6 +31,7 @@ import {
 } from "./model";
 import { NoteBody } from "./NoteBody";
 import { NoteComposer } from "./NoteComposer";
+import { WatchToggle } from "./WatchToggle";
 import "./timeline.css";
 
 const dateTime = new Intl.DateTimeFormat(undefined, {
@@ -75,6 +79,20 @@ export function RecordTimeline({
     () => createServerTimelineApi(workspaceId),
     [workspaceId],
   );
+  const loadPeople = useCallback(
+    (signal: AbortSignal) =>
+      apiRequest(
+        `/api/workspaces/${workspaceId}/members`,
+        z.object({
+          items: z.array(z.object({ userId: z.string(), name: z.string() })),
+        }),
+        { signal },
+      ).then((value) =>
+        value.items.filter((person) => person.userId !== currentUserId),
+      ),
+    [workspaceId, currentUserId],
+  );
+  const people = useLoad(loadPeople);
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const [revision, setRevision] = useState(0);
   const tasksRevision = useTasksRevision();
@@ -196,7 +214,11 @@ export function RecordTimeline({
 
   return (
     <section aria-label="Timeline" className="record-timeline">
+      {!isLocalMode && (
+        <WatchToggle workspaceId={workspaceId} record={record} />
+      )}
       <NoteComposer
+        people={people.state.status === "ready" ? people.state.value : []}
         onAdd={async (input) => {
           await api.addNote(record, input);
           setRevision((value) => value + 1);

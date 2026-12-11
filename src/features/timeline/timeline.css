@@ -41,3 +41,9 @@
   background: var(--warning-bg);
   color: var(--warning-text);
 }
+.watch-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
