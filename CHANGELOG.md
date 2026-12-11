@@ -13,6 +13,8 @@ Stay in the loop (in progress).
 - **Calendar feed:** a calendar view of tasks and expected deal close dates (API in this step), and a private subscription link for Google, Apple or Outlook calendars. The link is shown once, replaceable and removable, and shows only your own tasks and deals.
 - **Large imports:** files of more than 10,000 rows (up to 100,000) can be uploaded in parts and imported in the background with progress and a row-numbered report. A stopped server carries on where it left off, and an import can be cancelled; what was already imported stays. (The import page uses this in a later step.)
 - **Push notifications and installable app:** phones and browsers can subscribe to push (needs the site to be served over HTTPS), reminders and mentions are pushed by default and every kind is switchable. CoreCRM can be installed to a home screen. Keys are made automatically and kept encrypted.
+- **Notifications page:** a Notifications link in the sidebar with an unread count that updates live, an inbox that opens the record a notice is about, mark one or all as read, and settings for what reaches you in the app, by email and by push, plus quiet hours, a morning summary and your own time zone.
+- **Health page:** owners and admins see in Settings whether background work is running, failed jobs and why, recent email results and the nightly data check.
 
 ## 1.2.0
 
