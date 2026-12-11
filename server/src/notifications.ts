@@ -146,54 +146,82 @@ export async function notify(db: Db, input: NotifyInput, now = new Date()) {
     setTimeout(() => bus.emit(input.userId, input.kind), 300).unref();
   }
 
-  if (wants.email && context?.queueEmail) {
-    const person = (
-      await db.query<{
-        email: string;
-        time_zone: string;
-        quiet_start: string | null;
-        quiet_end: string | null;
-      }>(
-        `select u.email, coalesce(s.time_zone, w.time_zone) as time_zone, s.quiet_start, s.quiet_end
-         from public.auth_users u
-         join public.workspaces w on w.id = $1
-         left join public.user_settings s on s.workspace_id = $1 and s.user_id = u.id
-         where u.id = $2`,
-        [input.workspaceId, input.userId],
-      )
-    ).rows[0];
-    if (person) {
-      const runAt = quietUntil(
-        now,
-        person.time_zone,
-        person.quiet_start,
-        person.quiet_end,
-      );
-      await context.queueEmail(
-        db,
-        input.workspaceId,
-        `notification:${input.kind}`,
-        {
-          to: person.email,
-          subject: input.title.slice(0, 200),
-          ...renderMail({
-            heading: input.title,
-            paragraphs: input.body ? [input.body] : [],
-            button: { label: "Open CoreCRM", url: context.origin },
-            footer:
-              "You get this because of your notification settings in CoreCRM.",
-          }),
-        },
-        {
-          ...(runAt ? { runAt } : {}),
-          ...(input.dedupeKey
-            ? { dedupeKey: `mail:${input.userId}:${input.dedupeKey}` }
-            : {}),
-        },
-      );
-    }
-  }
+  if (wants.email)
+    await emailPerson(
+      db,
+      {
+        workspaceId: input.workspaceId,
+        userId: input.userId,
+        kind: `notification:${input.kind}`,
+        title: input.title,
+        paragraphs: input.body ? [input.body] : [],
+        dedupeKey: input.dedupeKey,
+      },
+      now,
+    );
   return id;
+}
+
+export type EmailPersonInput = {
+  workspaceId: string;
+  userId: string;
+  kind: string;
+  title: string;
+  paragraphs: string[];
+  dedupeKey?: string | undefined;
+};
+
+/** Emails one person when email is set up, held until their quiet hours end. Returns what queueMail did, or "off". */
+export async function emailPerson(
+  db: Db,
+  input: EmailPersonInput,
+  now = new Date(),
+) {
+  if (!context?.queueEmail) return "off" as const;
+  const person = (
+    await db.query<{
+      email: string;
+      time_zone: string;
+      quiet_start: string | null;
+      quiet_end: string | null;
+    }>(
+      `select u.email, coalesce(s.time_zone, w.time_zone) as time_zone, s.quiet_start, s.quiet_end
+       from public.auth_users u
+       join public.workspaces w on w.id = $1
+       left join public.user_settings s on s.workspace_id = $1 and s.user_id = u.id
+       where u.id = $2`,
+      [input.workspaceId, input.userId],
+    )
+  ).rows[0];
+  if (!person) return "off" as const;
+  const runAt = quietUntil(
+    now,
+    person.time_zone,
+    person.quiet_start,
+    person.quiet_end,
+  );
+  return context.queueEmail(
+    db,
+    input.workspaceId,
+    input.kind,
+    {
+      to: person.email,
+      subject: input.title.slice(0, 200),
+      ...renderMail({
+        heading: input.title,
+        paragraphs: input.paragraphs,
+        button: { label: "Open CoreCRM", url: context.origin },
+        footer:
+          "You get this because of your notification settings in CoreCRM.",
+      }),
+    },
+    {
+      ...(runAt ? { runAt } : {}),
+      ...(input.dedupeKey
+        ? { dedupeKey: `mail:${input.userId}:${input.dedupeKey}` }
+        : {}),
+    },
+  );
 }
 
 const idsBody = z.union([

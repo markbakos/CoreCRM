@@ -105,6 +105,7 @@ create table public.pipelines (
     name text not null check (char_length(name) <= 100 and name ~ '[^[:space:]]'),
     position integer not null check (position >= 0),
     archived_at timestamptz,
+    stalled_after_days integer check (stalled_after_days between 1 and 365),
     version integer not null default 1 check (version > 0),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp(),
@@ -740,11 +741,19 @@ create table public.user_settings (
     check ((quiet_start is null) = (quiet_end is null))
 );
 
+create table public.health_reports (
+    workspace_id uuid not null references public.workspaces (id),
+    kind text not null check (char_length(kind) <= 40),
+    ran_at timestamptz not null default statement_timestamp(),
+    result jsonb not null check (pg_column_size(result) <= 65536),
+    primary key (workspace_id, kind)
+);
+
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
     public.pipelines, public.pipeline_stages, public.workspace_invitations,
     public.tasks, public.notes, public.activities, public.custom_fields, public.contact_methods,
     public.tags, public.record_tags, public.views, public.merges, public.jobs, public.mail_settings, public.mail_log, public.password_resets,
-    public.notifications, public.notification_prefs, public.user_settings from public;
+    public.notifications, public.notification_prefs, public.user_settings, public.health_reports from public;
 revoke execute on function public.reset_password(text, text) from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
@@ -779,7 +788,8 @@ grant select, insert, update on public.tasks, public.notes, public.custom_fields
 grant select, insert, update, delete on public.contact_methods, public.tags to corecrm_runtime;
 grant select, insert, delete on public.record_tags to corecrm_runtime;
 grant select, insert, update, delete on public.jobs, public.mail_settings, public.mail_log to corecrm_runtime;
-grant select, insert on public.password_resets to corecrm_runtime;
+grant select, insert, delete on public.password_resets to corecrm_runtime;
+grant select, insert, update, delete on public.health_reports to corecrm_runtime;
 grant select, insert, update, delete on public.notifications, public.notification_prefs, public.user_settings to corecrm_runtime;
 grant execute on function public.reset_password(text, text) to corecrm_runtime;
 -- The timeline is append-only for the application.

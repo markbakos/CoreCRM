@@ -6,6 +6,9 @@ Stay in the loop (in progress).
 
 - **Background jobs:** the server now works through a queue of background jobs stored in the database. Jobs survive restarts, retry with increasing waits, and cannot run twice at once, even with several servers. Owners and admins can list, retry and cancel their workspace's jobs. Reminders, email and notifications in this release run on it. The upgrade is automatic (database version 4).
 - **Email, optional:** CoreCRM works without it. To send mail, an owner or admin fills in Settings, Email (with a one-click test), or the server operator sets `SMTP_URL` and `MAIL_FROM`. Saved passwords are encrypted, failures come back as plain advice, and mail goes through the job queue with a log and an hourly cap. Invitations are emailed as well as shown as a link, and the sign-in page offers a password reset by email. See [Email](docs/email.md).
+- **Notifications:** an inbox per person with unread counts and live updates, choices per kind of notice (in the app, by email when email is on), and quiet hours that hold emails until they end. You are told when a task is given to you and when someone you invited joins.
+- **Reminders and repeating tasks:** remind me 0 minutes, 15 minutes, an hour or a day before a task is due, snooze it, and repeat it daily, weekly on chosen days, or monthly by date or weekday, ending never, after a count or on a date. Finishing a repeating task late skips the dates that have passed.
+- **Stalled deals and daily digest:** set "stalled after N days" on a pipeline and the owner is told once when a deal with no activity and no planned task goes quiet. An opt-in morning email lists what is overdue, due today and stalled, and is skipped when empty.
 
 ## 1.2.0
 
