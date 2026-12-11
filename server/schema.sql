@@ -436,6 +436,10 @@ create table public.tasks (
     version integer not null default 1 check (version > 0),
     created_at timestamptz not null default statement_timestamp(),
     updated_at timestamptz not null default statement_timestamp(),
+    remind_before_minutes integer check (remind_before_minutes in (0, 15, 60, 1440)),
+    snoozed_until timestamptz,
+    recurrence jsonb check (recurrence is null or (pg_column_size(recurrence) <= 1024 and due_on is not null)),
+    recur_count integer not null default 1 check (recur_count > 0),
     unique (workspace_id, creation_key),
     constraint tasks_one_record check (num_nonnulls(company_id, contact_id, deal_id) <= 1),
     constraint tasks_assignee_fk foreign key (workspace_id, assignee_id)

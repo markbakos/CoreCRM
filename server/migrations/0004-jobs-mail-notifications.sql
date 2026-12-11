@@ -149,3 +149,11 @@ create table public.user_settings (
 
 revoke all on table public.notifications, public.notification_prefs, public.user_settings from public;
 grant select, insert, update, delete on public.notifications, public.notification_prefs, public.user_settings to corecrm_runtime;
+
+-- Tasks: a reminder before they are due, snoozing, and repeating.
+alter table public.tasks
+    add column remind_before_minutes integer check (remind_before_minutes in (0, 15, 60, 1440)),
+    add column snoozed_until timestamptz,
+    add column recurrence jsonb check (recurrence is null or (pg_column_size(recurrence) <= 1024 and due_on is not null)),
+    -- which repeat this is, counting the first as 1
+    add column recur_count integer not null default 1 check (recur_count > 0);
