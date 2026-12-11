@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { buildServer, MissingStaticIndexError } from "./server.js";
 import { createAuth } from "./auth.js";
 import { createJobWorker } from "./jobs.js";
+import { mailJobHandler, readServerMail } from "./mail.js";
 import {
   BootstrapError,
   bootstrapDatabase,
@@ -39,6 +40,13 @@ function readConfig() {
     );
   }
 
+  let serverMail;
+  try {
+    serverMail = readServerMail(process.env);
+  } catch (error) {
+    throw new SafeStartupError((error as Error).message);
+  }
+
   const portText = process.env.PORT ?? "3000";
   const port = Number(portText);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -61,6 +69,7 @@ function readConfig() {
     adminUrl,
     origin,
     secret,
+    mail: serverMail,
     setupCode: process.env.SETUP_CODE || deriveSetupCode(secret),
     host: process.env.HOST ?? "127.0.0.1",
     port,
@@ -104,6 +113,7 @@ async function start(): Promise<void> {
         origin: config.origin,
         setupCode: config.setupCode,
       },
+      mail: { secret: config.secret, server: config.mail },
       checkDatabase: async () => {
         const result = await pool.query<{ ready: boolean }>(
           "SELECT count(*) = 13 AS ready FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[]) AND (SELECT count(*) = 4 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ANY(ARRAY['companies', 'contacts', 'deals', 'pipelines']) AND column_name = 'version')",
@@ -152,8 +162,15 @@ async function start(): Promise<void> {
     );
   }
 
-  // No job kinds exist yet; later releases register their handlers here.
-  const worker = createJobWorker({ pool, handlers: {} });
+  const worker = createJobWorker({
+    pool,
+    handlers: {
+      "mail.send": mailJobHandler(pool, {
+        secret: config.secret,
+        server: config.mail,
+      }),
+    },
+  });
   worker.start();
 
   let shuttingDown = false;

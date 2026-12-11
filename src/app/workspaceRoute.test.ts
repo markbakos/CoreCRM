@@ -25,6 +25,12 @@ describe("parseWorkspaceRoute", () => {
     });
   });
 
+  it("opens the email section on the server edition", () => {
+    expect(parseWorkspaceRoute("#settings?section=email").section).toBe(
+      "email",
+    );
+  });
+
   it("falls back for unknown pages and sections and bounds the search text", () => {
     const route = parseWorkspaceRoute(
       `#nope?section=other&q=${"x".repeat(150)}`,

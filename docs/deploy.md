@@ -121,6 +121,7 @@ Things to know: clearing site data, a private window or another browser means st
 - **Back up:** on paths A and B run `./backup.sh`. It writes a file in `backups/`. Copy it off the machine regularly. On Render and Railway use the platform's database backups as well.
 - **Restore:** `./restore.sh backups/<file>` after confirming. This replaces all current data. To move to a new machine, install there first, then restore.
 - **Lost password:** an owner can reset a password from the host with `docker compose stop app`, `docker compose run --rm owner --recover`, `docker compose up -d app`.
+- **Email is optional.** Nothing needs it. To send invitations and reminders by email, see [Email](email.md): it takes two lines in `.env` or a form in Settings.
 - **Keep private:** `.env` holds your database password and `AUTH_SECRET`. Anyone with them can read your data. Do not commit it.
 
 ## Updating

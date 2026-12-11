@@ -13,6 +13,9 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?Run ./install.sh to create .env}
       APP_ORIGIN: ${APP_ORIGIN:?Run ./install.sh to create .env}
       SETUP_CODE: ${SETUP_CODE:-}
+      # Optional email: leave empty to run without it. See docs/email.md.
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     depends_on:
       db:
         condition: service_healthy
