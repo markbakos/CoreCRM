@@ -141,8 +141,8 @@ export function registerTagRoutes(
       );
       if (!deleted.rowCount)
         throw new ApiError(404, "NOT_FOUND", "Tag not found.");
-      return reply.code(204).send();
-    }),
+      return undefined;
+    }).then(() => reply.code(204).send()),
   );
 
   // Replace the tags of one record.

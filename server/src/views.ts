@@ -274,7 +274,7 @@ export function registerViewRoutes(
           "update public.views set archived_at = statement_timestamp(), is_default = false where workspace_id = $1 and id = $2",
           [workspaceId, id],
         );
-        return reply.code(204).send();
-      }),
+        return undefined;
+      }).then(() => reply.code(204).send()),
   );
 }
