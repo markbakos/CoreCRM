@@ -736,6 +736,7 @@ create table public.user_settings (
     digest_enabled boolean not null default false,
     digest_time time not null default '08:00',
     time_zone text check (char_length(time_zone) <= 64),
+    ics_token_hash text unique,
     primary key (workspace_id, user_id),
     constraint user_settings_member_fk foreign key (workspace_id, user_id)
         references public.workspace_members (workspace_id, user_id) on delete cascade,
