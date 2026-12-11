@@ -28,9 +28,14 @@ import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
 import { registerSetupRoutes } from "./setup.js";
 import { registerImportRoutes } from "./imports.js";
 import { registerJobRoutes } from "./jobs.js";
+import {
+  configureNotifications,
+  registerNotificationRoutes,
+} from "./notifications.js";
 import { registerPasswordResetRoutes } from "./password-reset.js";
 import {
   registerEmailStatusRoute,
+  queueMail,
   registerMailRoutes,
   type MailConfig,
 } from "./mail.js";
@@ -98,6 +103,14 @@ export async function buildServer({
     registerSearchRoutes(app, access);
     registerImportRoutes(app, access);
     registerJobRoutes(app, access);
+    configureNotifications({
+      origin: identity.origin,
+      queueEmail: mail
+        ? (db, workspaceId, kind, message, when) =>
+            queueMail(db, workspaceId, kind, message, mail, when)
+        : undefined,
+    });
+    registerNotificationRoutes(app, access, { stream: true });
     if (mail) registerMailRoutes(app, access, mail);
     registerTeamRoutes(app, access, identity.origin, mail);
     if (mail) {

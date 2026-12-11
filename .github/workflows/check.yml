@@ -65,6 +65,7 @@ jobs:
           npm run test:db:review
           npm run test:db:jobs
           npm run test:db:mail
+          npm run test:db:notifications
       - name: Browser workflow tests
         run: |
           npm run test:signed-in
