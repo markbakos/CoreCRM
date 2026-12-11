@@ -14,7 +14,11 @@ import { DataPage } from "../features/data-transfer";
 import { DuplicatesPage } from "../features/duplicates";
 import { MyDayPage } from "../features/home";
 import { GettingStarted } from "../features/onboarding";
-import type { RecordRef } from "../features/tasks";
+import {
+  createServerTasksApi,
+  useInTabReminders,
+  type RecordRef,
+} from "../features/tasks";
 import { ToastProvider } from "../shared/ui/Toast";
 import { getLanding } from "../shared/lib/preferences";
 import { WorkspaceCommands } from "./WorkspaceCommands";
@@ -83,6 +87,11 @@ function SignedInWorkspace({
     activeWorkspaceId ?? "",
     activeWorkspaceId !== undefined && !isLocalMode,
   );
+  const tasksApi = useMemo(
+    () => (activeWorkspaceId ? createServerTasksApi(activeWorkspaceId) : null),
+    [activeWorkspaceId],
+  );
+  useInTabReminders(tasksApi, isLocalMode);
   if (!workspace || !dealsApi)
     return <p role="alert">Your account has no workspace access.</p>;
   const currentWorkspaceId = workspace.id;
