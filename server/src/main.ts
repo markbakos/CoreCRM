@@ -5,6 +5,13 @@ import { buildServer, MissingStaticIndexError } from "./server.js";
 import { createAuth } from "./auth.js";
 import { createJobWorker } from "./jobs.js";
 import { taskReminderHandler } from "./reminders.js";
+import {
+  consistencyHandler,
+  digestHandler,
+  maintenanceHandler,
+  schedules,
+  stalledDealsHandler,
+} from "./scheduled.js";
 import { mailJobHandler, readServerMail } from "./mail.js";
 
 import {
@@ -166,8 +173,13 @@ async function start(): Promise<void> {
 
   const worker = createJobWorker({
     pool,
+    schedules,
     handlers: {
       "task.remind": taskReminderHandler(pool),
+      "deals.stalled": stalledDealsHandler(pool),
+      "digest.send": digestHandler(pool),
+      "maintenance.clean": maintenanceHandler(pool),
+      "health.consistency": consistencyHandler(pool),
       "mail.send": mailJobHandler(pool, {
         secret: config.secret,
         server: config.mail,

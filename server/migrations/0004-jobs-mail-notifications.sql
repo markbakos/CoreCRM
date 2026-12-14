@@ -157,3 +157,19 @@ alter table public.tasks
     add column recurrence jsonb check (recurrence is null or (pg_column_size(recurrence) <= 1024 and due_on is not null)),
     -- which repeat this is, counting the first as 1
     add column recur_count integer not null default 1 check (recur_count > 0);
+
+
+
+-- Stalled deals, and the nightly checks' results.
+alter table public.pipelines add column stalled_after_days integer check (stalled_after_days between 1 and 365);
+
+create table public.health_reports (
+    workspace_id uuid not null references public.workspaces (id),
+    kind text not null check (char_length(kind) <= 40),
+    ran_at timestamptz not null default statement_timestamp(),
+    result jsonb not null check (pg_column_size(result) <= 65536),
+    primary key (workspace_id, kind)
+);
+revoke all on table public.health_reports from public;
+grant select, insert, update, delete on public.health_reports to corecrm_runtime;
+grant delete on public.password_resets to corecrm_runtime;

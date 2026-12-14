@@ -25,18 +25,20 @@ const stagesSchema = z
       context.addIssue({ code: "custom", message: "Duplicate stage." });
   });
 const pipelineName = z.string().trim().min(1).max(100);
+const stalledAfterDays = z.number().int().min(1).max(365).nullable();
 const createSchema = z.strictObject({
   name: pipelineName,
   stages: stagesSchema.optional(),
 });
 const updateSchema = z.strictObject({
   name: pipelineName,
+  stalledAfterDays: stalledAfterDays.optional(),
   archivedAt: z.iso.datetime({ offset: true }).nullable(),
   stages: stagesSchema,
   expectedVersion: z.number().int().positive().max(2_147_483_647),
 });
 
-const pipelineSelect = `p.id, p.name, p.position, p.archived_at as "archivedAt", p.version,
+const pipelineSelect = `p.id, p.name, p.position, p.archived_at as "archivedAt", p.stalled_after_days as "stalledAfterDays", p.version,
   coalesce((select json_agg(json_build_object('id', s.id, 'name', s.name, 'kind', s.kind, 'position', s.position)
     order by s.position, s.id) from public.pipeline_stages s
     where s.workspace_id = p.workspace_id and s.pipeline_id = p.id), '[]'::json) as stages`;
@@ -186,9 +188,17 @@ export function registerPipelineRoutes(
           );
       }
       await client.query(
-        `update public.pipelines set name = $3, archived_at = $4, version = version + 1
+        `update public.pipelines set name = $3, archived_at = $4, version = version + 1,
+           stalled_after_days = case when $5 then $6 else stalled_after_days end
          where workspace_id = $1 and id = $2`,
-        [workspaceId, pipelineId, input.name, input.archivedAt],
+        [
+          workspaceId,
+          pipelineId,
+          input.name,
+          input.archivedAt,
+          input.stalledAfterDays !== undefined,
+          input.stalledAfterDays ?? null,
+        ],
       );
       return readPipeline(client, workspaceId, pipelineId);
     }),
