@@ -39,11 +39,13 @@ const createSchema = z.strictObject({
   // null means the key never expires.
   expiresInDays: z.number().int().min(1).max(730).nullable().default(365),
   rateLimitPerMin: z.number().int().min(1).max(6000).default(120),
+  // Changes the key asks for wait for a person to approve them.
+  approvalMode: z.boolean().default(false),
 });
 
 const select = `k.id, k.name, k.prefix, k.scopes, k.role_ceiling as "roleCeiling", k.created_at as "createdAt",
   k.expires_at as "expiresAt", k.last_used_at as "lastUsedAt", k.revoked_at as "revokedAt",
-  k.rate_limit_per_min as "rateLimitPerMin", k.created_by as "createdBy", u.name as "createdByName"`;
+  k.rate_limit_per_min as "rateLimitPerMin", k.approval_mode as "approvalMode", k.created_by as "createdBy", u.name as "createdByName"`;
 
 /** Making, listing and revoking keys. Only signed-in owners and admins can; a key can never do it to itself. */
 export function registerApiKeyRoutes(
@@ -85,8 +87,8 @@ export function registerApiKeyRoutes(
           );
         const { key, prefix, hash } = generateKey();
         const result = await client.query<{ id: string }>(
-          `insert into public.api_keys (workspace_id, name, prefix, key_hash, scopes, role_ceiling, created_by, expires_at, rate_limit_per_min)
-           values ($1, $2, $3, $4, $5, $6, $7, case when $8::int is null then null else statement_timestamp() + $8::int * interval '1 day' end, $9)
+          `insert into public.api_keys (workspace_id, name, prefix, key_hash, scopes, role_ceiling, created_by, expires_at, rate_limit_per_min, approval_mode)
+           values ($1, $2, $3, $4, $5, $6, $7, case when $8::int is null then null else statement_timestamp() + $8::int * interval '1 day' end, $9, $10)
            returning id`,
           [
             request.params.workspaceId,
@@ -98,6 +100,7 @@ export function registerApiKeyRoutes(
             member.userId,
             input.expiresInDays,
             input.rateLimitPerMin,
+            input.approvalMode,
           ],
         );
         await recordAudit(
@@ -111,6 +114,7 @@ export function registerApiKeyRoutes(
             scopes: [...new Set(input.scopes)],
             roleCeiling: input.roleCeiling,
             expiresInDays: input.expiresInDays,
+            approvalMode: input.approvalMode,
           },
         );
         const row = await client.query(

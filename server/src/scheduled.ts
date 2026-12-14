@@ -128,6 +128,9 @@ export function maintenanceHandler(pool: Pool): JobHandler {
     await cleanOldDeliveries(pool);
     await cleanOldAudit(pool);
     await pool.query(
+      "delete from public.suggested_changes where status <> 'pending' and decided_at < statement_timestamp() - interval '90 days'",
+    );
+    await pool.query(
       "delete from public.idempotency_keys where created_at < statement_timestamp() - interval '1 day'",
     );
     await pool.query(

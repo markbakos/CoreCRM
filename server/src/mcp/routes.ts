@@ -25,7 +25,9 @@ export function registerMcpRoutes(
           "Send an API key as a Bearer token.",
         );
       const key = await loadKey(pool, token);
-      const tools = buildTools(app, token, key.workspace_id, key.scopes);
+      const tools = buildTools(app, token, key.workspace_id, key.scopes, {
+        approvalMode: key.approval_mode,
+      });
       const out = await handleMcpPost(
         request.body,
         {

@@ -80,6 +80,7 @@ jobs:
           npm run test:db:webhooks
           npm run test:db:audit
           npm run test:db:mcp
+          npm run test:db:suggestions
       - name: Browser workflow tests
         run: |
           npm run test:signed-in

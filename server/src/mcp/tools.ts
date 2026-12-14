@@ -238,13 +238,17 @@ export function buildTools(
   key: string,
   workspaceId: string,
   scopes: readonly string[],
+  { approvalMode = false }: { approvalMode?: boolean } = {},
 ): McpTool[] {
   return publicRoutes()
     .filter((route) => keyCanUse(route, scopes))
     .map((route) => ({
       name: toolName(route),
       title: route.summary.split(".")[0]!.slice(0, 80),
-      description: route.summary,
+      description:
+        approvalMode && route.method !== "GET" && !route.safe
+          ? `${route.summary}. A person must approve this before it happens: the call saves a suggestion and changes nothing yet.`
+          : route.summary,
       inputSchema: inputSchemaFor(route),
       annotations: annotationsFor(route),
       call: async (args): Promise<ToolResult> => {
