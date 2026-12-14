@@ -143,6 +143,17 @@ try {
   await page.getByRole("button", { name: "Remove these settings" }).click();
   await expect(page.getByText("Email is off.")).toBeVisible();
 
+  // The health page shows background work to admins, and is not offered to members.
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("link", { name: "Health", exact: true })
+    .click();
+  await expect(page.getByText("Background work is running.")).toBeVisible();
+  await expect(
+    page.getByText("The nightly data check has not run yet."),
+  ).toBeVisible();
+  await expect(page.getByText(/Database version \d+\./)).toBeVisible();
+
   // A member is told it is not theirs to change.
   await harness.addMember("pat@example.test", "Pat Member", "member");
   const member = await harness.newPage();
@@ -159,10 +170,15 @@ try {
   await expect(
     member.getByRole("textbox", { name: "Server", exact: true }),
   ).toHaveCount(0);
+  await expect(
+    member
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("link", { name: "Health", exact: true }),
+  ).toHaveCount(0);
 
   assert.deepEqual(errors, []);
   console.log(
-    "Email settings browser workflow passed: off by default, provider presets, wrong password explained, test email delivered, saved password hidden, remove, members blocked.",
+    "Email settings browser workflow passed: off by default, provider presets, wrong password explained, test email delivered, saved password hidden, remove, members blocked, health page for admins only.",
   );
 } finally {
   await harness.close();

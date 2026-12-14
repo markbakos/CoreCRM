@@ -5,6 +5,7 @@ import { Button } from "../../shared/ui/Button";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useWorkspaceSetup, type DealsApi } from "../deals";
 import { FieldsSettings, TagsSettings } from "../fields";
+import { HealthPanel } from "../health";
 import { MailSettings } from "../mail";
 import { TeamPanel, createServerTeamApi } from "../team";
 import { GeneralSettings } from "./GeneralSettings";
@@ -15,7 +16,7 @@ import { Surface } from "../../shared/ui/Surface";
 import { TabNav } from "../../shared/ui/TabNav";
 
 export type SettingsSection =
-  "general" | "pipelines" | "fields" | "email" | "team";
+  "general" | "pipelines" | "fields" | "email" | "team" | "health";
 const settingsSections: readonly {
   id: SettingsSection;
   label: string;
@@ -25,6 +26,7 @@ const settingsSections: readonly {
   { id: "fields", label: "Fields and tags" },
   { id: "email", label: "Email" },
   { id: "team", label: "Team" },
+  { id: "health", label: "Health" },
 ];
 
 type SettingsPageProps = {
@@ -62,7 +64,17 @@ export function SettingsPage({
         tabs={settingsSections
           .filter(
             (item) =>
-              !(isLocalMode && (item.id === "team" || item.id === "email")),
+              !(
+                isLocalMode &&
+                (item.id === "team" ||
+                  item.id === "email" ||
+                  item.id === "health")
+              ) &&
+              !(
+                item.id === "health" &&
+                setup.status === "ready" &&
+                setup.value.settings.role === "member"
+              ),
           )
           .map((item) => ({
             id: item.id,
@@ -121,6 +133,9 @@ export function SettingsPage({
               workspaceId={workspaceId}
               canEdit={setup.value.settings.role !== "member"}
             />
+          )}
+          {section === "health" && setup.value.settings.role !== "member" && (
+            <HealthPanel workspaceId={workspaceId} />
           )}
           {section === "team" && (
             <TeamPanel
