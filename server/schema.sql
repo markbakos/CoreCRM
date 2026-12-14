@@ -866,5 +866,6 @@ create table public.schema_version (version integer not null);
 create unique index schema_version_single_row on public.schema_version ((true));
 insert into public.schema_version (version) values (4);
 revoke all on table public.schema_version from public;
+grant select on public.schema_version to corecrm_runtime;
 
 commit;
