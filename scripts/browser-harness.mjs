@@ -71,6 +71,7 @@ export async function startHarness({
         origin,
         setupCode,
       },
+      mail: { secret: randomBytes(32).toString("hex"), server: null },
     });
     await resources.app.listen({ host: "127.0.0.1", port });
     resources.browser = await chromium.launch({

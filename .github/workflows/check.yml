@@ -64,6 +64,7 @@ jobs:
           npm run test:db:upgrade
           npm run test:db:review
           npm run test:db:jobs
+          npm run test:db:mail
       - name: Browser workflow tests
         run: |
           npm run test:signed-in
@@ -73,6 +74,7 @@ jobs:
           npm run test:import
           npm run test:tasks
           npm run test:lists
+          npm run test:mail
           npm run test:merge-ui
           npm run test:transfer-ui
           npm run test:local

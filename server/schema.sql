@@ -620,10 +620,43 @@ create index jobs_due_idx on public.jobs (run_at) where status = 'queued';
 create index jobs_lease_idx on public.jobs (locked_until) where status = 'running';
 create index jobs_workspace_idx on public.jobs (workspace_id, created_at desc);
 
+
+-- Email: optional. A workspace can have its own SMTP settings; without them the server's SMTP_URL is used, and without that nothing is sent.
+
+create table public.mail_settings (
+    workspace_id uuid primary key references public.workspaces (id),
+    host text not null check (char_length(host) between 1 and 253),
+    port integer not null check (port between 1 and 65535),
+    security text not null check (security in ('none', 'starttls', 'tls')),
+    username text check (char_length(username) <= 254),
+    -- AES-256-GCM with a key derived from AUTH_SECRET; never returned by any route
+    password_enc bytea check (octet_length(password_enc) <= 1024),
+    from_name text check (char_length(from_name) <= 100),
+    from_address text not null check (char_length(from_address) <= 254),
+    last_test_at timestamptz,
+    last_test_ok boolean,
+    last_test_error text check (char_length(last_test_error) <= 500),
+    version integer not null default 1 check (version > 0),
+    updated_at timestamptz not null default statement_timestamp()
+);
+
+create table public.mail_log (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    to_address text not null check (char_length(to_address) <= 254),
+    kind text not null check (char_length(kind) between 1 and 40),
+    subject text not null check (char_length(subject) <= 200),
+    status text not null check (status in ('queued', 'sent', 'failed', 'suppressed')),
+    error text check (char_length(error) <= 500),
+    created_at timestamptz not null default statement_timestamp(),
+    updated_at timestamptz not null default statement_timestamp()
+);
+create index mail_log_workspace_idx on public.mail_log (workspace_id, created_at desc);
+
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
     public.pipelines, public.pipeline_stages, public.workspace_invitations,
     public.tasks, public.notes, public.activities, public.custom_fields, public.contact_methods,
-    public.tags, public.record_tags, public.views, public.merges, public.jobs from public;
+    public.tags, public.record_tags, public.views, public.merges, public.jobs, public.mail_settings, public.mail_log from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
     public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text),
@@ -656,7 +689,7 @@ grant select, insert, update on public.tasks, public.notes, public.custom_fields
     public.merges to corecrm_runtime;
 grant select, insert, update, delete on public.contact_methods, public.tags to corecrm_runtime;
 grant select, insert, delete on public.record_tags to corecrm_runtime;
-grant select, insert, update, delete on public.jobs to corecrm_runtime;
+grant select, insert, update, delete on public.jobs, public.mail_settings, public.mail_log to corecrm_runtime;
 -- The timeline is append-only for the application.
 grant select, insert on public.activities to corecrm_runtime;
 

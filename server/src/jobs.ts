@@ -13,6 +13,7 @@ export type Job = {
   payload: Record<string, unknown>;
   /** 1 on the first run. */
   attempt: number;
+  maxAttempts: number;
 };
 
 /**
@@ -118,6 +119,7 @@ export function createJobWorker({
         workspaceId: row.workspace_id,
         payload: row.payload,
         attempt: row.attempts,
+        maxAttempts: row.max_attempts,
       });
       await pool.query(
         `update public.jobs set status = 'done', locked_until = null, last_error = null,

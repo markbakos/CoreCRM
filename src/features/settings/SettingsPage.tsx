@@ -5,6 +5,7 @@ import { Button } from "../../shared/ui/Button";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useWorkspaceSetup, type DealsApi } from "../deals";
 import { FieldsSettings, TagsSettings } from "../fields";
+import { MailSettings } from "../mail";
 import { TeamPanel, createServerTeamApi } from "../team";
 import { GeneralSettings } from "./GeneralSettings";
 import { PipelineSettings } from "./PipelineSettings";
@@ -13,7 +14,8 @@ import { Actions, Stack } from "../../shared/ui/Stack";
 import { Surface } from "../../shared/ui/Surface";
 import { TabNav } from "../../shared/ui/TabNav";
 
-export type SettingsSection = "general" | "pipelines" | "fields" | "team";
+export type SettingsSection =
+  "general" | "pipelines" | "fields" | "email" | "team";
 const settingsSections: readonly {
   id: SettingsSection;
   label: string;
@@ -21,6 +23,7 @@ const settingsSections: readonly {
   { id: "general", label: "General" },
   { id: "pipelines", label: "Pipelines" },
   { id: "fields", label: "Fields and tags" },
+  { id: "email", label: "Email" },
   { id: "team", label: "Team" },
 ];
 
@@ -57,7 +60,10 @@ export function SettingsPage({
         label="Settings sections"
         currentId={section}
         tabs={settingsSections
-          .filter((item) => !(isLocalMode && item.id === "team"))
+          .filter(
+            (item) =>
+              !(isLocalMode && (item.id === "team" || item.id === "email")),
+          )
           .map((item) => ({
             id: item.id,
             label: item.label,
@@ -109,6 +115,12 @@ export function SettingsPage({
                 canEdit={setup.value.settings.role !== "member"}
               />
             </>
+          )}
+          {section === "email" && (
+            <MailSettings
+              workspaceId={workspaceId}
+              canEdit={setup.value.settings.role !== "member"}
+            />
           )}
           {section === "team" && (
             <TeamPanel
