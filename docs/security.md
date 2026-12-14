@@ -22,6 +22,10 @@ This describes what the API keys, webhooks and audit log protect against, how, a
 
 **Audit log.** Making and revoking keys, webhook changes, role and membership changes, invitations, workspace settings, email settings and exports are recorded in the same transaction as the action, with the person and the key. The application's database login can add and, for retention (400 days), remove entries, but not edit them. Key values and secrets are never recorded.
 
+## Approval for keys
+
+A key set to need approval cannot change data by itself: its changes are stored as suggestions and made only when a person approves them, under that key's access at that moment. This limits what a misled assistant can do, not what it can read.
+
 ## Known limits
 
 - The webhook signing secret is stored readable so messages can be signed. Anyone with the database or a backup can sign messages as CoreCRM.

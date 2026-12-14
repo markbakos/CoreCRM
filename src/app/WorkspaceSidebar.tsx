@@ -11,6 +11,7 @@ import {
   LogOut,
   Settings as SettingsIcon,
   Users,
+  Inbox,
 } from "lucide-react";
 import type { Session } from "../features/auth";
 import { Avatar } from "../shared/ui/Avatar";
@@ -56,6 +57,8 @@ interface WorkspaceSidebarProps {
   isSigningOut: boolean;
   /** Notifications not read yet; shown next to the link. */
   unreadCount: number;
+  /** Suggestions from keys that need approval, waiting for a decision. */
+  suggestionCount: number;
   onSignOut: () => void;
 }
 
@@ -65,6 +68,7 @@ export function WorkspaceSidebar({
   page,
   isSigningOut,
   unreadCount,
+  suggestionCount,
   onSignOut,
 }: WorkspaceSidebarProps) {
   const link = { current: page, workspaceId: workspace.id };
@@ -138,6 +142,21 @@ export function WorkspaceSidebar({
             {...link}
           >
             Notifications
+          </NavLink>
+        )}
+        {!isLocalMode && (suggestionCount > 0 || page === "suggestions") && (
+          <NavLink
+            page="suggestions"
+            icon={<Inbox size={18} />}
+            trailing={
+              <Chip variant="info">
+                {suggestionCount > 99 ? "99+" : suggestionCount}
+                <VisuallyHidden> waiting</VisuallyHidden>
+              </Chip>
+            }
+            {...link}
+          >
+            Suggestions
           </NavLink>
         )}
       </nav>

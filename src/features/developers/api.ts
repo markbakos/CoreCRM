@@ -12,6 +12,7 @@ const keySchema = z.object({
   lastUsedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
   rateLimitPerMin: z.number(),
+  approvalMode: z.boolean(),
   createdByName: z.string(),
 });
 export type ApiKey = z.infer<typeof keySchema>;
@@ -24,6 +25,8 @@ export type NewApiKey = {
   roleCeiling: "admin" | "member";
   /** null: the key never expires. */
   expiresInDays: number | null;
+  /** Changes the key asks for wait for a person to approve them. */
+  approvalMode: boolean;
 };
 
 const keys = (workspaceId: string) => `/api/workspaces/${workspaceId}/api-keys`;

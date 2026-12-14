@@ -183,6 +183,76 @@ try {
     "the filter applies to the download",
   );
 
+  // A key that needs approval: its change waits in Suggestions until a person decides.
+  await page.goto(`${harness.origin}/#settings?section=developers`);
+  const approvalForm = page.getByRole("form", { name: "Make an API key" });
+  await approvalForm.getByLabel("Name").fill("Assistant");
+  await approvalForm.getByLabel("Access").selectOption("write");
+  await approvalForm.getByLabel("A person approves its changes first").check();
+  await approvalForm.getByRole("button", { name: "Make key" }).click();
+  const agentKey = await page
+    .getByRole("textbox", { name: "API key" })
+    .inputValue();
+  await page.getByRole("button", { name: "I have copied it" }).click();
+  await expect(
+    page.getByRole("row", { name: /Assistant.*changes need approval/ }),
+  ).toBeVisible();
+  const companies = `${harness.origin}/api/v1/workspaces/${harness.workspaceId}/companies`;
+  const asAgent = (payload) =>
+    fetch(companies, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${agentKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+  assert.equal((await asAgent({ name: "Wanted Co" })).status, 202);
+  assert.equal((await asAgent({ name: "Unwanted Co" })).status, 202);
+  await page.goto(`${harness.origin}/#suggestions`);
+  await expect(
+    page.getByRole("heading", { name: "Suggestions", level: 1 }),
+  ).toBeVisible();
+  const wanted = page
+    .getByRole("group", { name: /Create a company, asked by Assistant/ })
+    .first();
+  await expect(wanted).toBeVisible();
+  await expect(page.getByRole("link", { name: /Suggestions/ })).toBeVisible();
+  const card = page
+    .getByRole("group", { name: /asked by Assistant/ })
+    .filter({ hasText: /Wanted Co/ });
+  await card.getByRole("button", { name: "Edit first" }).click();
+  await page
+    .getByRole("form", { name: "Edit the suggestion" })
+    .getByLabel("Name")
+    .fill("Wanted Company");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    card.getByRole("cell", { name: "Wanted Company" }),
+  ).toBeVisible();
+  await card.getByRole("button", { name: /^Approve/ }).click();
+  await expect(card).toHaveCount(0);
+  const unwanted = page
+    .getByRole("group", { name: /asked by Assistant/ })
+    .filter({ hasText: /Unwanted Co/ });
+  await unwanted.getByRole("button", { name: /^Reject/ }).click();
+  await page
+    .getByRole("form", { name: "Reject the suggestion" })
+    .getByLabel("Reason")
+    .fill("Duplicate");
+  await page
+    .getByRole("form", { name: "Reject the suggestion" })
+    .getByRole("button", { name: "Reject" })
+    .click();
+  await expect(page.getByText("Nothing waiting")).toBeVisible();
+  await page.getByRole("button", { name: "Decided" }).click();
+  await expect(page.getByText(/Duplicate/)).toBeVisible();
+  const list = await (
+    await fetch(companies, { headers: { authorization: `Bearer ${agentKey}` } })
+  ).json();
+  assert.ok(list.items.some((company) => company.name === "Wanted Company"));
+  assert.ok(!list.items.some((company) => company.name === "Unwanted Co"));
+
   // A member never sees the section.
   await harness.addMember("lee@example.test", "Lee Member", "member");
   const member = await harness.newPage();
@@ -210,10 +280,17 @@ try {
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   assert.ok(overflow <= 1, `audit page overflows by ${overflow}px`);
+  await asAgent({ name: "Phone Co" });
+  await phone.goto(`${harness.origin}/#suggestions`);
+  await expect(phone.getByRole("button", { name: /^Approve/ })).toBeVisible();
+  overflow = await phone.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  assert.ok(overflow <= 1, `suggestions page overflows by ${overflow}px`);
 
   assert.deepEqual(errors, []);
   console.log(
-    "Developer settings browser workflow passed: key shown once and working, read-only and custom access, revoke, webhook address checks, signing secret once, test event and log, members blocked, phone width.",
+    "Developer settings browser workflow passed: key shown once and working, read-only and custom access, revoke, webhook address checks, signing secret once, test event and log, approval-mode key with edit, approve and reject in Suggestions, members blocked, phone width.",
   );
 } finally {
   await harness.close();
