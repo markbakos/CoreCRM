@@ -82,8 +82,8 @@
     "@electric-sql/pglite": "^0.6.3",
     "@fastify/static": "^11.0.0",
     "better-auth": "1.7.30",
-    "fastify": "^5.12.8",
-    "lucide-react": "^1.88.0",
+    "fastify": "^5.12.9",
+    "lucide-react": "^1.90.0",
     "nodemailer": "^10.6.6",
     "pg": "^8.23.1",
     "react": "^19.3.1",
@@ -93,8 +93,8 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -102,7 +102,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
 }
