@@ -628,6 +628,7 @@ const filterNode: z.ZodType = z.lazy(() =>
 declareRoutes(
   {
     id: "workspace.whoami",
+    tool: "whoami",
     method: "GET",
     path: `${W}/whoami`,
     scope: "workspace:read",
@@ -639,6 +640,7 @@ declareRoutes(
   },
   {
     id: "workspace.home",
+    tool: "my_day",
     method: "GET",
     path: `${W}/home`,
     scope: "tasks:read",
@@ -650,6 +652,7 @@ declareRoutes(
   },
   {
     id: "workspace.calendar",
+    tool: "calendar",
     method: "GET",
     path: `${W}/calendar`,
     scope: "tasks:read",
@@ -665,6 +668,7 @@ declareRoutes(
   },
   {
     id: "workspace.search",
+    tool: "search",
     method: "GET",
     path: `${W}/search`,
     scope: "companies:read",
@@ -677,6 +681,7 @@ declareRoutes(
   },
   {
     id: "records.fields",
+    tool: "list_filter_fields",
     method: "GET",
     path: `${W}/query/:entity/fields`,
     scope: "companies:read",
@@ -689,6 +694,7 @@ declareRoutes(
   },
   {
     id: "records.query",
+    tool: "query_records",
     method: "POST",
     path: `${W}/query/:entity`,
     scope: "companies:read",

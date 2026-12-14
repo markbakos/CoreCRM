@@ -117,6 +117,28 @@ async function mergedBody(
   };
 }
 
+/** Finds a key and checks it is still usable: it exists, is not revoked or expired, and its maker still belongs to the workspace. */
+export async function loadKey(pool: Pool, key: string) {
+  if (!looksLikeKey(key)) throw refused("This API key is not valid.");
+  const found = await pool.query<KeyRow>(
+    `select k.id, k.workspace_id, k.scopes, k.role_ceiling, k.created_by, k.rate_limit_per_min,
+            k.revoked_at is not null as revoked,
+            (k.expires_at is not null and k.expires_at <= statement_timestamp()) as expired,
+            (select m.role from public.workspace_members m where m.workspace_id = k.workspace_id and m.user_id = k.created_by) as role
+     from public.api_keys k where k.key_hash = $1`,
+    [hashKey(key)],
+  );
+  const row = found.rows[0];
+  if (!row) throw refused("This API key is not valid.");
+  if (row.revoked) throw refused("This API key was revoked.");
+  if (row.expired) throw refused("This API key has expired.");
+  if (!row.role)
+    throw refused(
+      "The person who made this key no longer has access to this workspace.",
+    );
+  return { ...row, role: row.role };
+}
+
 /**
  * Runs `work` as the person who made an API key, limited by the key's scopes and role ceiling.
  * Every check is made again on every request, so revoking a key or removing its maker takes effect at once.
@@ -143,28 +165,12 @@ export async function runWithKey<T>(
       404,
       "NOT_FOUND",
     );
-  if (!looksLikeKey(key)) throw refused("This API key is not valid.");
   if (!z.uuid().safeParse(workspaceId).success)
     throw refused("Workspace not found.", 404, "NOT_FOUND");
 
-  const found = await pool.query<KeyRow>(
-    `select k.id, k.workspace_id, k.scopes, k.role_ceiling, k.created_by, k.rate_limit_per_min,
-            k.revoked_at is not null as revoked,
-            (k.expires_at is not null and k.expires_at <= statement_timestamp()) as expired,
-            (select m.role from public.workspace_members m where m.workspace_id = k.workspace_id and m.user_id = k.created_by) as role
-     from public.api_keys k where k.key_hash = $1`,
-    [hashKey(key)],
-  );
-  const row = found.rows[0];
-  if (!row) throw refused("This API key is not valid.");
-  if (row.revoked) throw refused("This API key was revoked.");
-  if (row.expired) throw refused("This API key has expired.");
+  const row = await loadKey(pool, key);
   if (row.workspace_id !== workspaceId)
     throw refused("Workspace not found.", 404, "NOT_FOUND");
-  if (!row.role)
-    throw refused(
-      "The person who made this key no longer has access to this workspace.",
-    );
   for (const needed of scopesNeeded(
     route,
     request.params as Record<string, string>,

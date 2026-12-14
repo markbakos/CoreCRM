@@ -10,7 +10,7 @@ import { findPublicRoute, type PublicRoute } from "./registry.js";
 const selected = new WeakMap<object, string[]>();
 
 /** The fields of one record in a response: the response itself, or the items of a list. */
-function recordShape(schema: z.ZodType): string[] | undefined {
+export function recordShape(schema: z.ZodType): string[] | undefined {
   if (!(schema instanceof z.ZodObject)) return undefined;
   const shape = schema.shape as Record<string, z.ZodType>;
   const items = shape.items;

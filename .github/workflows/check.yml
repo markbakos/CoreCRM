@@ -79,6 +79,7 @@ jobs:
           npm run test:db:api-v1
           npm run test:db:webhooks
           npm run test:db:audit
+          npm run test:db:mcp
       - name: Browser workflow tests
         run: |
           npm run test:signed-in

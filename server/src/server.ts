@@ -5,6 +5,7 @@ import { registerApiKeyRoutes } from "./api/keys.js";
 import { registerWebhookRoutes } from "./webhooks.js";
 import { registerAuditRoutes } from "./audit.js";
 import { registerWhoamiRoute } from "./api/whoami.js";
+import { registerMcpRoutes } from "./mcp/routes.js";
 import { buildOpenApi, renderDocs } from "./api/openapi.js";
 import { findPublicRoute } from "./api/registry.js";
 import fastifyStatic from "@fastify/static";
@@ -138,6 +139,7 @@ export async function buildServer({
     registerWebhookRoutes(app, access);
     registerAuditRoutes(app, access);
     registerWhoamiRoute(app, access);
+    registerMcpRoutes(app, identity.pool, "1.4");
     registerWorkspaceRoutes(app, access);
     registerPipelineRoutes(app, access);
     registerCustomFieldRoutes(app, access);
