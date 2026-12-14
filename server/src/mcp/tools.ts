@@ -133,7 +133,7 @@ const text = (value: string, isError = false): ToolResult => ({
   ...(isError ? { isError: true } : {}),
 });
 
-function requestFor(
+export function requestFor(
   route: PublicRoute,
   workspaceId: string,
   args: Record<string, unknown>,
