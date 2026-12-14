@@ -282,6 +282,19 @@ try {
     "search needs every kind of record it returns",
   );
 
+  // The description and the reference page are public and hold no data.
+  const spec = await app.inject({ method: "GET", url: "/api/v1/openapi.json" });
+  assert.equal(spec.statusCode, 200);
+  assert.equal(spec.json().openapi, "3.1.0");
+  assert.ok(
+    spec.json().paths["/workspaces/{workspaceId}/deals/{dealId}/move"].post,
+  );
+  const page = await app.inject({ method: "GET", url: "/api/v1/docs" });
+  assert.equal(page.statusCode, 200);
+  assert.match(page.headers["content-type"], /text\/html/);
+  assert.match(page.body, /deals\.move/);
+  assert.ok(!page.body.includes(key), "the page never contains a key");
+
   // Retries: the same Idempotency-Key gives the same answer once; a different request under it is refused.
   const first = await call(
     "POST",

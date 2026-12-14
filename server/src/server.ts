@@ -3,6 +3,7 @@ import { isV1Request, rewriteV1 } from "./api/bearer.js";
 import { registerV1 } from "./api/v1.js";
 import { registerApiKeyRoutes } from "./api/keys.js";
 import { registerWhoamiRoute } from "./api/whoami.js";
+import { buildOpenApi, renderDocs } from "./api/openapi.js";
 import { findPublicRoute } from "./api/registry.js";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
@@ -98,8 +99,24 @@ export async function buildServer({
   });
   registerV1(app);
   // /api/v1 is the public API: only declared routes, only with an API key.
+  // The description of the API is public: it holds no data.
+  app.get("/api/openapi.json", async (_request, reply) =>
+    reply.header("cache-control", "public, max-age=300").send(buildOpenApi()),
+  );
+  app.get("/api/docs", async (request, reply) =>
+    reply
+      .header("content-type", "text/html; charset=utf-8")
+      .header("cache-control", "public, max-age=300")
+      .send(renderDocs(identity?.origin ?? `http://${request.hostname}`)),
+  );
   app.addHook("preHandler", async (request, reply) => {
     if (!isV1Request(request)) return;
+    if (
+      ["/api/openapi.json", "/api/docs"].includes(
+        request.routeOptions.url ?? "",
+      )
+    )
+      return;
     if (!findPublicRoute(request.method, request.routeOptions.url ?? ""))
       return reply.code(404).send({
         error: "NOT_FOUND",
