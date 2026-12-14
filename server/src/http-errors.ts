@@ -5,6 +5,7 @@ export class ApiError extends Error {
     public readonly statusCode: number,
     public readonly code: string,
     message: string,
+    public readonly headers?: Record<string, string>,
   ) {
     super(message);
   }
@@ -14,11 +15,13 @@ export class ApiError extends Error {
 export function describeError(error: unknown): {
   status: number;
   body: Record<string, unknown>;
+  headers?: Record<string, string>;
 } {
   if (error instanceof ApiError)
     return {
       status: error.statusCode,
       body: { error: error.code, message: error.message },
+      ...(error.headers ? { headers: error.headers } : {}),
     };
   if (error instanceof ZodError)
     return {

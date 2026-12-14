@@ -24,8 +24,9 @@ export async function recordActivity(
   payload: Record<string, unknown> = {},
 ) {
   await client.query(
-    `insert into public.activities (workspace_id, actor_id, subject_type, subject_id, kind, payload)
-     values ($1, $2, $3, $4, $5, $6)`,
+    // A request made with an API key says which one (set by the key's access check; empty otherwise).
+    `insert into public.activities (workspace_id, actor_id, subject_type, subject_id, kind, payload, api_key_id)
+     values ($1, $2, $3, $4, $5, $6, nullif(current_setting('corecrm.api_key_id', true), '')::uuid)`,
     [
       workspaceId,
       actorId,

@@ -18,9 +18,11 @@ export function registerAuthRoutes(
     reply.header("cache-control", "no-store");
     reply.header("referrer-policy", "no-referrer");
     reply.header("x-content-type-options", "nosniff");
-    // Cookie-authenticated writes must originate from this installation.
+    // Cookie-authenticated writes must originate from this installation. An API key is sent on purpose in a
+    // header no web page can add to another site's request, so it needs no origin.
     if (
       !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+      !/^Bearer\s/i.test(request.headers.authorization ?? "") &&
       request.headers.origin !== origin
     ) {
       return reply.code(403).send({

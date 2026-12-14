@@ -1,4 +1,7 @@
 import "./api/routes.js";
+import { isV1Request, rewriteV1 } from "./api/bearer.js";
+import { registerApiKeyRoutes } from "./api/keys.js";
+import { findPublicRoute } from "./api/registry.js";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
@@ -83,7 +86,7 @@ export async function buildServer({
     }
   }
 
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, rewriteUrl: rewriteV1 });
   // The application is never meant to be shown inside another site.
   app.addHook("onRequest", async (_request, reply) => {
     reply.header("x-frame-options", "DENY");
@@ -91,10 +94,25 @@ export async function buildServer({
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "no-referrer");
   });
+  // /api/v1 is the public API: only declared routes, only with an API key.
+  app.addHook("preHandler", async (request, reply) => {
+    if (!isV1Request(request)) return;
+    if (!findPublicRoute(request.method, request.routeOptions.url ?? ""))
+      return reply.code(404).send({
+        error: "NOT_FOUND",
+        message: "This route is not part of the public API.",
+      });
+    if (!/^Bearer\s/i.test(request.headers.authorization ?? ""))
+      return reply.code(401).send({
+        error: "UNAUTHENTICATED",
+        message: "Send your API key as: Authorization: Bearer <key>.",
+      });
+  });
   if (identity) {
     registerAuthRoutes(app, identity.auth, identity.pool, identity.origin);
     const access = createWorkspaceAccess(identity.auth, identity.pool);
     registerRelationshipRoutes(app, access);
+    registerApiKeyRoutes(app, access);
     registerWorkspaceRoutes(app, access);
     registerPipelineRoutes(app, access);
     registerCustomFieldRoutes(app, access);
@@ -180,7 +198,8 @@ export async function buildServer({
       .send({ statusCode: 404, error: "Not Found", message: "Not Found" });
   });
   app.setErrorHandler((error, _request, reply) => {
-    const { status, body } = describeError(error);
+    const { status, body, headers } = describeError(error);
+    if (headers) reply.headers(headers);
     return reply.code(status).send(body);
   });
 
