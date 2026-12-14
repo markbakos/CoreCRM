@@ -176,6 +176,62 @@ export function requestFor(
   };
 }
 
+/** Runs one public route as the key's own request and turns the answer into what a tool returns. */
+export async function callRoute(
+  app: FastifyInstance,
+  key: string,
+  workspaceId: string,
+  route: PublicRoute,
+  args: Record<string, unknown>,
+): Promise<ToolResult & { status: number }> {
+  let request;
+  try {
+    request = requestFor(route, workspaceId, args);
+  } catch (error) {
+    return {
+      ...text(error instanceof Error ? error.message : "Bad arguments.", true),
+      status: 400,
+    };
+  }
+  const response = await app.inject({
+    method: route.method,
+    url: request.url,
+    headers: {
+      authorization: `Bearer ${key}`,
+      ...(request.idempotencyKey
+        ? { "idempotency-key": request.idempotencyKey }
+        : {}),
+    },
+    ...(request.payload !== undefined
+      ? { payload: request.payload as object }
+      : {}),
+  });
+  const status = response.statusCode;
+  if (status >= 400) {
+    let detail = "The request was refused.";
+    try {
+      const body = response.json() as { error?: string; message?: string };
+      detail = `${body.error ?? status}: ${body.message ?? detail}`;
+    } catch {
+      // keep the plain wording
+    }
+    return {
+      ...text(`CoreCRM refused this (${status}). ${detail}`, true),
+      status,
+    };
+  }
+  if (status === 204 || !response.body) return { ...text("Done."), status };
+  if (Buffer.byteLength(response.body) > maxResultBytes)
+    return {
+      ...text(
+        "The answer is too large to return. Ask for fewer records (limit), fewer fields (fields) or a narrower filter.",
+        true,
+      ),
+      status: 413,
+    };
+  return { ...text(wrapData(JSON.parse(response.body))), status };
+}
+
 /** The tools this key may use, each backed by the real route. */
 export function buildTools(
   app: FastifyInstance,
@@ -192,51 +248,14 @@ export function buildTools(
       inputSchema: inputSchemaFor(route),
       annotations: annotationsFor(route),
       call: async (args): Promise<ToolResult> => {
-        let request;
-        try {
-          request = requestFor(route, workspaceId, args);
-        } catch (error) {
-          return text(
-            error instanceof Error ? error.message : "Bad arguments.",
-            true,
-          );
-        }
-        const response = await app.inject({
-          method: route.method,
-          url: request.url,
-          headers: {
-            authorization: `Bearer ${key}`,
-            ...(request.idempotencyKey
-              ? { "idempotency-key": request.idempotencyKey }
-              : {}),
-          },
-          ...(request.payload !== undefined
-            ? { payload: request.payload as object }
-            : {}),
-        });
-        if (response.statusCode >= 400) {
-          let detail = "The request was refused.";
-          try {
-            const body = response.json() as {
-              error?: string;
-              message?: string;
-            };
-            detail = `${body.error ?? response.statusCode}: ${body.message ?? detail}`;
-          } catch {
-            // keep the plain wording
-          }
-          return text(
-            `CoreCRM refused this (${response.statusCode}). ${detail}`,
-            true,
-          );
-        }
-        if (response.statusCode === 204 || !response.body) return text("Done.");
-        if (Buffer.byteLength(response.body) > maxResultBytes)
-          return text(
-            "The answer is too large to return. Ask for fewer records (limit), fewer fields (fields) or a narrower filter.",
-            true,
-          );
-        return text(wrapData(JSON.parse(response.body)));
+        const { status: _status, ...result } = await callRoute(
+          app,
+          key,
+          workspaceId,
+          route,
+          args,
+        );
+        return result;
       },
     }));
 }

@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { bearerOf, loadKey } from "../api/bearer.js";
 import { ApiError, describeError } from "../http-errors.js";
 import { handleMcpPost } from "./protocol.js";
+import { buildPrompts, buildResources } from "./context.js";
 import { buildTools } from "./tools.js";
 
 const instructions =
@@ -33,7 +34,11 @@ export function registerMcpRoutes(
             string | undefined,
         },
         { name: "corecrm", version, instructions },
-        tools,
+        {
+          tools,
+          resources: buildResources(app, token, key.workspace_id, key.scopes),
+          prompts: buildPrompts(tools.map((tool) => tool.name)),
+        },
       );
       return reply.code(out.status).send(out.body);
     } catch (error) {
