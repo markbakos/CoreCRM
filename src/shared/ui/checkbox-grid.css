@@ -1,0 +1,10 @@
+.ui-checkbox-grid th[scope="row"] {
+  font-weight: var(--weight-regular);
+  text-align: start;
+}
+.ui-checkbox-grid td,
+.ui-checkbox-grid thead th:not(:first-child) {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}

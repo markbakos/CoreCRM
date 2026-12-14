@@ -5,6 +5,7 @@ import { Button } from "../../shared/ui/Button";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useWorkspaceSetup, type DealsApi } from "../deals";
 import { FieldsSettings, TagsSettings } from "../fields";
+import { DeveloperSettings } from "../developers";
 import { HealthPanel } from "../health";
 import { MailSettings } from "../mail";
 import { TeamPanel, createServerTeamApi } from "../team";
@@ -16,7 +17,13 @@ import { Surface } from "../../shared/ui/Surface";
 import { TabNav } from "../../shared/ui/TabNav";
 
 export type SettingsSection =
-  "general" | "pipelines" | "fields" | "email" | "team" | "health";
+  | "general"
+  | "pipelines"
+  | "fields"
+  | "email"
+  | "team"
+  | "developers"
+  | "health";
 const settingsSections: readonly {
   id: SettingsSection;
   label: string;
@@ -26,6 +33,7 @@ const settingsSections: readonly {
   { id: "fields", label: "Fields and tags" },
   { id: "email", label: "Email" },
   { id: "team", label: "Team" },
+  { id: "developers", label: "Developers" },
   { id: "health", label: "Health" },
 ];
 
@@ -68,10 +76,11 @@ export function SettingsPage({
                 isLocalMode &&
                 (item.id === "team" ||
                   item.id === "email" ||
+                  item.id === "developers" ||
                   item.id === "health")
               ) &&
               !(
-                item.id === "health" &&
+                (item.id === "health" || item.id === "developers") &&
                 setup.status === "ready" &&
                 setup.value.settings.role === "member"
               ),
@@ -137,6 +146,10 @@ export function SettingsPage({
           {section === "health" && setup.value.settings.role !== "member" && (
             <HealthPanel workspaceId={workspaceId} />
           )}
+          {section === "developers" &&
+            setup.value.settings.role !== "member" && (
+              <DeveloperSettings workspaceId={workspaceId} canEdit />
+            )}
           {section === "team" && (
             <TeamPanel
               api={teamApi}

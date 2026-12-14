@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { CheckboxGrid } from "./CheckboxGrid";
 import { Chip } from "./Chip";
+import { CodeBlock } from "./CodeBlock";
+import { CopyField } from "./CopyField";
 import { CommandPalette } from "./CommandPalette";
 import { EditorTabs } from "./EditorTabs";
 import { TabPanel, Tabs } from "./Tabs";
@@ -110,5 +113,43 @@ describe("task and timeline primitives", () => {
     expect(markup).toContain('role="listbox"');
     expect(markup).toContain("New task");
     expect(markup).toContain("Nothing found");
+  });
+});
+
+describe("developer primitives", () => {
+  it("shows a read-only value that can be copied", () => {
+    const markup = renderToStaticMarkup(
+      <CopyField label="API key" value="crm_live_abc" />,
+    );
+    expect(markup).toContain("readOnly");
+    expect(markup).toContain('value="crm_live_abc"');
+    expect(markup).toContain(">Copy<");
+  });
+
+  it("names a code block and keeps its scroll area reachable by keyboard", () => {
+    const markup = renderToStaticMarkup(
+      <CodeBlock title="Claude Code" code="claude mcp add" />,
+    );
+    expect(markup).toContain('aria-label="Copy Claude Code"');
+    expect(markup).toContain('role="region"');
+    expect(markup).toContain('tabindex="0"');
+  });
+
+  it("labels every cell of a checkbox grid with its row and column", () => {
+    const markup = renderToStaticMarkup(
+      <CheckboxGrid
+        caption="Access"
+        rows={[{ id: "deals", label: "Deals" }]}
+        columns={[
+          { id: "read", label: "Read" },
+          { id: "write", label: "Write" },
+        ]}
+        selected={new Set(["deals:read"])}
+        onChange={() => undefined}
+      />,
+    );
+    expect(markup).toContain('aria-label="Deals, Read"');
+    expect(markup).toContain('aria-label="Deals, Write"');
+    expect(markup.match(/checked=""/g)).toHaveLength(1);
   });
 });

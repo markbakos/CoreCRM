@@ -108,7 +108,28 @@ export const cleanOldDeliveries = (pool: Pool) =>
     [keepDeliveryDays],
   );
 
-const eventName = z.string().regex(/^(\*|[a-z][a-z0-9_.]{0,39})$/);
+/** What a webhook can subscribe to: the kinds of change the timeline records. */
+export const webhookEvents = [
+  { id: "created", label: "A company, contact or deal was created" },
+  { id: "field_changed", label: "A field changed" },
+  { id: "amount_changed", label: "A deal's amount changed" },
+  { id: "stage_changed", label: "A deal moved to another stage" },
+  { id: "owner_changed", label: "The owner changed" },
+  { id: "note_added", label: "A note was added" },
+  { id: "note_edited", label: "A note was edited" },
+  { id: "task_created", label: "A task was created" },
+  { id: "task_completed", label: "A task was completed" },
+  { id: "task_reopened", label: "A task was reopened" },
+  { id: "archived", label: "A record was archived" },
+  { id: "restored", label: "A record was restored" },
+  { id: "merged", label: "Records were merged" },
+  { id: "merged_into", label: "A record was merged into another" },
+  { id: "merge_undone", label: "A merge was undone" },
+] as const;
+const eventName = z.enum([
+  "*",
+  ...(webhookEvents.map((event) => event.id) as [string, ...string[]]),
+]);
 const urlField = z.string().trim().min(1).max(2000);
 const createSchema = z.strictObject({
   name: z.string().trim().min(1).max(80),
@@ -148,6 +169,13 @@ export function registerWebhookRoutes(
       request.params.workspaceId,
       work as never,
     ) as Promise<T>;
+
+  app.get<P>(`${base}/events`, async (request) =>
+    admin(request, async (_client, member) => {
+      requireAdmin(member);
+      return { items: webhookEvents };
+    }),
+  );
 
   app.get<P>(base, async (request) =>
     admin(request, async (client, member) => {

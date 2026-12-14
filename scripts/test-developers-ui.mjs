@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import { expect } from "@playwright/test";
+import { startHarness } from "./browser-harness.mjs";
+
+// Connecting other programs from Settings: making a key that is shown once and works, revoking it, and webhooks with their log.
+const harness = await startHarness({
+  port: Number(process.env.CORECRM_DEVELOPERS_PORT ?? 43189),
+});
+try {
+  const { errors } = harness;
+  const page = await harness.newPage();
+  page.on("dialog", (dialog) => void dialog.accept());
+  await harness.signIn(page, "owner@example.test");
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("link", { name: "Developers", exact: true })
+    .click();
+
+  // Making a key: shown once, with a command that works.
+  await expect(page.getByText("No keys yet")).toBeVisible();
+  const keyForm = page.getByRole("form", { name: "Make an API key" });
+  await keyForm.getByLabel("Name").fill("Nightly report");
+  await keyForm.getByRole("button", { name: "Make key" }).click();
+  const key = await page.getByRole("textbox", { name: "API key" }).inputValue();
+  assert.match(key, /^crm_live_[0-9A-Za-z]{43}$/);
+  await expect(page.getByText("it is shown only once")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Try it from a terminal" }),
+  ).toContainText("curl -H");
+  const whoami = await fetch(
+    `${harness.origin}/api/v1/workspaces/${harness.workspaceId}/whoami`,
+    { headers: { authorization: `Bearer ${key}` } },
+  );
+  assert.equal(whoami.status, 200);
+  assert.equal((await whoami.json()).key.name, "Nightly report");
+  // Read only: writing is refused.
+  const write = await fetch(
+    `${harness.origin}/api/v1/workspaces/${harness.workspaceId}/companies`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${key}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ name: "X" }),
+    },
+  );
+  assert.equal(write.status, 403);
+
+  await page.getByRole("button", { name: "I have copied it" }).click();
+  await expect(page.getByRole("textbox", { name: "API key" })).toHaveCount(0);
+  const keys = page.getByRole("table", { name: "API keys" });
+  await expect(
+    keys.getByRole("row", { name: /Nightly report.*Read only.*Active/ }),
+  ).toBeVisible();
+  await expect(page.getByText(key)).toHaveCount(0);
+
+  // Choosing by kind of data.
+  await keyForm
+    .getByLabel("Access")
+    .selectOption({ label: "Choose by kind of data…" });
+  await keyForm.getByLabel("Name").fill("Deal sync");
+  await keyForm.getByRole("button", { name: "Make key" }).click();
+  await expect(
+    page.getByText("Choose at least one thing the key may do."),
+  ).toBeVisible();
+  await page.getByRole("checkbox", { name: "Deals, Read" }).check();
+  await page.getByRole("checkbox", { name: "Deals, Write" }).check();
+  await keyForm.getByRole("button", { name: "Make key" }).click();
+  const second = await page
+    .getByRole("textbox", { name: "API key" })
+    .inputValue();
+  await page.getByRole("button", { name: "I have copied it" }).click();
+  const asDealSync = (path, init) =>
+    fetch(
+      `${harness.origin}/api/v1/workspaces/${harness.workspaceId}/${path}`,
+      {
+        ...init,
+        headers: {
+          authorization: `Bearer ${second}`,
+          "content-type": "application/json",
+        },
+      },
+    );
+  assert.equal((await asDealSync("contacts")).status, 403);
+  assert.equal((await asDealSync("pipelines")).status, 200);
+
+  // Revoking stops it at once.
+  await keys
+    .getByRole("row", { name: /Nightly report/ })
+    .getByRole("button", { name: /Revoke/ })
+    .click();
+  await expect(
+    keys.getByRole("row", { name: /Nightly report.*Revoked/ }),
+  ).toBeVisible();
+  assert.equal(
+    (
+      await fetch(
+        `${harness.origin}/api/v1/workspaces/${harness.workspaceId}/whoami`,
+        { headers: { authorization: `Bearer ${key}` } },
+      )
+    ).status,
+    401,
+  );
+
+  // Webhooks: private addresses are refused in plain words; a good one shows its secret once.
+  const hookForm = page.getByRole("form", { name: "Add a webhook" });
+  await hookForm.getByLabel("Name").fill("Local");
+  await hookForm.getByLabel("Address").fill("https://127.0.0.1/hook");
+  await hookForm.getByRole("button", { name: "Add webhook" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "private network" }),
+  ).toBeVisible();
+  await hookForm.getByLabel("Name").fill("Slack alerts");
+  await hookForm.getByLabel("Address").fill("https://hooks.example.com/crm");
+  await hookForm.getByLabel("Send every kind of change").uncheck();
+  await hookForm.getByRole("button", { name: "Add webhook" }).click();
+  await expect(
+    page.getByText("Choose at least one kind of change"),
+  ).toBeVisible();
+  await hookForm
+    .getByRole("checkbox", { name: "A deal moved to another stage" })
+    .check();
+  await hookForm.getByRole("button", { name: "Add webhook" }).click();
+  const secret = await page
+    .getByRole("textbox", { name: "Signing secret" })
+    .inputValue();
+  assert.match(secret, /^whsec_/);
+  await page.getByRole("button", { name: "I have copied it" }).last().click();
+  const hooks = page.getByRole("table", { name: "Webhooks" });
+  await expect(
+    hooks.getByRole("row", { name: /Slack alerts.*1 kinds of change.*On/ }),
+  ).toBeVisible();
+
+  // Test event and log.
+  await hooks.getByRole("button", { name: /Send test/ }).click();
+  const log = page.getByRole("table", { name: "Deliveries to Slack alerts" });
+  await expect(
+    log.getByRole("row", { name: /webhook.test.*pending/ }),
+  ).toBeVisible();
+  await hooks.getByRole("button", { name: /Switch off/ }).click();
+  await expect(
+    hooks.getByRole("row", { name: /Slack alerts.*Off/ }),
+  ).toBeVisible();
+  await hooks.getByRole("button", { name: /Delete/ }).click();
+  await expect(page.getByText("No webhooks yet")).toBeVisible();
+
+  // A member never sees the section.
+  await harness.addMember("lee@example.test", "Lee Member", "member");
+  const member = await harness.newPage();
+  await harness.signIn(member, "lee@example.test");
+  await member.getByRole("button", { name: "Account menu" }).click();
+  await member.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(
+    member
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("link", { name: "Developers" }),
+  ).toHaveCount(0);
+
+  // Narrow screens: no sideways scrolling of the page.
+  const phone = await harness.newPage({ width: 390, height: 800 });
+  await harness.signIn(phone, "owner@example.test");
+  await phone.goto(`${harness.origin}/#settings?section=developers`);
+  await expect(phone.getByRole("heading", { name: "API keys" })).toBeVisible();
+  const overflow = await phone.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  assert.ok(overflow <= 1, `page overflows by ${overflow}px`);
+
+  assert.deepEqual(errors, []);
+  console.log(
+    "Developer settings browser workflow passed: key shown once and working, read-only and custom access, revoke, webhook address checks, signing secret once, test event and log, members blocked, phone width.",
+  );
+} finally {
+  await harness.close();
+}
