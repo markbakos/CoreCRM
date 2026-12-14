@@ -1,0 +1,63 @@
+.ui-calendar-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.ui-calendar-grid th {
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--muted);
+  text-align: left;
+}
+.ui-calendar-grid td {
+  padding: 0;
+  border: 1px solid var(--line);
+  vertical-align: top;
+}
+.ui-calendar-grid td.is-outside button {
+  color: var(--text-faint);
+  background: var(--surface-subtle);
+}
+.ui-calendar-grid td button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: calc(var(--control-lg) * 2);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: left;
+  touch-action: manipulation;
+  overflow: hidden;
+}
+.ui-calendar-grid td button:hover {
+  background: var(--surface-hover);
+}
+.ui-calendar-grid td[aria-selected="true"] button {
+  background: var(--surface-active);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ui-calendar-grid td button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: calc(var(--space-1) * -1);
+}
+.ui-calendar-grid td button[aria-current="date"] .ui-calendar-day {
+  font-weight: var(--weight-semibold);
+  color: var(--text-heading);
+  text-decoration: underline;
+}
+.ui-calendar-day {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 650px) {
+  .ui-calendar-grid td button {
+    min-height: var(--control-lg);
+    padding: var(--space-1);
+  }
+}

@@ -122,6 +122,7 @@ Everything is imported from `src/shared/ui`. Each component forwards native prop
 | History of events                                      | `Timeline.Root`, `Item`, `Header`, `Time`, `Body`                                                                                                                           |
 | A message that can be undone                           | `ToastProvider` and `useToast`                                                                                                                                              |
 | Search and jump to anything                            | `CommandPalette`                                                                                                                                                            |
+| A month of days to pick from                           | `CalendarGrid` (keyboard grid; the caller owns the chosen day and what is listed beside it)                                                                                 |
 | Text only for screen readers                           | `VisuallyHidden`                                                                                                                                                            |
 
 Choose by purpose, not by looks: an inline message about a failed save is a `Notice`, not a styled paragraph. A group of options that need a sentence each is a `RadioCardGroup`, not a styled `fieldset`.

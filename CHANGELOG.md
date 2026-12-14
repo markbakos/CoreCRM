@@ -15,6 +15,7 @@ Stay in the loop (in progress).
 - **Push notifications and installable app:** phones and browsers can subscribe to push (needs the site to be served over HTTPS), reminders and mentions are pushed by default and every kind is switchable. CoreCRM can be installed to a home screen. Keys are made automatically and kept encrypted.
 - **Notifications page:** a Notifications link in the sidebar with an unread count that updates live, an inbox that opens the record a notice is about, mark one or all as read, and settings for what reaches you in the app, by email and by push, plus quiet hours, a morning summary and your own time zone.
 - **Health page:** owners and admins see in Settings whether background work is running, failed jobs and why, recent email results and the nightly data check.
+- **Calendar page:** a month grid of your tasks and deals' expected close dates (or everyone's), moved around with the arrow keys, Page Up and Page Down. Pick a day to see its tasks, mark them done or move them to another date, and create a private link to see them in your own calendar app.
 
 ## 1.2.0
 
