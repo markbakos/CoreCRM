@@ -13,6 +13,7 @@ import { EmptyState, ErrorState } from "../../shared/ui/EmptyState";
 import { Hint, Notice, StatusMessage } from "../../shared/ui/Notice";
 import { Actions, Section, Stack } from "../../shared/ui/Stack";
 import { VisuallyHidden } from "../../shared/ui/VisuallyHidden";
+import { assistantSetups } from "./mcp";
 import {
   createApiKey,
   listApiKeys,
@@ -334,6 +335,10 @@ function NewKeyResult({
       <CodeBlock
         title="Try it from a terminal"
         code={`export CRM_KEY='${created.key}'\ncurl -H "Authorization: Bearer $CRM_KEY" ${url}`}
+      />
+      <CodeBlock
+        title="Claude Code"
+        code={assistantSetups(window.location.origin, created.key)[0]!.code}
       />
       <Hint>
         Keep it in a secret store, not in code or chat. If it leaks, revoke it

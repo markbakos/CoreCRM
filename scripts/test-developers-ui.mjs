@@ -253,6 +253,29 @@ try {
   assert.ok(list.items.some((company) => company.name === "Wanted Company"));
   assert.ok(!list.items.some((company) => company.name === "Unwanted Co"));
 
+  // Connecting an assistant: settings to copy, and a check that a key is accepted.
+  await page.goto(`${harness.origin}/#settings?section=developers`);
+  await expect(
+    page.getByRole("heading", { name: "Connect an assistant" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Server address" }),
+  ).toHaveValue(`${harness.origin}/mcp`);
+  await expect(page.getByRole("region", { name: "Claude Code" })).toContainText(
+    "claude mcp add --transport http corecrm",
+  );
+  const check = page.getByRole("form", {
+    name: "Check a key with the assistant connector",
+  });
+  await check.getByLabel("Key to check").fill("crm_live_" + "x".repeat(43));
+  await check.getByRole("button", { name: "Check connection" }).click();
+  await expect(check.getByText(/did not accept this key/)).toBeVisible();
+  await check.getByLabel("Key to check").fill(agentKey);
+  await check.getByRole("button", { name: "Check connection" }).click();
+  await expect(
+    check.getByText(/Connected\. This key is offered \d+ tools/),
+  ).toBeVisible();
+
   // A member never sees the section.
   await harness.addMember("lee@example.test", "Lee Member", "member");
   const member = await harness.newPage();
@@ -290,7 +313,7 @@ try {
 
   assert.deepEqual(errors, []);
   console.log(
-    "Developer settings browser workflow passed: key shown once and working, read-only and custom access, revoke, webhook address checks, signing secret once, test event and log, approval-mode key with edit, approve and reject in Suggestions, members blocked, phone width.",
+    "Developer settings browser workflow passed: key shown once and working, read-only and custom access, revoke, webhook address checks, signing secret once, test event and log, assistant setup and connection check, approval-mode key with edit, approve and reject in Suggestions, members blocked, phone width.",
   );
 } finally {
   await harness.close();

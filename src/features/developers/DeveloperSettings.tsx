@@ -1,8 +1,9 @@
 import { Notice } from "../../shared/ui/Notice";
 import { ApiKeysPanel } from "./ApiKeysPanel";
+import { AssistantPanel } from "./AssistantPanel";
 import { WebhooksPanel } from "./WebhooksPanel";
 
-/** Settings for connecting other programs: API keys and webhooks. Owners and admins only. */
+/** Settings for connecting other programs: API keys, assistants and webhooks. Owners and admins only. */
 export function DeveloperSettings({
   workspaceId,
   canEdit,
@@ -19,6 +20,7 @@ export function DeveloperSettings({
   return (
     <>
       <ApiKeysPanel workspaceId={workspaceId} />
+      <AssistantPanel />
       <WebhooksPanel workspaceId={workspaceId} />
     </>
   );
