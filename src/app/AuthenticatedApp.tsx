@@ -25,6 +25,11 @@ import { JoinInvitation } from "../features/team";
 import { useHashNavigation } from "./useHashNavigation";
 import { useInvitationToken, useResetToken } from "./useInvitationToken";
 import { useSignOut } from "./useSignOut";
+import {
+  NotificationsPage,
+  useNotificationFeed,
+} from "../features/notifications";
+import { isLocalMode } from "../shared/lib/appMode";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { parseWorkspaceRoute, type ListFilters } from "./workspaceRoute";
 import { Hint, Notice, StatusMessage } from "../shared/ui/Notice";
@@ -73,6 +78,10 @@ function SignedInWorkspace({
     handleSignOut,
   } = useSignOut(onSignedOut);
   const main = useRef<HTMLElement>(null);
+  const feed = useNotificationFeed(
+    activeWorkspaceId ?? "",
+    activeWorkspaceId !== undefined && !isLocalMode,
+  );
   if (!workspace || !dealsApi)
     return <p role="alert">Your account has no workspace access.</p>;
   const currentWorkspaceId = workspace.id;
@@ -114,6 +123,9 @@ function SignedInWorkspace({
             workspace={workspace}
             page={page}
             isSigningOut={isSigningOut}
+            unreadCount={
+              feed.state.status === "ready" ? feed.state.value.unread : 0
+            }
             onSignOut={() => void handleSignOut()}
           />
         }
@@ -158,6 +170,14 @@ function SignedInWorkspace({
               key={`${session.user.id}:${workspace.id}`}
               workspaceId={workspace.id}
             />
+          ) : page === "notifications" ? (
+            !isLocalMode && (
+              <NotificationsPage
+                key={`${session.user.id}:${workspace.id}`}
+                workspaceId={workspace.id}
+                feed={feed}
+              />
+            )
           ) : page === "data" ? (
             <DataPage
               key={`${session.user.id}:${workspace.id}`}

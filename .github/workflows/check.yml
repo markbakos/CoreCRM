@@ -83,6 +83,7 @@ jobs:
           npm run test:tasks
           npm run test:lists
           npm run test:mail
+          npm run test:notifications
           npm run test:merge-ui
           npm run test:transfer-ui
           npm run test:local

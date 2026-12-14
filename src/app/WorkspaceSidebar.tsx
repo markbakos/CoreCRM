@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   ArrowUpDown,
+  Bell,
   CalendarCheck,
   Building2,
   Columns3,
@@ -12,7 +13,9 @@ import {
 } from "lucide-react";
 import type { Session } from "../features/auth";
 import { Avatar } from "../shared/ui/Avatar";
+import { Chip } from "../shared/ui/Chip";
 import { ActionMenu } from "../shared/ui/ActionMenu";
+import { VisuallyHidden } from "../shared/ui/VisuallyHidden";
 import { isLocalMode } from "../shared/lib/appMode";
 import type { WorkspacePage } from "./workspaceRoute";
 
@@ -23,12 +26,14 @@ function NavLink({
   current,
   workspaceId,
   icon,
+  trailing,
   children,
 }: {
   page: WorkspacePage;
   current: WorkspacePage;
   workspaceId: string;
   icon: ReactNode;
+  trailing?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -38,6 +43,7 @@ function NavLink({
     >
       {icon}
       {children}
+      {trailing}
     </a>
   );
 }
@@ -47,6 +53,8 @@ interface WorkspaceSidebarProps {
   workspace: SessionWorkspace;
   page: WorkspacePage;
   isSigningOut: boolean;
+  /** Notifications not read yet; shown next to the link. */
+  unreadCount: number;
   onSignOut: () => void;
 }
 
@@ -55,6 +63,7 @@ export function WorkspaceSidebar({
   workspace,
   page,
   isSigningOut,
+  unreadCount,
   onSignOut,
 }: WorkspaceSidebarProps) {
   const link = { current: page, workspaceId: workspace.id };
@@ -110,6 +119,23 @@ export function WorkspaceSidebar({
         <NavLink page="duplicates" icon={<GitMerge size={18} />} {...link}>
           Duplicates
         </NavLink>
+        {!isLocalMode && (
+          <NavLink
+            page="notifications"
+            icon={<Bell size={18} />}
+            trailing={
+              unreadCount > 0 && (
+                <Chip variant="info">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                  <VisuallyHidden> unread</VisuallyHidden>
+                </Chip>
+              )
+            }
+            {...link}
+          >
+            Notifications
+          </NavLink>
+        )}
       </nav>
       <div className="sidebar-bottom">
         {isLocalMode && (
