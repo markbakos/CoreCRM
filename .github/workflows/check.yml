@@ -81,6 +81,7 @@ jobs:
           npm run test:db:audit
           npm run test:db:mcp
           npm run test:db:suggestions
+          npm run test:db:examples
       - name: Browser workflow tests
         run: |
           npm run test:signed-in
