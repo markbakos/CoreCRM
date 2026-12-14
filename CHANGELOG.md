@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased - Open platform
+## 1.4.0 - Open platform
 
 An API, webhooks and an audit log, so other programs can work with your data safely. The upgrade is automatic (database version 5); take a backup first.
 
