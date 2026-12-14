@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/markbakos/CoreCRM/security/advisories/new
+    about: Please report vulnerabilities privately, not as an issue.
+  - name: Documentation
+    url: https://github.com/markbakos/CoreCRM/tree/main/docs
+    about: Install, deploy and usage guides.
