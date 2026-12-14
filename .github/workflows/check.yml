@@ -84,6 +84,7 @@ jobs:
           npm run test:signed-in
           npm run test:pipeline
           npm run test:team
+          npm run test:developers
           npm run test:setup
           npm run test:import
           npm run test:tasks

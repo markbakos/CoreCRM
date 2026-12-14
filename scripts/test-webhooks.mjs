@@ -89,6 +89,19 @@ try {
     await refused("POST", "webhooks", { name: "bad", url }, "owner");
   process.env.WEBHOOKS_ALLOW_PRIVATE = "1";
 
+  assert.ok(
+    (await ok("GET", "webhooks/events")).items.some(
+      (e) => e.id === "stage_changed",
+    ),
+  );
+  await refused(
+    "POST",
+    "webhooks",
+    { name: "x", url: target, events: ["nonsense"] },
+    "owner",
+  );
+  await refused("GET", "webhooks/events", undefined, "member", 403);
+
   // A change queues a signed delivery.
   const company = await ok("POST", "companies", { name: "Acme" }, "owner", 201);
   const kind = (
@@ -124,7 +137,7 @@ try {
   const picky = await ok(
     "POST",
     "webhooks",
-    { name: "Picky", url: target, events: ["deal_won"] },
+    { name: "Picky", url: target, events: ["archived"] },
     "owner",
     201,
   );
