@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 - Stay in the loop
 
-Stay in the loop (in progress).
+Reminders, notifications, a calendar and optional email. The upgrade is automatic (database version 4); take a backup first.
 
 - **Background jobs:** the server now works through a queue of background jobs stored in the database. Jobs survive restarts, retry with increasing waits, and cannot run twice at once, even with several servers. Owners and admins can list, retry and cancel their workspace's jobs. Reminders, email and notifications in this release run on it. The upgrade is automatic (database version 4).
 - **Email, optional:** CoreCRM works without it. To send mail, an owner or admin fills in Settings, Email (with a one-click test), or the server operator sets `SMTP_URL` and `MAIL_FROM`. Saved passwords are encrypted, failures come back as plain advice, and mail goes through the job queue with a log and an hourly cap. Invitations are emailed as well as shown as a link, and the sign-in page offers a password reset by email. See [Email](docs/email.md).
@@ -10,8 +10,8 @@ Stay in the loop (in progress).
 - **Reminders and repeating tasks:** remind me 0 minutes, 15 minutes, an hour or a day before a task is due, snooze it, and repeat it daily, weekly on chosen days, or monthly by date or weekday, ending never, after a count or on a date. Finishing a repeating task late skips the dates that have passed.
 - **Stalled deals and daily digest:** set "stalled after N days" on a pipeline and the owner is told once when a deal with no activity and no planned task goes quiet. An opt-in morning email lists what is overdue, due today and stalled, and is skipped when empty.
 - **Mentions and watching:** mention teammates in a note and they are notified once, even if you edit the note; follow a company, contact or deal to hear when someone else adds a note, moves it or changes its owner.
-- **Calendar feed:** a calendar view of tasks and expected deal close dates (API in this step), and a private subscription link for Google, Apple or Outlook calendars. The link is shown once, replaceable and removable, and shows only your own tasks and deals.
-- **Large imports:** files of more than 10,000 rows (up to 100,000) can be uploaded in parts and imported in the background with progress and a row-numbered report. A stopped server carries on where it left off, and an import can be cancelled; what was already imported stays. (The import page uses this in a later step.)
+- **Calendar feed:** a calendar view of tasks and expected deal close dates and a private subscription link for Google, Apple or Outlook calendars. The link is shown once, replaceable and removable, and shows only your own tasks and deals.
+- **Large imports (API only):** files of more than 10,000 rows (up to 100,000) can be uploaded in parts and imported in the background with progress and a row-numbered report. A stopped server carries on where it left off, and an import can be cancelled; what was already imported stays. The Import page in the app still takes 10,000 rows at a time.
 - **Push notifications and installable app:** phones and browsers can subscribe to push (needs the site to be served over HTTPS), reminders and mentions are pushed by default and every kind is switchable. CoreCRM can be installed to a home screen. Keys are made automatically and kept encrypted.
 - **Notifications page:** a Notifications link in the sidebar with an unread count that updates live, an inbox that opens the record a notice is about, mark one or all as read, and settings for what reaches you in the app, by email and by push, plus quiet hours, a morning summary and your own time zone.
 - **Health page:** owners and admins see in Settings whether background work is running, failed jobs and why, recent email results and the nightly data check.
