@@ -182,6 +182,117 @@ try {
     ).rowCount,
   );
 
+  // Resources: reference context and single records, wrapped like tool results.
+  const resources = (await client.listResources()).resources.map((r) => r.uri);
+  for (const uri of [
+    "corecrm://workspace",
+    "corecrm://pipelines",
+    "corecrm://custom-fields",
+    "corecrm://tags",
+    "corecrm://views",
+  ])
+    assert.ok(resources.includes(uri), uri);
+  const templates = (
+    await client.listResourceTemplates()
+  ).resourceTemplates.map((t) => t.uriTemplate);
+  for (const t of [
+    "corecrm://companies/{id}",
+    "corecrm://deals/{id}",
+    "corecrm://deals/{id}/timeline",
+    "corecrm://contacts/{id}/timeline",
+    "corecrm://tasks/{id}",
+  ])
+    assert.ok(templates.includes(t), t);
+  const asData = (read) => {
+    const match = /<crm-data>\n([\s\S]*)\n<\/crm-data>/.exec(
+      read.contents[0].text,
+    );
+    assert.ok(match);
+    return JSON.parse(match[1]);
+  };
+  assert.equal(
+    asData(await client.readResource({ uri: "corecrm://workspace" })).workspace
+      .id,
+    W,
+  );
+  assert.ok(
+    asData(await client.readResource({ uri: "corecrm://pipelines" })).items[0]
+      .stages.length > 1,
+  );
+  assert.equal(
+    asData(
+      await client.readResource({ uri: `corecrm://companies/${created.id}` }),
+    ).name,
+    "Acme",
+  );
+  assert.equal(
+    asData(await client.readResource({ uri: `corecrm://deals/${deal.id}` }))
+      .title,
+    "Renewal",
+  );
+  assert.ok(
+    Array.isArray(
+      asData(
+        await client.readResource({
+          uri: `corecrm://deals/${deal.id}/timeline`,
+        }),
+      ).items,
+    ),
+  );
+  for (const uri of [
+    `corecrm://companies/${crypto.randomUUID()}`,
+    "corecrm://companies/not-an-id",
+    "corecrm://secrets",
+    `corecrm://companies/${created.id}/../../x`,
+    "http://example.com/",
+  ])
+    await assert.rejects(
+      client.readResource({ uri }),
+      /not found|Resource/i,
+      uri,
+    );
+
+  // Prompts: ready-made requests that point at the tools.
+  const prompts = (await client.listPrompts()).prompts.map((p) => p.name);
+  assert.deepEqual(prompts.sort(), [
+    "daily_briefing",
+    "deal_review",
+    "log_call_note",
+    "pipeline_health",
+  ]);
+  const review = await client.getPrompt({
+    name: "deal_review",
+    arguments: { dealId: deal.id },
+  });
+  assert.match(review.messages[0].content.text, new RegExp(deal.id));
+  assert.match(review.messages[0].content.text, /deals_get/);
+  await assert.rejects(
+    client.getPrompt({
+      name: "deal_review",
+      arguments: { dealId: "x; drop table" },
+    }),
+    /record id/,
+  );
+  await assert.rejects(
+    client.getPrompt({ name: "deal_review", arguments: {} }),
+  );
+  await assert.rejects(client.getPrompt({ name: "nope" }));
+  const logged = await client.getPrompt({
+    name: "log_call_note",
+    arguments: {
+      type: "deal",
+      recordId: deal.id,
+      summary: "Spoke to Ann, 5k, call back Friday",
+    },
+  });
+  assert.match(logged.messages[0].content.text, /<notes>\nSpoke to Ann/);
+  await assert.rejects(
+    client.getPrompt({
+      name: "log_call_note",
+      arguments: { type: "user", recordId: deal.id, summary: "x" },
+    }),
+  );
+
   // Refusals are answers the assistant can read, not crashes.
   const missing = await client.callTool({
     name: "companies_get",
@@ -304,6 +415,27 @@ try {
     (await readClient.callTool({ name: "whoami", arguments: {} })).isError,
     undefined,
   );
+  // A narrow key sees only the resources and prompts it could use.
+  assert.deepEqual(
+    (await readClient.listResources()).resources.map((r) => r.uri),
+    ["corecrm://workspace"],
+  );
+  assert.deepEqual(
+    (await readClient.listResourceTemplates()).resourceTemplates.map(
+      (t) => t.uriTemplate,
+    ),
+    ["corecrm://companies/{id}"],
+  );
+  await assert.rejects(
+    readClient.readResource({ uri: "corecrm://pipelines" }),
+    /not found/i,
+  );
+  await assert.rejects(
+    readClient.readResource({ uri: `corecrm://deals/${deal.id}` }),
+    /not found/i,
+  );
+  assert.equal(readClient.getServerCapabilities().prompts, undefined);
+
   await readClient.close();
 
   // Per-key limits apply to tool calls.
@@ -358,7 +490,7 @@ try {
   await doomedClient.close().catch(() => undefined);
 
   console.log(
-    "MCP connector passed: official client connects with a key; one annotated tool per public route; scope-filtered lists; wrapped, size-capped results; attribution, idempotency, rate limits, workspace isolation and revocation.",
+    "MCP connector passed: official client connects with a key; one annotated tool per public route; resources and prompts; scope-filtered lists; wrapped, size-capped results; attribution, idempotency, rate limits, workspace isolation and revocation.",
   );
 } finally {
   await fx.close();

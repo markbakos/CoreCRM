@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { ApiError, describeError } from "../http-errors.js";
-import { isV1Request, replayed, useInjector } from "./bearer.js";
+import { held, isV1Request, replayed, useInjector } from "./bearer.js";
 import { findPublicRoute, type PublicRoute } from "./registry.js";
 
 // What makes /api/v1 a stable contract rather than the app's own routes under another name: only declared fields
@@ -53,7 +53,12 @@ export function registerV1(app: FastifyInstance) {
   });
 
   app.addHook("preSerialization", async (request, reply, payload) => {
-    if (!isV1Request(request) || reply.statusCode >= 300) return payload;
+    if (
+      !isV1Request(request) ||
+      reply.statusCode >= 300 ||
+      held.has(request.raw)
+    )
+      return payload;
     const route = publicRouteOf(request);
     if (!route || payload === undefined || payload === null) return payload;
     // Exactly what would be sent, so dates and numbers are compared as the client will see them.

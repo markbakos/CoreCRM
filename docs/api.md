@@ -30,6 +30,12 @@ Routes include list, get, create and update for companies, contacts and deals; m
 
 Not in the API: managing keys, webhooks, people, settings, imports, merging and deleting records. Those stay in the app.
 
+## Keys that need approval
+
+When you make a key, tick **A person approves its changes first** for keys that write. Reads work as usual, but every other request (create, update, delete, move) is saved as a suggestion and answered with `202` and `{ "suggestedChange": { "id": "…", "status": "pending" }, "message": "…" }`. Nothing changes until an owner, admin or the person who made the key approves it in **Suggestions**, where they see each field now and as it would become, can correct text and number fields, or reject it with a reason.
+
+An approved change is made through the same route as the key, so it is checked again then: a key that was revoked or narrowed since cannot be used to make it, and a record that changed or went away makes the suggestion show as "could not be made". Sending the same request again while it waits is the same suggestion; a key can have 100 waiting at once. Decided suggestions are kept 90 days, and approvals and rejections are in the audit log.
+
 ## Making requests
 
 Everything is JSON. Money is in minor units (cents). Dates are `YYYY-MM-DD`; times of day are `HH:MM`; instants are ISO 8601.

@@ -34,6 +34,7 @@ import {
   NotificationsPage,
   useNotificationFeed,
 } from "../features/notifications";
+import { SuggestionsPage, useSuggestionCount } from "../features/suggestions";
 import { isLocalMode } from "../shared/lib/appMode";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { parseWorkspaceRoute, type ListFilters } from "./workspaceRoute";
@@ -91,6 +92,10 @@ function SignedInWorkspace({
     () => (activeWorkspaceId ? createServerTasksApi(activeWorkspaceId) : null),
     [activeWorkspaceId],
   );
+  const suggestions = useSuggestionCount(
+    activeWorkspaceId ?? "",
+    activeWorkspaceId !== undefined && !isLocalMode,
+  );
   useInTabReminders(tasksApi, isLocalMode);
   if (!workspace || !dealsApi)
     return <p role="alert">Your account has no workspace access.</p>;
@@ -136,6 +141,7 @@ function SignedInWorkspace({
             unreadCount={
               feed.state.status === "ready" ? feed.state.value.unread : 0
             }
+            suggestionCount={suggestions.pending}
             onSignOut={() => void handleSignOut()}
           />
         }
@@ -191,6 +197,14 @@ function SignedInWorkspace({
                 key={`${session.user.id}:${workspace.id}`}
                 workspaceId={workspace.id}
                 feed={feed}
+              />
+            )
+          ) : page === "suggestions" ? (
+            !isLocalMode && (
+              <SuggestionsPage
+                key={`${session.user.id}:${workspace.id}`}
+                workspaceId={workspace.id}
+                onDecided={suggestions.reload}
               />
             )
           ) : page === "data" ? (

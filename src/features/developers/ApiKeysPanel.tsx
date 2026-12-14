@@ -127,7 +127,7 @@ export function ApiKeysPanel({ workspaceId }: { workspaceId: string }) {
               id: "access",
               header: "Access",
               render: (key) =>
-                `${describeAccess(key.scopes)}, as ${key.roleCeiling === "admin" ? "an admin" : "a member"} at most`,
+                `${describeAccess(key.scopes)}, as ${key.roleCeiling === "admin" ? "an admin" : "a member"} at most${key.approvalMode ? "; changes need approval" : ""}`,
             },
             {
               id: "expires",
@@ -178,6 +178,7 @@ function NewKeyForm({
   const [includeReference, setIncludeReference] = useState(true);
   const [ceiling, setCeiling] = useState<"member" | "admin">("member");
   const [days, setDays] = useState<number | null>(365);
+  const [needsApproval, setNeedsApproval] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { isPending, submit } = useAsyncSubmit();
 
@@ -204,6 +205,7 @@ function NewKeyForm({
                 scopes,
                 roleCeiling: ceiling,
                 expiresInDays: days,
+                approvalMode: needsApproval,
               }),
             );
             setName("");
@@ -274,6 +276,13 @@ function NewKeyForm({
           <option value="admin">An admin</option>
         </select>
       </FormField>
+      {preset !== "read" && (
+        <CheckboxField
+          label="A person approves its changes first"
+          checked={needsApproval}
+          onChange={(event) => setNeedsApproval(event.target.checked)}
+        />
+      )}
       <FormField label="Expires after">
         <select
           value={days === null ? "never" : String(days)}

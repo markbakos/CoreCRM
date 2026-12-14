@@ -35,7 +35,9 @@ type Identity = {
   role: WorkspaceRole;
   workspaceId: string;
 };
-const internal = new Map<string, Identity>();
+/** `apply` marks a change a person approved: it goes through the route as the key, but is not judged or held again. */
+type Trusted = Identity & { apply?: boolean };
+const internal = new Map<string, Trusted>();
 let injector: FastifyInstance["inject"] | undefined;
 export const useInjector = (app: FastifyInstance) => {
   injector = app.inject.bind(app);
@@ -56,6 +58,7 @@ type KeyRow = {
   role_ceiling: "admin" | "member";
   created_by: string;
   rate_limit_per_min: number;
+  approval_mode: boolean;
   revoked: boolean;
   expired: boolean;
   role: WorkspaceRole | null;
@@ -83,7 +86,8 @@ async function mergedBody(
   const reader = publicRoutes().find((r) => r.id === route.merge!.read);
   if (!reader || !injector) throw new Error("Partial updates are not set up.");
   const token = randomUUID();
-  internal.set(token, identity);
+  // The read is the server's own, even when the change it prepares was approved by a person.
+  internal.set(token, { ...identity, apply: false });
   let read;
   try {
     read = await injector({
@@ -117,18 +121,12 @@ async function mergedBody(
   };
 }
 
-/** Finds a key and checks it is still usable: it exists, is not revoked or expired, and its maker still belongs to the workspace. */
-export async function loadKey(pool: Pool, key: string) {
-  if (!looksLikeKey(key)) throw refused("This API key is not valid.");
-  const found = await pool.query<KeyRow>(
-    `select k.id, k.workspace_id, k.scopes, k.role_ceiling, k.created_by, k.rate_limit_per_min,
+const keyColumns = `k.id, k.workspace_id, k.scopes, k.role_ceiling, k.created_by, k.rate_limit_per_min, k.approval_mode,
             k.revoked_at is not null as revoked,
             (k.expires_at is not null and k.expires_at <= statement_timestamp()) as expired,
-            (select m.role from public.workspace_members m where m.workspace_id = k.workspace_id and m.user_id = k.created_by) as role
-     from public.api_keys k where k.key_hash = $1`,
-    [hashKey(key)],
-  );
-  const row = found.rows[0];
+            (select m.role from public.workspace_members m where m.workspace_id = k.workspace_id and m.user_id = k.created_by) as role`;
+
+function usable(row: KeyRow | undefined) {
   if (!row) throw refused("This API key is not valid.");
   if (row.revoked) throw refused("This API key was revoked.");
   if (row.expired) throw refused("This API key has expired.");
@@ -137,6 +135,98 @@ export async function loadKey(pool: Pool, key: string) {
       "The person who made this key no longer has access to this workspace.",
     );
   return { ...row, role: row.role };
+}
+
+/** Finds a key and checks it is still usable: it exists, is not revoked or expired, and its maker still belongs to the workspace. */
+export async function loadKey(pool: Pool, key: string) {
+  if (!looksLikeKey(key)) throw refused("This API key is not valid.");
+  const found = await pool.query<KeyRow>(
+    `select ${keyColumns} from public.api_keys k where k.key_hash = $1`,
+    [hashKey(key)],
+  );
+  return usable(found.rows[0]);
+}
+
+const identityOf = (row: ReturnType<typeof usable>): Identity => ({
+  keyId: row.id,
+  userId: row.created_by,
+  role: weakest(row.role, row.role_ceiling),
+  workspaceId: row.workspace_id,
+});
+
+/** A change waiting for a person, as the approval routes need it. */
+export type StoredChange = {
+  api_key_id: string;
+  workspace_id: string;
+  route_id: string;
+  method: string;
+  params: Record<string, string>;
+  body: Record<string, unknown> | null;
+};
+
+const urlOf = (route: PublicRoute, params: Record<string, string>) =>
+  `/api/v1${pathFor(route, params).replace(/^\/api/, "")}`;
+
+/**
+ * Carries out an approved change through its route, as the key that asked for it. The key's access is checked again
+ * now: a key that was revoked, expired or narrowed since cannot be used to do it.
+ */
+export async function applyChange(pool: Pool, change: StoredChange) {
+  const found = await pool.query<KeyRow>(
+    `select ${keyColumns} from public.api_keys k where k.id = $1`,
+    [change.api_key_id],
+  );
+  const row = usable(found.rows[0]);
+  const route = publicRoutes().find(
+    (candidate) => candidate.id === change.route_id,
+  );
+  if (!route || !injector) throw new Error("This change cannot be applied.");
+  for (const needed of scopesNeeded(route, change.params))
+    if (!row.scopes.includes(needed))
+      throw refused(`The key no longer allows ${needed}.`, 403, "FORBIDDEN");
+  const token = randomUUID();
+  internal.set(token, { ...identityOf(row), apply: true });
+  try {
+    const response = await injector({
+      method: route.method,
+      url: urlOf(route, change.params),
+      headers: { authorization: `Bearer ${token}` },
+      ...(change.body ? { payload: change.body } : {}),
+    });
+    return { status: response.statusCode, body: response.body };
+  } finally {
+    internal.delete(token);
+  }
+}
+
+/** The current record behind an update, read as the key, for showing what a suggestion would change. */
+export async function readCurrent(pool: Pool, change: StoredChange) {
+  const route = publicRoutes().find(
+    (candidate) => candidate.id === change.route_id,
+  );
+  const reader =
+    route?.merge && publicRoutes().find((r) => r.id === route.merge!.read);
+  if (!reader || !injector) return null;
+  const found = await pool.query<KeyRow>(
+    `select ${keyColumns} from public.api_keys k where k.id = $1`,
+    [change.api_key_id],
+  );
+  const row = found.rows[0];
+  if (!row?.role) return null;
+  const token = randomUUID();
+  internal.set(token, identityOf({ ...row, role: row.role }));
+  try {
+    const response = await injector({
+      method: "GET",
+      url: urlOf(reader, change.params),
+      headers: { authorization: `Bearer ${token}` },
+    });
+    return response.statusCode === 200
+      ? (response.json() as Record<string, unknown>)
+      : null;
+  } finally {
+    internal.delete(token);
+  }
 }
 
 /**
@@ -151,11 +241,11 @@ export async function runWithKey<T>(
 ): Promise<T> {
   const key = bearerOf(request) ?? "";
   const trusted = internal.get(key);
-  if (trusted) {
-    if (trusted.workspaceId !== workspaceId)
-      throw refused("Workspace not found.", 404, "NOT_FOUND");
+  if (trusted && trusted.workspaceId !== workspaceId)
+    throw refused("Workspace not found.", 404, "NOT_FOUND");
+  // A request the server makes for itself (reading a record before an update) needs nothing more.
+  if (trusted && !trusted.apply)
     return inTransaction(pool, trusted, request, undefined, work);
-  }
   if (!isV1Request(request))
     throw refused("API keys work on /api/v1 routes, not on this address.");
   const route = findPublicRoute(request.method, request.routeOptions.url ?? "");
@@ -168,35 +258,40 @@ export async function runWithKey<T>(
   if (!z.uuid().safeParse(workspaceId).success)
     throw refused("Workspace not found.", 404, "NOT_FOUND");
 
-  const row = await loadKey(pool, key);
-  if (row.workspace_id !== workspaceId)
-    throw refused("Workspace not found.", 404, "NOT_FOUND");
-  for (const needed of scopesNeeded(
-    route,
-    request.params as Record<string, string>,
-  ))
-    if (!row.scopes.includes(needed))
-      throw refused(`This key does not allow ${needed}.`, 403, "FORBIDDEN");
+  let identity: Identity;
+  let idempotencyKey: string | undefined = key;
+  if (trusted) {
+    // An approved change: already judged when it was suggested and again when it was approved.
+    identity = trusted;
+    idempotencyKey = undefined;
+  } else {
+    const row = await loadKey(pool, key);
+    if (row.workspace_id !== workspaceId)
+      throw refused("Workspace not found.", 404, "NOT_FOUND");
+    for (const needed of scopesNeeded(
+      route,
+      request.params as Record<string, string>,
+    ))
+      if (!row.scopes.includes(needed))
+        throw refused(`This key does not allow ${needed}.`, 403, "FORBIDDEN");
 
-  try {
-    await throttle(pool, `key:${row.id}`, 60_000, row.rate_limit_per_min);
-  } catch (error) {
-    if (error instanceof ApiError && error.statusCode === 429)
-      throw new ApiError(
-        429,
-        "RATE_LIMITED",
-        `This key is limited to ${row.rate_limit_per_min} requests a minute.`,
-        { "retry-after": "60" },
-      );
-    throw error;
+    try {
+      await throttle(pool, `key:${row.id}`, 60_000, row.rate_limit_per_min);
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 429)
+        throw new ApiError(
+          429,
+          "RATE_LIMITED",
+          `This key is limited to ${row.rate_limit_per_min} requests a minute.`,
+          { "retry-after": "60" },
+        );
+      throw error;
+    }
+    identity = identityOf(row);
+    // A key that needs approval changes nothing itself: the change is kept for a person to look at.
+    if (row.approval_mode && request.method !== "GET" && !route.safe)
+      throw await holdForApproval(pool, route, request, identity);
   }
-
-  const identity: Identity = {
-    keyId: row.id,
-    userId: row.created_by,
-    role: weakest(row.role, row.role_ceiling),
-    workspaceId,
-  };
   // The caller's own request, before a partial update is completed, is what an Idempotency-Key vouches for.
   const requestHash = sha(
     `${request.method} ${request.url} ${JSON.stringify(request.body ?? null)}`,
@@ -207,11 +302,90 @@ export async function runWithKey<T>(
     pool,
     identity,
     request,
-    request.method === "GET"
+    request.method === "GET" || !idempotencyKey
       ? undefined
-      : { key, requestHash, header: request.headers["idempotency-key"] },
+      : {
+          key: idempotencyKey,
+          requestHash,
+          header: request.headers["idempotency-key"],
+        },
     work,
   );
+}
+
+const maxPendingPerKey = 100;
+
+/** A body the route would take. Fields it does not know are refused, as the routes themselves refuse them. */
+export function bodyIsAcceptable(route: PublicRoute, body: unknown) {
+  const schema = route.body;
+  if (!schema) return body === null || body === undefined;
+  if (!schema.safeParse(body).success) return false;
+  if (schema instanceof z.ZodObject && typeof body === "object" && body)
+    return Object.keys(body).every((field) => field in schema.shape);
+  return true;
+}
+/** Answers a request from an approval-mode key: the change is stored, not made. */
+export class ChangeHeld extends ApiError {
+  constructor(public readonly payload: Record<string, unknown>) {
+    super(202, "PENDING_APPROVAL", String(payload.message));
+  }
+}
+/** Requests answered by holding the change; their body is not an answer in the route's own shape. */
+export const held = new WeakSet<object>();
+
+async function holdForApproval(
+  pool: Pool,
+  route: PublicRoute,
+  request: FastifyRequest,
+  identity: Identity,
+) {
+  let body: unknown = request.body ?? null;
+  if (route.body) {
+    if (!bodyIsAcceptable(route, body))
+      return new ApiError(400, "VALIDATION", "Check the fields and try again.");
+    body = request.body;
+  }
+  const params = { ...(request.params as Record<string, string>) };
+  const hash = sha(
+    `${route.id}\0${JSON.stringify(params)}\0${JSON.stringify(body)}`,
+  );
+  const made = await pool.query<{ id: string }>(
+    `insert into public.suggested_changes (workspace_id, api_key_id, route_id, method, params, body, request_hash)
+     select $1, $2, $3, $4, $5, $6, $7
+     where (select count(*) from public.suggested_changes where api_key_id = $2 and status = 'pending') < $8
+     on conflict (api_key_id, request_hash) where status = 'pending' do nothing
+     returning id`,
+    [
+      identity.workspaceId,
+      identity.keyId,
+      route.id,
+      route.method,
+      JSON.stringify(params),
+      body === null ? null : JSON.stringify(body),
+      hash,
+      maxPendingPerKey,
+    ],
+  );
+  let id = made.rows[0]?.id;
+  if (!id) {
+    const same = await pool.query<{ id: string }>(
+      "select id from public.suggested_changes where api_key_id = $1 and request_hash = $2 and status = 'pending'",
+      [identity.keyId, hash],
+    );
+    id = same.rows[0]?.id;
+  }
+  if (!id)
+    return new ApiError(
+      409,
+      "LIMIT",
+      `This key already has ${maxPendingPerKey} changes waiting for approval. A person needs to decide on them first.`,
+    );
+  held.add(request.raw);
+  return new ChangeHeld({
+    suggestedChange: { id, status: "pending" },
+    message:
+      "This key needs a person's approval for changes. The change was saved as a suggestion and has not been made.",
+  });
 }
 
 async function inTransaction<T>(

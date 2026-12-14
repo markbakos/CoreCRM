@@ -40,7 +40,7 @@ app.post("/mcp", async (request, reply) => {
         string | undefined,
     },
     info,
-    tools,
+    { tools },
   );
   return reply.code(out.status).send(out.body);
 });

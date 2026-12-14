@@ -713,6 +713,29 @@ create index audit_events_workspace_idx on public.audit_events (workspace_id, se
 create index audit_events_kind_idx on public.audit_events (workspace_id, kind, seq desc);
 create index audit_events_occurred_idx on public.audit_events (occurred_at);
 
+-- Changes an approval-mode key asked for, waiting for a person to approve, edit or reject them. Nothing is
+-- done until someone approves; an approved change is carried out through the same route, as the key.
+create table public.suggested_changes (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    api_key_id uuid not null references public.api_keys (id),
+    route_id text not null check (char_length(route_id) <= 60),
+    method text not null check (method in ('POST', 'PATCH', 'PUT', 'DELETE')),
+    params jsonb not null default '{}' check (pg_column_size(params) <= 2048),
+    body jsonb check (pg_column_size(body) <= 65536),
+    -- the same request sent twice while waiting is one suggestion
+    request_hash bytea not null check (octet_length(request_hash) = 32),
+    status text not null default 'pending' check (status in ('pending', 'applied', 'failed', 'rejected')),
+    created_at timestamptz not null default statement_timestamp(),
+    decided_by text references public.auth_users (id),
+    decided_at timestamptz,
+    reject_reason text check (char_length(reject_reason) <= 300),
+    result_status integer,
+    error text check (char_length(error) <= 500)
+);
+create unique index suggested_changes_pending_idx on public.suggested_changes (api_key_id, request_hash) where status = 'pending';
+create index suggested_changes_workspace_idx on public.suggested_changes (workspace_id, status, created_at desc);
+
 
 -- Email: optional. A workspace can have its own SMTP settings; without them the server's SMTP_URL is used, and without that nothing is sent.
 
@@ -947,6 +970,8 @@ revoke all on table public.webhooks, public.webhook_deliveries from public;
 grant select, insert, update, delete on public.webhooks, public.webhook_deliveries to corecrm_runtime;
 revoke all on table public.audit_events from public;
 grant select, insert, delete on public.audit_events to corecrm_runtime;
+revoke all on table public.suggested_changes from public;
+grant select, insert, update, delete on public.suggested_changes to corecrm_runtime;
 revoke all on table public.idempotency_keys from public;
 grant select, insert, update, delete on public.idempotency_keys to corecrm_runtime;
 grant select, insert on public.instance_settings to corecrm_runtime;

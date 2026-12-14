@@ -20,7 +20,10 @@ export function describeError(error: unknown): {
   if (error instanceof ApiError)
     return {
       status: error.statusCode,
-      body: { error: error.code, message: error.message },
+      body:
+        "payload" in error && typeof error.payload === "object" && error.payload
+          ? (error.payload as Record<string, unknown>)
+          : { error: error.code, message: error.message },
       ...(error.headers ? { headers: error.headers } : {}),
     };
   if (error instanceof ZodError)
