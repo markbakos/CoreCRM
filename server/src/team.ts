@@ -9,6 +9,7 @@ import { ApiError } from "./http-errors.js";
 import { guarded, throttle } from "./database-guards.js";
 import { requireAdmin, type WorkspaceAccess } from "./roles.js";
 import { queueMail, type MailOptions } from "./mail.js";
+import { notify } from "./notifications.js";
 import { renderMail } from "./mail-templates.js";
 
 const inviteLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -27,6 +28,31 @@ export function registerInvitationRoutes(
   auth: Auth,
   pool: Pool,
 ) {
+  // Tells whoever sent an invitation that it was accepted. Never fails the accept itself.
+  async function tellInviter(token: string, newcomer: { name: string }) {
+    try {
+      const invitation = (
+        await pool.query<{
+          workspace_id: string;
+          invited_by: string;
+          id: string;
+        }>(
+          "select workspace_id, invited_by, id from public.workspace_invitations where token_hash = $1",
+          [hashToken(token)],
+        )
+      ).rows[0];
+      if (invitation)
+        await notify(pool, {
+          workspaceId: invitation.workspace_id,
+          userId: invitation.invited_by,
+          kind: "invitation_accepted",
+          title: `${newcomer.name} joined the workspace`,
+          dedupeKey: `invitation:${invitation.id}`,
+        });
+    } catch {
+      console.error("Could not notify the person who sent an invitation.");
+    }
+  }
   const limit = (request: FastifyRequest, scope: string) =>
     throttle(pool, `invite:${scope}:${request.ip}`, 60_000, 20);
 
@@ -72,6 +98,11 @@ export function registerInvitationRoutes(
       })
       .parse(request.body);
     const passwordHash = await hashPassword(input.password);
+    // The invitation is looked up first: accepting it consumes the link.
+    const pending = await pool.query(
+      "select 1 from public.workspace_invitations where token_hash = $1",
+      [hashToken(input.token)],
+    );
     const workspaceId = await guarded(async () => {
       const result = await pool.query<{ id: string }>(
         "select public.accept_invitation($1, $2, $3, $4) as id",
@@ -79,6 +110,7 @@ export function registerInvitationRoutes(
       );
       return result.rows[0]?.id;
     });
+    if (pending.rowCount) await tellInviter(input.token, { name: input.name });
     return reply.code(201).send({ workspaceId });
   });
 
@@ -99,6 +131,7 @@ export function registerInvitationRoutes(
       );
       return result.rows[0]?.id;
     });
+    await tellInviter(token, { name: session.user.name });
     return reply.code(201).send({ workspaceId });
   });
 }
@@ -183,7 +216,7 @@ export function registerTeamRoutes(
           );
           const link = `${origin}/#join=${token}`;
           // Email is optional: when it is off the link shown to the inviter is all there is.
-          let emailed: "queued" | "off" | "limited" = "off";
+          let emailed: Awaited<ReturnType<typeof queueMail>> = "off";
           if (mail) {
             const names = await client.query<{
               workspace: string;

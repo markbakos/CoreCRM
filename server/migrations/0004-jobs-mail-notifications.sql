@@ -98,3 +98,54 @@ revoke all on table public.password_resets from public;
 revoke execute on function public.reset_password(text, text) from public;
 grant select, insert on public.password_resets to corecrm_runtime;
 grant execute on function public.reset_password(text, text) to corecrm_runtime;
+
+-- Notifications: an in-app inbox per person, their preferences, and quiet hours and digest settings.
+
+create table public.notifications (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    user_id text not null,
+    kind text not null check (char_length(kind) between 1 and 40),
+    subject_type text check (subject_type in ('company', 'contact', 'deal', 'task')),
+    subject_id uuid,
+    title text not null check (char_length(title) between 1 and 200),
+    body text not null default '' check (char_length(body) <= 1000),
+    data jsonb not null default '{}' check (pg_column_size(data) <= 4096),
+    -- the same event for the same person is recorded once
+    dedupe_key text check (char_length(dedupe_key) <= 200),
+    created_at timestamptz not null default statement_timestamp(),
+    read_at timestamptz,
+    constraint notifications_member_fk foreign key (workspace_id, user_id)
+        references public.workspace_members (workspace_id, user_id) on delete cascade
+);
+create unique index notifications_dedupe_idx on public.notifications (user_id, dedupe_key) where dedupe_key is not null;
+create index notifications_inbox_idx on public.notifications (user_id, workspace_id, created_at desc);
+create index notifications_unread_idx on public.notifications (user_id, workspace_id) where read_at is null;
+
+create table public.notification_prefs (
+    workspace_id uuid not null,
+    user_id text not null,
+    kind text not null check (char_length(kind) between 1 and 40),
+    in_app boolean not null default true,
+    email boolean not null default false,
+    primary key (workspace_id, user_id, kind),
+    constraint notification_prefs_member_fk foreign key (workspace_id, user_id)
+        references public.workspace_members (workspace_id, user_id) on delete cascade
+);
+
+create table public.user_settings (
+    workspace_id uuid not null,
+    user_id text not null,
+    quiet_start time,
+    quiet_end time,
+    digest_enabled boolean not null default false,
+    digest_time time not null default '08:00',
+    time_zone text check (char_length(time_zone) <= 64),
+    primary key (workspace_id, user_id),
+    constraint user_settings_member_fk foreign key (workspace_id, user_id)
+        references public.workspace_members (workspace_id, user_id) on delete cascade,
+    check ((quiet_start is null) = (quiet_end is null))
+);
+
+revoke all on table public.notifications, public.notification_prefs, public.user_settings from public;
+grant select, insert, update, delete on public.notifications, public.notification_prefs, public.user_settings to corecrm_runtime;

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { recordActivity, type SubjectType } from "./activities.js";
+import { nameOf, notify } from "./notifications.js";
 import { ApiError } from "./http-errors.js";
 import type { WorkspaceAccess } from "./roles.js";
 
@@ -191,6 +192,15 @@ export function registerTaskRoutes(
             ],
           );
           let id = inserted.rows[0]?.id;
+          if (id && input.assigneeId && input.assigneeId !== member.userId)
+            await notify(client, {
+              workspaceId,
+              userId: input.assigneeId,
+              kind: "task_assigned",
+              title: `${await nameOf(client, member.userId)} gave you a task`,
+              body: input.title,
+              subject: { type: "task", id },
+            });
           if (id) {
             const subject = subjectOf(input);
             if (subject)
@@ -226,10 +236,14 @@ export function registerTaskRoutes(
   );
 
   app.patch<Params>(`${path}/:taskId`, async (request) =>
-    access(request, request.params.workspaceId, async (client) => {
+    access(request, request.params.workspaceId, async (client, member) => {
       const workspaceId = request.params.workspaceId;
       const taskId = z.uuid().parse(request.params.taskId);
       const input = updateSchema.parse(request.body);
+      const before = await client.query<{ assignee_id: string | null }>(
+        "select assignee_id from public.tasks where workspace_id = $1 and id = $2",
+        [workspaceId, taskId],
+      );
       const result = await client.query(
         `update public.tasks set title = $4, assignee_id = $5, due_on = $6, due_time = $7
          where workspace_id = $1 and id = $2 and version = $3 and archived_at is null returning id`,
@@ -243,7 +257,22 @@ export function registerTaskRoutes(
           input.dueTime,
         ],
       );
-      if (result.rowCount) return readTask(client, workspaceId, taskId);
+      if (result.rowCount) {
+        if (
+          input.assigneeId &&
+          input.assigneeId !== member.userId &&
+          input.assigneeId !== before.rows[0]?.assignee_id
+        )
+          await notify(client, {
+            workspaceId,
+            userId: input.assigneeId,
+            kind: "task_assigned",
+            title: `${await nameOf(client, member.userId)} gave you a task`,
+            body: input.title,
+            subject: { type: "task", id: taskId },
+          });
+        return readTask(client, workspaceId, taskId);
+      }
       const existing = await readTask(client, workspaceId, taskId);
       if (existing)
         throw new ApiError(
