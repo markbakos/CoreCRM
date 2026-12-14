@@ -59,6 +59,14 @@ export function useTaskEditor(api: TasksApi, currentUserId: string) {
               }
             : undefined
         }
+        onSnooze={
+          target.task
+            ? async (until) => {
+                await api.snooze(target.task!.id, until);
+                notifyTasksChanged();
+              }
+            : undefined
+        }
         onClose={() => setTarget(null)}
       />
     ) : null;

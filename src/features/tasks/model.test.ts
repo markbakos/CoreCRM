@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dateAfter, dueChip, formatDue, type Task } from "./model";
+import {
+  dateAfter,
+  describeRecurrence,
+  dueChip,
+  formatDue,
+  type Task,
+} from "./model";
 
 const task = (extra: Partial<Task>): Task => ({
   id: "6f1d0f0e-8a52-4c1b-9d4c-0b6b7f4f2a11",
@@ -7,6 +13,9 @@ const task = (extra: Partial<Task>): Task => ({
   assigneeId: null,
   assigneeName: null,
   dueOn: "2027-03-05",
+  remindBeforeMinutes: null,
+  snoozedUntil: null,
+  recurrence: null,
   dueTime: null,
   completedAt: null,
   companyId: null,
@@ -42,5 +51,29 @@ describe("task dates", () => {
   it("counts days across month ends", () => {
     expect(dateAfter(1, new Date(2027, 0, 31))).toBe("2027-02-01");
     expect(dateAfter(7, new Date(2027, 11, 28))).toBe("2028-01-04");
+  });
+});
+
+describe("describeRecurrence", () => {
+  it("says what repeats and when it stops", () => {
+    expect(
+      describeRecurrence({ unit: "day", every: 1, ends: { type: "never" } }),
+    ).toBe("Every day");
+    expect(
+      describeRecurrence({
+        unit: "week",
+        every: 2,
+        weekdays: [3, 1, 0],
+        ends: { type: "count", count: 4 },
+      }),
+    ).toBe("Every 2 weeks on Mon, Wed, Sun, 4 times");
+    expect(
+      describeRecurrence({
+        unit: "month",
+        every: 1,
+        monthly: "nth_weekday",
+        ends: { type: "date", on: "2027-01-31" },
+      }),
+    ).toBe("Every month on the same weekday, until 2027-01-31");
   });
 });

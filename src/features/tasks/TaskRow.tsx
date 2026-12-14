@@ -1,6 +1,6 @@
 import { Chip } from "../../shared/ui/Chip";
 import { Button } from "../../shared/ui/Button";
-import { dueChip, type Task } from "./model";
+import { describeRecurrence, dueChip, type Task } from "./model";
 import "./tasks.css";
 
 type TaskRowProps = {
@@ -38,7 +38,9 @@ export function TaskRow({
         >
           {task.title}
         </Button>
-        {(showRecord && task.recordName) || task.assigneeName ? (
+        {(showRecord && task.recordName) ||
+        task.assigneeName ||
+        task.recurrence ? (
           <span className="task-meta">
             {showRecord && task.recordName && onOpenRecord ? (
               <Button
@@ -50,6 +52,9 @@ export function TaskRow({
               </Button>
             ) : null}
             {task.assigneeName}
+            {task.recurrence && (
+              <span>{describeRecurrence(task.recurrence)}</span>
+            )}
           </span>
         ) : null}
       </div>

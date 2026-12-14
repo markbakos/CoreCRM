@@ -17,7 +17,7 @@ export interface TimelineApi {
   ): ReturnType<typeof loadTimeline>;
   addNote(
     record: { type: RecordType; id: string },
-    input: { kind: NoteKind; body: string },
+    input: { kind: NoteKind; body: string; mentions: string[] },
   ): Promise<Note>;
   updateNote(
     id: string,
