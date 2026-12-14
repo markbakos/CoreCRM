@@ -147,6 +147,42 @@ try {
   await hooks.getByRole("button", { name: /Delete/ }).click();
   await expect(page.getByText("No webhooks yet")).toBeVisible();
 
+  // The audit log shows what was just done, filters, and downloads.
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("link", { name: "Audit log", exact: true })
+    .click();
+  const audit = page.getByRole("table", { name: "Audit log" });
+  await expect(
+    audit.getByRole("row", { name: /Made an API key.*Nightly report/ }),
+  ).toBeVisible();
+  await expect(
+    audit.getByRole("row", { name: /Revoked an API key/ }),
+  ).toBeVisible();
+  await expect(
+    audit.getByRole("row", { name: /Added a webhook.*Slack alerts/ }),
+  ).toBeVisible();
+  await expect(
+    audit.getByRole("row", { name: /Nightly report.*API key used/ }),
+  ).toBeVisible();
+  await page.getByLabel("Show").selectOption({ label: "Webhooks" });
+  await expect(audit.getByRole("row", { name: /Made an API key/ })).toHaveCount(
+    0,
+  );
+  await expect(
+    audit.getByRole("row", { name: /Deleted a webhook/ }),
+  ).toBeVisible();
+  const csvLink = page.getByRole("link", { name: "Download as spreadsheet" });
+  const csv = await page.request.get(
+    harness.origin + (await csvLink.getAttribute("href")),
+  );
+  assert.equal(csv.status(), 200);
+  assert.match(await csv.text(), /Added a webhook|webhook\.created/);
+  assert.ok(
+    !(await csv.text()).includes("key.created"),
+    "the filter applies to the download",
+  );
+
   // A member never sees the section.
   await harness.addMember("lee@example.test", "Lee Member", "member");
   const member = await harness.newPage();
@@ -164,10 +200,16 @@ try {
   await harness.signIn(phone, "owner@example.test");
   await phone.goto(`${harness.origin}/#settings?section=developers`);
   await expect(phone.getByRole("heading", { name: "API keys" })).toBeVisible();
-  const overflow = await phone.evaluate(
+  let overflow = await phone.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   assert.ok(overflow <= 1, `page overflows by ${overflow}px`);
+  await phone.goto(`${harness.origin}/#settings?section=audit`);
+  await expect(phone.getByRole("heading", { name: "Audit log" })).toBeVisible();
+  overflow = await phone.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  assert.ok(overflow <= 1, `audit page overflows by ${overflow}px`);
 
   assert.deepEqual(errors, []);
   console.log(

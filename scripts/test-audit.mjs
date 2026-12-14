@@ -105,7 +105,7 @@ try {
     "secrets are never logged",
   );
   const role = (await events("?kind=member.role_changed"))[0];
-  assert.equal(role.subject, users.member);
+  assert.equal(role.subject, "Member M", "people are named, not numbered");
   assert.equal(role.detail.role, "admin");
   await admin.query(
     "update public.workspace_members set role = 'member' where user_id = $1",

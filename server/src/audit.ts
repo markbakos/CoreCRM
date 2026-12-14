@@ -81,10 +81,11 @@ export function registerAuditRoutes(
             );
           const rows = await client.query<{ seq: string }>(
             `select e.seq::float8 as seq, e.id, e.actor_id as "actorId", u.name as "actorName", e.api_key_id as "apiKeyId",
-             k.name as "apiKeyName", e.kind, e.subject, e.detail, e.occurred_at as "occurredAt"
+             k.name as "apiKeyName", e.kind, coalesce(su.name, e.subject) as subject, e.detail, e.occurred_at as "occurredAt"
            from public.audit_events e
            left join public.auth_users u on u.id = e.actor_id
            left join public.api_keys k on k.id = e.api_key_id
+           left join public.auth_users su on su.id = e.subject
            where e.workspace_id = $1 and ($2::text is null or e.kind = $2 or e.kind like $2 || '.%')
              and ($3::text is null or e.actor_id = $3) and ($4::bigint is null or e.seq < $4)
            order by e.seq desc limit $5`,

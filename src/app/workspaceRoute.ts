@@ -74,6 +74,7 @@ export function parseWorkspaceRoute(
       (section === "team" ||
         section === "email" ||
         section === "developers" ||
+        section === "audit" ||
         section === "health") &&
       !isLocalMode
         ? section

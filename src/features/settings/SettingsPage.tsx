@@ -5,6 +5,7 @@ import { Button } from "../../shared/ui/Button";
 import { PageHeading } from "../../shared/ui/PageHeading";
 import { useWorkspaceSetup, type DealsApi } from "../deals";
 import { FieldsSettings, TagsSettings } from "../fields";
+import { AuditLog } from "../audit";
 import { DeveloperSettings } from "../developers";
 import { HealthPanel } from "../health";
 import { MailSettings } from "../mail";
@@ -23,6 +24,7 @@ export type SettingsSection =
   | "email"
   | "team"
   | "developers"
+  | "audit"
   | "health";
 const settingsSections: readonly {
   id: SettingsSection;
@@ -34,6 +36,7 @@ const settingsSections: readonly {
   { id: "email", label: "Email" },
   { id: "team", label: "Team" },
   { id: "developers", label: "Developers" },
+  { id: "audit", label: "Audit log" },
   { id: "health", label: "Health" },
 ];
 
@@ -77,10 +80,13 @@ export function SettingsPage({
                 (item.id === "team" ||
                   item.id === "email" ||
                   item.id === "developers" ||
+                  item.id === "audit" ||
                   item.id === "health")
               ) &&
               !(
-                (item.id === "health" || item.id === "developers") &&
+                (item.id === "health" ||
+                  item.id === "developers" ||
+                  item.id === "audit") &&
                 setup.status === "ready" &&
                 setup.value.settings.role === "member"
               ),
@@ -150,6 +156,9 @@ export function SettingsPage({
             setup.value.settings.role !== "member" && (
               <DeveloperSettings workspaceId={workspaceId} canEdit />
             )}
+          {section === "audit" && setup.value.settings.role !== "member" && (
+            <AuditLog workspaceId={workspaceId} canView />
+          )}
           {section === "team" && (
             <TeamPanel
               api={teamApi}
