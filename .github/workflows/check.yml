@@ -70,6 +70,7 @@ jobs:
           npm run test:db:scheduled
           npm run test:db:watches
           npm run test:db:calendar
+          npm run test:db:import-runs
       - name: Browser workflow tests
         run: |
           npm run test:signed-in

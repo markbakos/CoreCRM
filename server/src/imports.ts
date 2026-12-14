@@ -26,14 +26,14 @@ const maxRows = maxImportRows;
 // 10,000 rows with a few columns each fit comfortably in a few megabytes.
 const importBodyLimit = 16 * 1024 * 1024;
 const text = (max: number) => z.string().max(max);
-const companyRow = z.strictObject({
+export const companyRow = z.strictObject({
   name: text(500),
   domain: text(500),
   industry: text(500),
   notes: text(6000),
   custom: z.record(z.string().max(60), text(1000)).default({}),
 });
-const contactRow = z.strictObject({
+export const contactRow = z.strictObject({
   name: text(500),
   email: text(500),
   phone: text(500),
@@ -329,6 +329,506 @@ function extraMethods(row: {
   return methods;
 }
 
+// What to do with one row, given what it matched: the same rules for companies and contacts.
+const decide = (
+  mode: "create" | "update" | "upsert",
+  duplicates: "skip" | "import",
+  match: { pending: boolean; ambiguous?: boolean } | undefined,
+) => {
+  if (mode === "create")
+    return match && duplicates === "skip" ? "duplicate" : "create";
+  if (match?.pending) return "earlier";
+  if (match?.ambiguous) return "ambiguous";
+  if (match) return "update";
+  return mode === "update" ? "missing" : "create";
+};
+type Known = {
+  id: string;
+  custom: CustomValues;
+  pending: boolean;
+  ambiguous?: boolean;
+};
+// Two different records under one key: updating either would be a guess.
+const remember = (known: Map<string, Known>, key: string, entry: Known) => {
+  const before = known.get(key);
+  known.set(
+    key,
+    before && before.id !== entry.id ? { ...before, ambiguous: true } : entry,
+  );
+};
+
+export type ImportMember = { userId: string };
+
+export async function importCompanies(
+  client: PoolClient,
+  member: ImportMember,
+  workspaceId: string,
+  input: z.infer<typeof companyBody>,
+) {
+  const defs = await loadFieldDefs(client, workspaceId, "company");
+  // Updating by import leaves the same trail as editing by hand.
+  const logChanges = async (
+    entity: "company" | "contact",
+    id: string,
+    before: CustomValues,
+    after: CustomValues,
+  ) => {
+    for (const change of changedFields(defs, before, after))
+      await recordActivity(
+        client,
+        workspaceId,
+        member.userId,
+        { type: entity, id },
+        "field_changed",
+        change,
+      );
+  };
+  const lookups = await loadLookups(client, workspaceId);
+  const rows = input.rows.map((row) => ({
+    name: clean(row.name),
+    domain: normalizeDomain(row.domain),
+    industry: clean(row.industry),
+    notes: row.notes,
+    cells: row.custom,
+  }));
+  const existing = await client.query<{
+    id: string;
+    name: string;
+    domain: string | null;
+    custom: CustomValues;
+  }>(
+    `select id, lower(name) as name, lower(domain) as domain, custom from public.companies
+         where workspace_id = $1 and archived_at is null and (lower(name) = any($2) or lower(domain) = any($3))`,
+    [
+      workspaceId,
+      rows.map((row) => key(row.name)),
+      rows.map((row) => row.domain).filter(Boolean),
+    ],
+  );
+  const known = new Map<string, Known>();
+  for (const row of existing.rows) {
+    const entry = { id: row.id, custom: row.custom, pending: false };
+    remember(known, `n:${row.name}`, entry);
+    if (row.domain) remember(known, `d:${row.domain}`, entry);
+  }
+  const statuses: RowStatus[] = [];
+  const toInsert: {
+    id: string;
+    row: (typeof rows)[number];
+    custom: CustomValues;
+  }[] = [];
+  const toUpdate: {
+    id: string;
+    row: (typeof rows)[number];
+    custom: CustomValues;
+    before: CustomValues;
+  }[] = [];
+  for (const [index, row] of rows.entries()) {
+    const skip = (
+      status: "invalid" | "duplicate" | "missing",
+      reason: string,
+    ) => statuses.push({ index, status, reason });
+    const problem = companyProblem(row);
+    if (problem) {
+      skip("invalid", problem);
+      continue;
+    }
+    try {
+      const cells = customFromCells(defs, row.cells, lookups);
+      const match =
+        (row.domain ? known.get(`d:${row.domain}`) : undefined) ??
+        known.get(`n:${key(row.name)}`);
+      const register = (entry: Known) => {
+        if (!known.has(`n:${key(row.name)}`))
+          known.set(`n:${key(row.name)}`, entry);
+        if (row.domain && !known.has(`d:${row.domain}`))
+          known.set(`d:${row.domain}`, entry);
+      };
+      const create = async () => {
+        const id = randomUUID();
+        const custom = await validateCustom(
+          client,
+          workspaceId,
+          defs,
+          cells,
+          {},
+          "create",
+        );
+        register({ id, custom, pending: true });
+        toInsert.push({ id, row, custom });
+        statuses.push({ index, status: "create" });
+      };
+      const plan = decide(input.mode, input.duplicates, match);
+      if (plan === "duplicate")
+        skip(
+          "duplicate",
+          row.domain && known.has(`d:${row.domain}`)
+            ? "A company with this website already exists."
+            : "A company with this name already exists.",
+        );
+      else if (plan === "create") await create();
+      else if (plan === "earlier")
+        skip("duplicate", "This company appears earlier in the file.");
+      else if (plan === "ambiguous")
+        skip("duplicate", "More than one company matches this row.");
+      else if (plan === "update") {
+        const custom = await validateCustom(
+          client,
+          workspaceId,
+          defs,
+          cells,
+          match!.custom,
+          "update",
+        );
+        toUpdate.push({
+          id: match!.id,
+          row,
+          custom,
+          before: match!.custom,
+        });
+        match!.pending = true;
+        statuses.push({ index, status: "update" });
+      } else skip("missing", "No company with this name or website exists.");
+    } catch (error) {
+      skip("invalid", messageOf(error));
+    }
+  }
+  const summary = summarize(statuses);
+  if (input.dryRun) return { ...summary, created: 0, updated: 0 };
+  if (toInsert.length)
+    await client.query(
+      `insert into public.companies (id, workspace_id, name, domain, industry, notes, custom)
+           select t.id, $1, t.name, nullif(t.domain, ''), nullif(t.industry, ''), t.notes, t.custom::jsonb
+           from unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[])
+             as t(id, name, domain, industry, notes, custom)`,
+      [
+        workspaceId,
+        toInsert.map((r) => r.id),
+        toInsert.map((r) => r.row.name),
+        toInsert.map((r) => r.row.domain),
+        toInsert.map((r) => r.row.industry),
+        toInsert.map((r) => r.row.notes),
+        toInsert.map((r) => JSON.stringify(r.custom)),
+      ],
+    );
+  // Blank cells keep what is there; filled cells replace it.
+  for (const { id, row, custom, before } of toUpdate) {
+    await client.query(
+      `update public.companies set name = $3, domain = coalesce(nullif($4, ''), domain),
+             industry = coalesce(nullif($5, ''), industry), notes = case when $6 = '' then notes else $6 end,
+             custom = $7
+           where workspace_id = $1 and id = $2`,
+      [
+        workspaceId,
+        id,
+        row.name,
+        row.domain,
+        row.industry,
+        row.notes,
+        JSON.stringify(custom),
+      ],
+    );
+    await logChanges("company", id, before, custom);
+  }
+  return { ...summary, created: toInsert.length, updated: toUpdate.length };
+}
+
+export async function importContacts(
+  client: PoolClient,
+  member: ImportMember,
+  workspaceId: string,
+  input: z.infer<typeof contactBody>,
+) {
+  const defs = await loadFieldDefs(client, workspaceId, "contact");
+  // Updating by import leaves the same trail as editing by hand.
+  const logChanges = async (
+    entity: "company" | "contact",
+    id: string,
+    before: CustomValues,
+    after: CustomValues,
+  ) => {
+    for (const change of changedFields(defs, before, after))
+      await recordActivity(
+        client,
+        workspaceId,
+        member.userId,
+        { type: entity, id },
+        "field_changed",
+        change,
+      );
+  };
+  const lookups = await loadLookups(client, workspaceId);
+  const rows = input.rows.map((row) => ({
+    name: clean(row.name),
+    email: clean(row.email),
+    phone: clean(row.phone),
+    jobTitle: clean(row.jobTitle),
+    notes: row.notes,
+    companyName: clean(row.companyName),
+    methods: [] as z.infer<typeof methodsSchema>,
+    emails: row.emails.map(clean).filter(Boolean),
+    phones: row.phones.map(clean).filter(Boolean),
+    cells: row.custom,
+  }));
+  for (const row of rows) row.methods = extraMethods(row);
+  const addresses = (row: (typeof rows)[number]) =>
+    [row.email, ...row.emails].filter(Boolean).map(normaliseEmail);
+  const wanted = [...new Set(rows.flatMap(addresses))];
+  const existing = await client.query<{
+    id: string;
+    email: string;
+    custom: CustomValues;
+  }>(
+    `select k.id, lower(k.email) as email, k.custom from public.contacts k
+           where k.workspace_id = $1 and k.archived_at is null and lower(k.email) = any($2)
+         union all
+         select k.id, m.value_normalized, k.custom from public.contact_methods m
+           join public.contacts k on k.workspace_id = m.workspace_id and k.id = m.contact_id
+           where m.workspace_id = $1 and k.archived_at is null and m.kind = 'email' and m.value_normalized = any($2)`,
+    [workspaceId, wanted],
+  );
+  const known = new Map<string, Known>();
+  for (const row of existing.rows)
+    remember(known, row.email, {
+      id: row.id,
+      custom: row.custom,
+      pending: false,
+    });
+  const companies = await client.query<{ id: string; name: string }>(
+    `select id, lower(name) as name from public.companies
+         where workspace_id = $1 and archived_at is null and lower(name) = any($2)`,
+    [workspaceId, rows.map((row) => key(row.companyName)).filter(Boolean)],
+  );
+  const companyIds = new Map(companies.rows.map((row) => [row.name, row.id]));
+  const statuses: RowStatus[] = [];
+  const toInsert: {
+    id: string;
+    row: (typeof rows)[number];
+    custom: CustomValues;
+  }[] = [];
+  const toUpdate: {
+    id: string;
+    row: (typeof rows)[number];
+    custom: CustomValues;
+    before: CustomValues;
+  }[] = [];
+  for (const [index, row] of rows.entries()) {
+    const skip = (
+      status: "invalid" | "duplicate" | "missing",
+      reason: string,
+    ) => statuses.push({ index, status, reason });
+    const problem =
+      contactProblem(row) ??
+      row.emails
+        .map((e) =>
+          z.email().safeParse(e).success
+            ? null
+            : `${e} is not a valid email address.`,
+        )
+        .find(Boolean) ??
+      null;
+    if (problem) {
+      skip("invalid", problem);
+      continue;
+    }
+    try {
+      const cells = customFromCells(defs, row.cells, lookups);
+      const mine = addresses(row);
+      const found = mine.flatMap((a) => known.get(a) ?? []);
+      const match =
+        new Set(found.map((m) => m.id)).size > 1
+          ? { ...found[0]!, ambiguous: true }
+          : found[0];
+      const create = async () => {
+        const id = randomUUID();
+        const custom = await validateCustom(
+          client,
+          workspaceId,
+          defs,
+          cells,
+          {},
+          "create",
+        );
+        for (const a of mine) known.set(a, { id, custom, pending: true });
+        toInsert.push({ id, row, custom });
+        statuses.push({ index, status: "create" });
+      };
+      const plan = decide(input.mode, input.duplicates, match);
+      if (plan === "duplicate")
+        skip("duplicate", "A contact with this email already exists.");
+      else if (plan === "create") await create();
+      else if (plan === "earlier")
+        skip("duplicate", "This contact appears earlier in the file.");
+      else if (plan === "ambiguous")
+        skip("duplicate", "More than one contact matches this row.");
+      else if (plan === "update") {
+        const custom = await validateCustom(
+          client,
+          workspaceId,
+          defs,
+          cells,
+          match!.custom,
+          "update",
+        );
+        // A contact's deals must stay with its company.
+        if (row.companyName) {
+          const blocked = await client.query(
+            `select 1 from public.deals where workspace_id = $1 and contact_id = $2
+                   and company_id is distinct from $3::uuid limit 1`,
+            [
+              workspaceId,
+              match!.id,
+              companyIds.get(key(row.companyName)) ?? null,
+            ],
+          );
+          if (blocked.rowCount)
+            throw new Error(
+              "This contact has deals with another company, so its company cannot change.",
+            );
+        }
+        toUpdate.push({
+          id: match!.id,
+          row,
+          custom,
+          before: match!.custom,
+        });
+        match!.pending = true;
+        statuses.push({ index, status: "update" });
+      } else skip("missing", "No contact with this email exists.");
+    } catch (error) {
+      skip("invalid", messageOf(error));
+    }
+  }
+  const missing = new Map<string, string>();
+  for (const { row } of [...toInsert, ...toUpdate])
+    if (row.companyName && !companyIds.has(key(row.companyName)))
+      missing.set(key(row.companyName), row.companyName);
+  const summary = {
+    ...summarize(statuses),
+    companiesToCreate: missing.size,
+  };
+  if (input.dryRun || (!toInsert.length && !toUpdate.length))
+    return { ...summary, created: 0, updated: 0, companiesCreated: 0 };
+  if (missing.size) {
+    const made = await client.query<{ id: string; name: string }>(
+      `insert into public.companies (workspace_id, name)
+           select $1, name from unnest($2::text[]) as t(name)
+           returning id, lower(name) as name`,
+      [workspaceId, [...missing.values()]],
+    );
+    for (const row of made.rows) companyIds.set(row.name, row.id);
+  }
+  if (toInsert.length) {
+    await client.query(
+      `insert into public.contacts (id, workspace_id, company_id, name, email, phone, job_title, notes, custom)
+           select t.id, $1, t.company_id, t.name, nullif(t.email, ''), nullif(t.phone, ''), nullif(t.job_title, ''), t.notes, t.custom::jsonb
+           from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[])
+             as t(id, company_id, name, email, phone, job_title, notes, custom)`,
+      [
+        workspaceId,
+        toInsert.map((r) => r.id),
+        toInsert.map((r) => companyIds.get(key(r.row.companyName)) ?? null),
+        toInsert.map((r) => r.row.name),
+        toInsert.map((r) => r.row.email),
+        toInsert.map((r) => r.row.phone),
+        toInsert.map((r) => r.row.jobTitle),
+        toInsert.map((r) => r.row.notes),
+        toInsert.map((r) => JSON.stringify(r.custom)),
+      ],
+    );
+    const flat = toInsert.flatMap((r) =>
+      r.row.methods.map((m, i) => ({ contactId: r.id, ...m, position: i })),
+    );
+    if (flat.length)
+      await client.query(
+        `insert into public.contact_methods (workspace_id, contact_id, kind, label, value, value_normalized, position)
+             select $1, t.contact_id, t.kind, t.label, t.value, t.normalised, t.position
+             from unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::int[])
+               as t(contact_id, kind, label, value, normalised, position)
+             on conflict do nothing`,
+        [
+          workspaceId,
+          flat.map((m) => m.contactId),
+          flat.map((m) => m.kind),
+          flat.map((m) => m.label),
+          flat.map((m) => m.value),
+          flat.map((m) =>
+            m.kind === "email"
+              ? normaliseEmail(m.value)
+              : normalisePhone(m.value),
+          ),
+          flat.map((m) => m.position),
+        ],
+      );
+  }
+  for (const { id, row, custom, before } of toUpdate) {
+    await client.query(
+      `update public.contacts set name = $3,
+             email = coalesce(nullif(email, ''), nullif($4, '')),
+             phone = coalesce(nullif(phone, ''), nullif($5, '')),
+             job_title = coalesce(nullif($6, ''), job_title),
+             notes = case when $7 = '' then notes else $7 end,
+             company_id = coalesce($8::uuid, company_id), custom = $9
+           where workspace_id = $1 and id = $2`,
+      [
+        workspaceId,
+        id,
+        row.name,
+        row.email,
+        row.phone,
+        row.jobTitle,
+        row.notes,
+        companyIds.get(key(row.companyName)) ?? null,
+        JSON.stringify(custom),
+      ],
+    );
+    await logChanges("contact", id, before, custom);
+    // Anything the contact did not have yet becomes a further email or number, up to ten.
+    const current = await client.query<{
+      email: string | null;
+      phone: string | null;
+      n: number;
+    }>(
+      `select email, phone, (select count(*)::int from public.contact_methods where workspace_id = $1 and contact_id = $2) as n
+           from public.contacts where workspace_id = $1 and id = $2`,
+      [workspaceId, id],
+    );
+    const c = current.rows[0]!;
+    const offered = [
+      ...(row.email ? [{ kind: "email" as const, value: row.email }] : []),
+      ...(row.phone ? [{ kind: "phone" as const, value: row.phone }] : []),
+      ...row.methods,
+    ];
+    let room = 10 - c.n;
+    for (const m of offered) {
+      const normalised =
+        m.kind === "email" ? normaliseEmail(m.value) : normalisePhone(m.value);
+      const primary = m.kind === "email" ? c.email : c.phone;
+      if (
+        room <= 0 ||
+        !normalised ||
+        (primary &&
+          (m.kind === "email"
+            ? normaliseEmail(primary)
+            : normalisePhone(primary)) === normalised)
+      )
+        continue;
+      const added = await client.query(
+        `insert into public.contact_methods (workspace_id, contact_id, kind, label, value, value_normalized, position)
+             values ($1, $2, $3, 'work', $4, $5, $6) on conflict do nothing`,
+        [workspaceId, id, m.kind, m.value, normalised, 10 - room],
+      );
+      if (added.rowCount) room--;
+    }
+  }
+  return {
+    ...summary,
+    created: toInsert.length,
+    updated: toUpdate.length,
+    companiesCreated: missing.size,
+  };
+}
+
 export function registerImportRoutes(
   app: FastifyInstance,
   access: WorkspaceAccess,
@@ -342,505 +842,26 @@ export function registerImportRoutes(
     q?: string;
     archived?: "exclude" | "include" | "only";
   };
-  // What to do with one row, given what it matched: the same rules for companies and contacts.
-  const decide = (
-    mode: "create" | "update" | "upsert",
-    duplicates: "skip" | "import",
-    match: { pending: boolean; ambiguous?: boolean } | undefined,
-  ) => {
-    if (mode === "create")
-      return match && duplicates === "skip" ? "duplicate" : "create";
-    if (match?.pending) return "earlier";
-    if (match?.ambiguous) return "ambiguous";
-    if (match) return "update";
-    return mode === "update" ? "missing" : "create";
-  };
-  type Known = {
-    id: string;
-    custom: CustomValues;
-    pending: boolean;
-    ambiguous?: boolean;
-  };
-  // Two different records under one key: updating either would be a guess.
-  const remember = (known: Map<string, Known>, key: string, entry: Known) => {
-    const before = known.get(key);
-    known.set(
-      key,
-      before && before.id !== entry.id ? { ...before, ambiguous: true } : entry,
-    );
-  };
-
   app.post<Params>(`${base}/companies`, routeOptions, async (request) =>
-    access(request, request.params.workspaceId, async (client, member) => {
-      const input = companyBody.parse(request.body);
-      const workspaceId = request.params.workspaceId;
-      const defs = await loadFieldDefs(client, workspaceId, "company");
-      // Updating by import leaves the same trail as editing by hand.
-      const logChanges = async (
-        entity: "company" | "contact",
-        id: string,
-        before: CustomValues,
-        after: CustomValues,
-      ) => {
-        for (const change of changedFields(defs, before, after))
-          await recordActivity(
-            client,
-            workspaceId,
-            member.userId,
-            { type: entity, id },
-            "field_changed",
-            change,
-          );
-      };
-      const lookups = await loadLookups(client, workspaceId);
-      const rows = input.rows.map((row) => ({
-        name: clean(row.name),
-        domain: normalizeDomain(row.domain),
-        industry: clean(row.industry),
-        notes: row.notes,
-        cells: row.custom,
-      }));
-      const existing = await client.query<{
-        id: string;
-        name: string;
-        domain: string | null;
-        custom: CustomValues;
-      }>(
-        `select id, lower(name) as name, lower(domain) as domain, custom from public.companies
-         where workspace_id = $1 and archived_at is null and (lower(name) = any($2) or lower(domain) = any($3))`,
-        [
-          workspaceId,
-          rows.map((row) => key(row.name)),
-          rows.map((row) => row.domain).filter(Boolean),
-        ],
-      );
-      const known = new Map<string, Known>();
-      for (const row of existing.rows) {
-        const entry = { id: row.id, custom: row.custom, pending: false };
-        remember(known, `n:${row.name}`, entry);
-        if (row.domain) remember(known, `d:${row.domain}`, entry);
-      }
-      const statuses: RowStatus[] = [];
-      const toInsert: {
-        id: string;
-        row: (typeof rows)[number];
-        custom: CustomValues;
-      }[] = [];
-      const toUpdate: {
-        id: string;
-        row: (typeof rows)[number];
-        custom: CustomValues;
-        before: CustomValues;
-      }[] = [];
-      for (const [index, row] of rows.entries()) {
-        const skip = (
-          status: "invalid" | "duplicate" | "missing",
-          reason: string,
-        ) => statuses.push({ index, status, reason });
-        const problem = companyProblem(row);
-        if (problem) {
-          skip("invalid", problem);
-          continue;
-        }
-        try {
-          const cells = customFromCells(defs, row.cells, lookups);
-          const match =
-            (row.domain ? known.get(`d:${row.domain}`) : undefined) ??
-            known.get(`n:${key(row.name)}`);
-          const register = (entry: Known) => {
-            if (!known.has(`n:${key(row.name)}`))
-              known.set(`n:${key(row.name)}`, entry);
-            if (row.domain && !known.has(`d:${row.domain}`))
-              known.set(`d:${row.domain}`, entry);
-          };
-          const create = async () => {
-            const id = randomUUID();
-            const custom = await validateCustom(
-              client,
-              workspaceId,
-              defs,
-              cells,
-              {},
-              "create",
-            );
-            register({ id, custom, pending: true });
-            toInsert.push({ id, row, custom });
-            statuses.push({ index, status: "create" });
-          };
-          const plan = decide(input.mode, input.duplicates, match);
-          if (plan === "duplicate")
-            skip(
-              "duplicate",
-              row.domain && known.has(`d:${row.domain}`)
-                ? "A company with this website already exists."
-                : "A company with this name already exists.",
-            );
-          else if (plan === "create") await create();
-          else if (plan === "earlier")
-            skip("duplicate", "This company appears earlier in the file.");
-          else if (plan === "ambiguous")
-            skip("duplicate", "More than one company matches this row.");
-          else if (plan === "update") {
-            const custom = await validateCustom(
-              client,
-              workspaceId,
-              defs,
-              cells,
-              match!.custom,
-              "update",
-            );
-            toUpdate.push({
-              id: match!.id,
-              row,
-              custom,
-              before: match!.custom,
-            });
-            match!.pending = true;
-            statuses.push({ index, status: "update" });
-          } else
-            skip("missing", "No company with this name or website exists.");
-        } catch (error) {
-          skip("invalid", messageOf(error));
-        }
-      }
-      const summary = summarize(statuses);
-      if (input.dryRun) return { ...summary, created: 0, updated: 0 };
-      if (toInsert.length)
-        await client.query(
-          `insert into public.companies (id, workspace_id, name, domain, industry, notes, custom)
-           select t.id, $1, t.name, nullif(t.domain, ''), nullif(t.industry, ''), t.notes, t.custom::jsonb
-           from unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[])
-             as t(id, name, domain, industry, notes, custom)`,
-          [
-            workspaceId,
-            toInsert.map((r) => r.id),
-            toInsert.map((r) => r.row.name),
-            toInsert.map((r) => r.row.domain),
-            toInsert.map((r) => r.row.industry),
-            toInsert.map((r) => r.row.notes),
-            toInsert.map((r) => JSON.stringify(r.custom)),
-          ],
-        );
-      // Blank cells keep what is there; filled cells replace it.
-      for (const { id, row, custom, before } of toUpdate) {
-        await client.query(
-          `update public.companies set name = $3, domain = coalesce(nullif($4, ''), domain),
-             industry = coalesce(nullif($5, ''), industry), notes = case when $6 = '' then notes else $6 end,
-             custom = $7
-           where workspace_id = $1 and id = $2`,
-          [
-            workspaceId,
-            id,
-            row.name,
-            row.domain,
-            row.industry,
-            row.notes,
-            JSON.stringify(custom),
-          ],
-        );
-        await logChanges("company", id, before, custom);
-      }
-      return { ...summary, created: toInsert.length, updated: toUpdate.length };
-    }),
+    access(request, request.params.workspaceId, (client, member) =>
+      importCompanies(
+        client,
+        member,
+        request.params.workspaceId,
+        companyBody.parse(request.body),
+      ),
+    ),
   );
 
   app.post<Params>(`${base}/contacts`, routeOptions, async (request) =>
-    access(request, request.params.workspaceId, async (client, member) => {
-      const input = contactBody.parse(request.body);
-      const workspaceId = request.params.workspaceId;
-      const defs = await loadFieldDefs(client, workspaceId, "contact");
-      // Updating by import leaves the same trail as editing by hand.
-      const logChanges = async (
-        entity: "company" | "contact",
-        id: string,
-        before: CustomValues,
-        after: CustomValues,
-      ) => {
-        for (const change of changedFields(defs, before, after))
-          await recordActivity(
-            client,
-            workspaceId,
-            member.userId,
-            { type: entity, id },
-            "field_changed",
-            change,
-          );
-      };
-      const lookups = await loadLookups(client, workspaceId);
-      const rows = input.rows.map((row) => ({
-        name: clean(row.name),
-        email: clean(row.email),
-        phone: clean(row.phone),
-        jobTitle: clean(row.jobTitle),
-        notes: row.notes,
-        companyName: clean(row.companyName),
-        methods: [] as z.infer<typeof methodsSchema>,
-        emails: row.emails.map(clean).filter(Boolean),
-        phones: row.phones.map(clean).filter(Boolean),
-        cells: row.custom,
-      }));
-      for (const row of rows) row.methods = extraMethods(row);
-      const addresses = (row: (typeof rows)[number]) =>
-        [row.email, ...row.emails].filter(Boolean).map(normaliseEmail);
-      const wanted = [...new Set(rows.flatMap(addresses))];
-      const existing = await client.query<{
-        id: string;
-        email: string;
-        custom: CustomValues;
-      }>(
-        `select k.id, lower(k.email) as email, k.custom from public.contacts k
-           where k.workspace_id = $1 and k.archived_at is null and lower(k.email) = any($2)
-         union all
-         select k.id, m.value_normalized, k.custom from public.contact_methods m
-           join public.contacts k on k.workspace_id = m.workspace_id and k.id = m.contact_id
-           where m.workspace_id = $1 and k.archived_at is null and m.kind = 'email' and m.value_normalized = any($2)`,
-        [workspaceId, wanted],
-      );
-      const known = new Map<string, Known>();
-      for (const row of existing.rows)
-        remember(known, row.email, {
-          id: row.id,
-          custom: row.custom,
-          pending: false,
-        });
-      const companies = await client.query<{ id: string; name: string }>(
-        `select id, lower(name) as name from public.companies
-         where workspace_id = $1 and archived_at is null and lower(name) = any($2)`,
-        [workspaceId, rows.map((row) => key(row.companyName)).filter(Boolean)],
-      );
-      const companyIds = new Map(
-        companies.rows.map((row) => [row.name, row.id]),
-      );
-      const statuses: RowStatus[] = [];
-      const toInsert: {
-        id: string;
-        row: (typeof rows)[number];
-        custom: CustomValues;
-      }[] = [];
-      const toUpdate: {
-        id: string;
-        row: (typeof rows)[number];
-        custom: CustomValues;
-        before: CustomValues;
-      }[] = [];
-      for (const [index, row] of rows.entries()) {
-        const skip = (
-          status: "invalid" | "duplicate" | "missing",
-          reason: string,
-        ) => statuses.push({ index, status, reason });
-        const problem =
-          contactProblem(row) ??
-          row.emails
-            .map((e) =>
-              z.email().safeParse(e).success
-                ? null
-                : `${e} is not a valid email address.`,
-            )
-            .find(Boolean) ??
-          null;
-        if (problem) {
-          skip("invalid", problem);
-          continue;
-        }
-        try {
-          const cells = customFromCells(defs, row.cells, lookups);
-          const mine = addresses(row);
-          const found = mine.flatMap((a) => known.get(a) ?? []);
-          const match =
-            new Set(found.map((m) => m.id)).size > 1
-              ? { ...found[0]!, ambiguous: true }
-              : found[0];
-          const create = async () => {
-            const id = randomUUID();
-            const custom = await validateCustom(
-              client,
-              workspaceId,
-              defs,
-              cells,
-              {},
-              "create",
-            );
-            for (const a of mine) known.set(a, { id, custom, pending: true });
-            toInsert.push({ id, row, custom });
-            statuses.push({ index, status: "create" });
-          };
-          const plan = decide(input.mode, input.duplicates, match);
-          if (plan === "duplicate")
-            skip("duplicate", "A contact with this email already exists.");
-          else if (plan === "create") await create();
-          else if (plan === "earlier")
-            skip("duplicate", "This contact appears earlier in the file.");
-          else if (plan === "ambiguous")
-            skip("duplicate", "More than one contact matches this row.");
-          else if (plan === "update") {
-            const custom = await validateCustom(
-              client,
-              workspaceId,
-              defs,
-              cells,
-              match!.custom,
-              "update",
-            );
-            // A contact's deals must stay with its company.
-            if (row.companyName) {
-              const blocked = await client.query(
-                `select 1 from public.deals where workspace_id = $1 and contact_id = $2
-                   and company_id is distinct from $3::uuid limit 1`,
-                [
-                  workspaceId,
-                  match!.id,
-                  companyIds.get(key(row.companyName)) ?? null,
-                ],
-              );
-              if (blocked.rowCount)
-                throw new Error(
-                  "This contact has deals with another company, so its company cannot change.",
-                );
-            }
-            toUpdate.push({
-              id: match!.id,
-              row,
-              custom,
-              before: match!.custom,
-            });
-            match!.pending = true;
-            statuses.push({ index, status: "update" });
-          } else skip("missing", "No contact with this email exists.");
-        } catch (error) {
-          skip("invalid", messageOf(error));
-        }
-      }
-      const missing = new Map<string, string>();
-      for (const { row } of [...toInsert, ...toUpdate])
-        if (row.companyName && !companyIds.has(key(row.companyName)))
-          missing.set(key(row.companyName), row.companyName);
-      const summary = {
-        ...summarize(statuses),
-        companiesToCreate: missing.size,
-      };
-      if (input.dryRun || (!toInsert.length && !toUpdate.length))
-        return { ...summary, created: 0, updated: 0, companiesCreated: 0 };
-      if (missing.size) {
-        const made = await client.query<{ id: string; name: string }>(
-          `insert into public.companies (workspace_id, name)
-           select $1, name from unnest($2::text[]) as t(name)
-           returning id, lower(name) as name`,
-          [workspaceId, [...missing.values()]],
-        );
-        for (const row of made.rows) companyIds.set(row.name, row.id);
-      }
-      if (toInsert.length) {
-        await client.query(
-          `insert into public.contacts (id, workspace_id, company_id, name, email, phone, job_title, notes, custom)
-           select t.id, $1, t.company_id, t.name, nullif(t.email, ''), nullif(t.phone, ''), nullif(t.job_title, ''), t.notes, t.custom::jsonb
-           from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[])
-             as t(id, company_id, name, email, phone, job_title, notes, custom)`,
-          [
-            workspaceId,
-            toInsert.map((r) => r.id),
-            toInsert.map((r) => companyIds.get(key(r.row.companyName)) ?? null),
-            toInsert.map((r) => r.row.name),
-            toInsert.map((r) => r.row.email),
-            toInsert.map((r) => r.row.phone),
-            toInsert.map((r) => r.row.jobTitle),
-            toInsert.map((r) => r.row.notes),
-            toInsert.map((r) => JSON.stringify(r.custom)),
-          ],
-        );
-        const flat = toInsert.flatMap((r) =>
-          r.row.methods.map((m, i) => ({ contactId: r.id, ...m, position: i })),
-        );
-        if (flat.length)
-          await client.query(
-            `insert into public.contact_methods (workspace_id, contact_id, kind, label, value, value_normalized, position)
-             select $1, t.contact_id, t.kind, t.label, t.value, t.normalised, t.position
-             from unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::int[])
-               as t(contact_id, kind, label, value, normalised, position)
-             on conflict do nothing`,
-            [
-              workspaceId,
-              flat.map((m) => m.contactId),
-              flat.map((m) => m.kind),
-              flat.map((m) => m.label),
-              flat.map((m) => m.value),
-              flat.map((m) =>
-                m.kind === "email"
-                  ? normaliseEmail(m.value)
-                  : normalisePhone(m.value),
-              ),
-              flat.map((m) => m.position),
-            ],
-          );
-      }
-      for (const { id, row, custom, before } of toUpdate) {
-        await client.query(
-          `update public.contacts set name = $3,
-             email = coalesce(nullif(email, ''), nullif($4, '')),
-             phone = coalesce(nullif(phone, ''), nullif($5, '')),
-             job_title = coalesce(nullif($6, ''), job_title),
-             notes = case when $7 = '' then notes else $7 end,
-             company_id = coalesce($8::uuid, company_id), custom = $9
-           where workspace_id = $1 and id = $2`,
-          [
-            workspaceId,
-            id,
-            row.name,
-            row.email,
-            row.phone,
-            row.jobTitle,
-            row.notes,
-            companyIds.get(key(row.companyName)) ?? null,
-            JSON.stringify(custom),
-          ],
-        );
-        await logChanges("contact", id, before, custom);
-        // Anything the contact did not have yet becomes a further email or number, up to ten.
-        const current = await client.query<{
-          email: string | null;
-          phone: string | null;
-          n: number;
-        }>(
-          `select email, phone, (select count(*)::int from public.contact_methods where workspace_id = $1 and contact_id = $2) as n
-           from public.contacts where workspace_id = $1 and id = $2`,
-          [workspaceId, id],
-        );
-        const c = current.rows[0]!;
-        const offered = [
-          ...(row.email ? [{ kind: "email" as const, value: row.email }] : []),
-          ...(row.phone ? [{ kind: "phone" as const, value: row.phone }] : []),
-          ...row.methods,
-        ];
-        let room = 10 - c.n;
-        for (const m of offered) {
-          const normalised =
-            m.kind === "email"
-              ? normaliseEmail(m.value)
-              : normalisePhone(m.value);
-          const primary = m.kind === "email" ? c.email : c.phone;
-          if (
-            room <= 0 ||
-            !normalised ||
-            (primary &&
-              (m.kind === "email"
-                ? normaliseEmail(primary)
-                : normalisePhone(primary)) === normalised)
-          )
-            continue;
-          const added = await client.query(
-            `insert into public.contact_methods (workspace_id, contact_id, kind, label, value, value_normalized, position)
-             values ($1, $2, $3, 'work', $4, $5, $6) on conflict do nothing`,
-            [workspaceId, id, m.kind, m.value, normalised, 10 - room],
-          );
-          if (added.rowCount) room--;
-        }
-      }
-      return {
-        ...summary,
-        created: toInsert.length,
-        updated: toUpdate.length,
-        companiesCreated: missing.size,
-      };
-    }),
+    access(request, request.params.workspaceId, (client, member) =>
+      importContacts(
+        client,
+        member,
+        request.params.workspaceId,
+        contactBody.parse(request.body),
+      ),
+    ),
   );
 
   const csvCell = (value: unknown) => {
