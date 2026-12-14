@@ -1,5 +1,6 @@
 import "./api/routes.js";
 import { isV1Request, rewriteV1 } from "./api/bearer.js";
+import { registerV1 } from "./api/v1.js";
 import { registerApiKeyRoutes } from "./api/keys.js";
 import { findPublicRoute } from "./api/registry.js";
 import fastifyStatic from "@fastify/static";
@@ -94,6 +95,7 @@ export async function buildServer({
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "no-referrer");
   });
+  registerV1(app);
   // /api/v1 is the public API: only declared routes, only with an API key.
   app.addHook("preHandler", async (request, reply) => {
     if (!isV1Request(request)) return;

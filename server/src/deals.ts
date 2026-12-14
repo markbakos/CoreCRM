@@ -36,6 +36,12 @@ const dealFields = {
 };
 const createSchema = z.strictObject({
   ...dealFields,
+  // Left out, these start empty.
+  companyId: dealFields.companyId.default(null),
+  contactId: dealFields.contactId.default(null),
+  ownerId: dealFields.ownerId.default(null),
+  amountMinor: dealFields.amountMinor.default(null),
+  notes: dealFields.notes.default(""),
   expectedCloseOn: closeFields.expectedCloseOn.default(null),
   closeReason: closeFields.closeReason.default(null),
   stageId: z.uuid(),
