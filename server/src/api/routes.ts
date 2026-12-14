@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { declareRoutes } from "./registry.js";
+import { declareRoutes, type Scope } from "./registry.js";
 import * as s from "./schemas.js";
 
 const W = "/api/workspaces/:workspaceId";
@@ -16,7 +16,6 @@ const cursorQuery = {
   limit: z.coerce.number().int().min(1).max(100).default(50),
   after: z.string().optional().describe("The nextCursor of the previous page"),
 };
-const recordTypes = z.enum(["company", "contact", "deal"]);
 const recordParams = {
   type: "company, contact or deal",
   recordId: "The record's id",
@@ -608,4 +607,119 @@ declareRoutes(
   },
 );
 
-export { recordTypes };
+const entityScope = (params: Record<string, string>): Scope | undefined =>
+  ({ company: "companies:read", contact: "contacts:read", deal: "deals:read" })[
+    params.entity ?? ""
+  ] as Scope | undefined;
+const filterNode: z.ZodType = z.lazy(() =>
+  z.union([
+    z.object({
+      op: z.enum(["and", "or"]),
+      conditions: z.array(filterNode).min(1),
+    }),
+    z.object({
+      field: z.string(),
+      op: z.string(),
+      value: z.unknown().optional(),
+    }),
+  ]),
+);
+
+declareRoutes(
+  {
+    id: "workspace.whoami",
+    method: "GET",
+    path: `${W}/whoami`,
+    scope: "workspace:read",
+    anyKey: true,
+    kind: "read",
+    summary:
+      "The workspace, the person this acts as, and the key used with its scopes",
+    response: s.whoami,
+  },
+  {
+    id: "workspace.home",
+    method: "GET",
+    path: `${W}/home`,
+    scope: "tasks:read",
+    alsoRequires: ["deals:read", "activities:read"],
+    kind: "read",
+    summary:
+      "My day: counts of overdue, due today and upcoming tasks, open deals with no next task, and what teammates changed",
+    response: s.home,
+  },
+  {
+    id: "workspace.calendar",
+    method: "GET",
+    path: `${W}/calendar`,
+    scope: "tasks:read",
+    alsoRequires: ["deals:read"],
+    kind: "read",
+    summary: "Tasks and deal close dates between two dates (up to 62 days)",
+    query: z.object({
+      from: z.iso.date(),
+      to: z.iso.date(),
+      who: z.enum(["me", "all"]).default("me"),
+    }),
+    response: s.calendar,
+  },
+  {
+    id: "workspace.search",
+    method: "GET",
+    path: `${W}/search`,
+    scope: "companies:read",
+    alsoRequires: ["contacts:read", "deals:read", "tasks:read", "notes:read"],
+    kind: "read",
+    summary:
+      "Find companies, contacts, deals, tasks and notes by part of a name, email or text",
+    query: z.object({ q: z.string().min(1).max(100) }),
+    response: s.listOf(s.searchHit),
+  },
+  {
+    id: "records.fields",
+    method: "GET",
+    path: `${W}/query/:entity/fields`,
+    scope: "companies:read",
+    scopeFor: entityScope,
+    kind: "read",
+    summary:
+      "The fields of companies, contacts or deals that can be filtered, sorted and shown, with their operators",
+    params: { entity: "company, contact or deal" },
+    response: s.listOf(s.queryField),
+  },
+  {
+    id: "records.query",
+    method: "POST",
+    path: `${W}/query/:entity`,
+    scope: "companies:read",
+    scopeFor: entityScope,
+    kind: "read",
+    safe: true,
+    summary:
+      "Find records with any combination of filters, sorting and search (reads only, up to 100 a page)",
+    params: { entity: "company, contact or deal" },
+    body: z.object({
+      filter: filterNode
+        .optional()
+        .describe(
+          "A tree of and/or groups and {field, op, value} conditions; see records.fields",
+        ),
+      sort: z
+        .array(z.object({ field: z.string(), dir: z.enum(["asc", "desc"]) }))
+        .max(3)
+        .optional(),
+      q: z.string().max(100).optional(),
+      archived: z.enum(["exclude", "include", "only"]).default("exclude"),
+      after: z
+        .string()
+        .optional()
+        .describe("The nextCursor of the previous page"),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+    }),
+    response: s.pageOf(z.union([s.company, s.contact, s.deal])),
+    example: {
+      filter: { field: "name", op: "contains", value: "acme" },
+      limit: 20,
+    },
+  },
+);

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { startApiFixture } from "./api-fixture.mjs";
-import { publicRoutes, allScopes } from "../server/dist/api/registry.js";
+import {
+  publicRoutes,
+  allScopes,
+  scopesNeeded,
+} from "../server/dist/api/registry.js";
 
 // The security gate for everything built on keys. Generated from the route registry, so a route added later is
 // covered without anyone remembering to add a test.
@@ -37,12 +41,13 @@ try {
     ).key;
 
   // 1. A key holding every scope except one is refused on exactly the routes that need that one.
-  const scopesUsed = [...new Set(routes.map((r) => r.scope))];
+  const needs = (route) => scopesNeeded(route, {});
+  const scopesUsed = [...new Set(routes.flatMap(needs))];
   for (const missing of scopesUsed) {
     const key = await makeKey(allScopes.filter((s) => s !== missing));
     for (const route of routes) {
       const response = await hit(route, key);
-      if (route.scope === missing)
+      if (needs(route).includes(missing))
         assert.equal(
           response.statusCode,
           403,
@@ -51,7 +56,7 @@ try {
       else
         assert.ok(
           ![401, 403].includes(response.statusCode),
-          `${route.id} was refused (${response.statusCode}) though ${route.scope} is granted`,
+          `${route.id} was refused (${response.statusCode}) though everything it needs is granted`,
         );
     }
     // Revoke to stay inside the active-key limit.

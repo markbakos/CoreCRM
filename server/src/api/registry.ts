@@ -36,7 +36,15 @@ export type PublicRoute = {
   /** The route as the server registers it, for example `/api/workspaces/:workspaceId/deals/:dealId`. */
   path: string;
   scope: Scope;
+  /** More scopes the key must also hold, for routes that read several kinds of record. */
+  alsoRequires?: Scope[];
+  /** For routes whose scope depends on the path, such as the kind of record being queried. */
+  scopeFor?: (params: Record<string, string>) => Scope | undefined;
   kind: Kind;
+  /** Any valid key may call this, whatever its scopes (it only describes the key itself). */
+  anyKey?: boolean;
+  /** A POST that only reads (it takes a body too large or structured for a query string). */
+  safe?: boolean;
   summary: string;
   /** Parameters in the path other than the workspace, with a plain description each. */
   params?: Record<string, string>;
@@ -70,8 +78,15 @@ export function declareRoutes(...entries: PublicRoute[]) {
       throw new Error(`${entry.id} uses the unknown scope ${entry.scope}.`);
     if (!entry.path.startsWith("/api/workspaces/:workspaceId"))
       throw new Error(`${entry.id} must be inside a workspace.`);
-    if ((entry.kind === "read") !== (entry.method === "GET"))
-      throw new Error(`${entry.id}: only GET routes may be reads.`);
+    if (entry.kind === "read" && entry.method !== "GET" && !entry.safe)
+      throw new Error(
+        `${entry.id}: a read that is not a GET must say it is safe.`,
+      );
+    if (entry.kind !== "read" && entry.method === "GET")
+      throw new Error(`${entry.id}: a GET cannot change anything.`);
+    for (const extra of entry.alsoRequires ?? [])
+      if (!isScope(extra))
+        throw new Error(`${entry.id} requires the unknown scope ${extra}.`);
     if (entry.scope.endsWith(":read") !== (entry.kind === "read"))
       throw new Error(
         `${entry.id}: reads need a read scope, writes a write scope.`,
@@ -85,3 +100,15 @@ export const publicRoutes = (): readonly PublicRoute[] => routes;
 /** The declaration for a route the server matched, or undefined when the route is not public. */
 export const findPublicRoute = (method: string, path: string) =>
   routes.find((r) => r.method === method && r.path === path);
+
+/** Every scope a key needs for this request. */
+export function scopesNeeded(
+  route: PublicRoute,
+  params: Record<string, string>,
+) {
+  if (route.anyKey) return [];
+  return [
+    route.scopeFor?.(params) ?? route.scope,
+    ...(route.alsoRequires ?? []),
+  ];
+}

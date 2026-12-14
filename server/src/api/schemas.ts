@@ -211,3 +211,102 @@ export const listOf = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item) });
 export const truncatedListOf = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), truncated: z.boolean() });
+
+export const whoami = z.object({
+  workspace: z.object({
+    id,
+    name: z.string(),
+    currency: z.string(),
+    timeZone: z.string(),
+  }),
+  person: z.object({
+    id: z.string(),
+    name: z.string(),
+    role: z.enum(["owner", "admin", "member"]),
+  }),
+  key: z
+    .object({
+      id,
+      name: z.string(),
+      prefix: z.string(),
+      scopes: z.array(z.string()),
+      expiresAt: timestamp.nullable(),
+    })
+    .nullable()
+    .describe("The API key used for this request; null when signed in"),
+});
+export const home = z.object({
+  counts: z.object({
+    overdue: z.number().int(),
+    today: z.number().int(),
+    upcoming: z.number().int(),
+  }),
+  dealsWithoutTask: z.array(
+    z.object({
+      id,
+      title: z.string(),
+      companyName: z.string().nullable(),
+      amountMinor: z.number().nullable(),
+      currency: z.string(),
+      stageName: z.string(),
+    }),
+  ),
+  recent: z.array(
+    z.object({
+      seq: z.number(),
+      kind: z.string(),
+      payload: z.record(z.string(), z.unknown()),
+      occurredAt: timestamp,
+      actorName: z.string().nullable(),
+      subjectType: z.enum(["company", "contact", "deal"]),
+      subjectId: id,
+      subjectName: z.string().nullable(),
+    }),
+  ),
+});
+const minor = z.union([z.number(), z.string()]).nullable();
+export const calendar = z.object({
+  tasks: z.array(
+    z.object({
+      id,
+      title: z.string(),
+      dueOn: date,
+      dueTime: z.string().nullable(),
+      completedAt: timestamp.nullable(),
+      assigneeId: z.string().nullable(),
+      assigneeName: z.string().nullable(),
+      companyId: id.nullable(),
+      contactId: id.nullable(),
+      dealId: id.nullable(),
+      version: z.number().int(),
+    }),
+  ),
+  deals: z.array(
+    z.object({
+      id,
+      title: z.string(),
+      expectedCloseOn: date,
+      ownerId: z.string().nullable(),
+      amountMinor: minor,
+      currency: z.string(),
+    }),
+  ),
+});
+export const searchHit = z.object({
+  type: z.enum(["company", "contact", "deal", "task", "note"]),
+  id,
+  title: z.string(),
+  subtitle: z.string(),
+  recordType: z.enum(["company", "contact", "deal"]).nullable(),
+  recordId: id.nullable(),
+});
+export const queryField = z.object({
+  key: z.string(),
+  label: z.string(),
+  type: z.string(),
+  operators: z.array(z.string()),
+  choices: z.array(z.record(z.string(), z.unknown())).nullable(),
+  custom: z.boolean(),
+  unit: z.string().nullable(),
+  sortable: z.boolean(),
+});

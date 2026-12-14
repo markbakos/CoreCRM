@@ -227,6 +227,74 @@ try {
   assert.ok(Array.isArray((await good("GET", "custom-fields")).items));
   assert.ok(Array.isArray((await good("GET", "views")).items));
 
+  // Whoami, My day, calendar, search and the general query.
+  const me = await good("GET", "whoami");
+  assert.equal(me.person.id, users.owner);
+  assert.equal(me.key.name, "v1");
+  assert.equal(me.workspace.id, W);
+  assert.ok((await good("GET", "home")).counts);
+  const week = await good(
+    "GET",
+    "calendar?from=2030-01-01&to=2030-01-31&who=all",
+  );
+  assert.ok(Array.isArray(week.tasks) && Array.isArray(week.deals));
+  const found = await good("GET", "search?q=acme");
+  assert.ok(found.items.some((hit) => hit.type === "company"));
+  const fieldList = await good("GET", "query/company/fields");
+  assert.ok(fieldList.items.some((f) => f.key === "name"));
+  const queried = await good("POST", "query/company", {
+    filter: { field: "name", op: "contains", value: "acm" },
+    limit: 5,
+  });
+  assert.equal(queried.items[0].name, "Acme");
+  assert.equal(
+    (await good("POST", "query/deal", { limit: 5 })).items[0].title,
+    "Renewal",
+  );
+  await bad("POST", "query/spaceship", {}, 400);
+  // A key without the record's read scope cannot query it, even though it can query another kind.
+  const narrow = await ok(
+    "POST",
+    "api-keys",
+    { name: "narrow", scopes: ["companies:read"] },
+    "owner",
+    201,
+  );
+  const asNarrow = (path, payload) =>
+    app.inject({
+      method: "POST",
+      url: `/api/v1/workspaces/${W}/${path}`,
+      headers: { authorization: `Bearer ${narrow.key}` },
+      payload,
+    });
+  assert.equal((await asNarrow("query/company", {})).statusCode, 200);
+  assert.equal((await asNarrow("query/contact", {})).statusCode, 403);
+  assert.equal((await asNarrow("query/deal", {})).statusCode, 403);
+  assert.equal(
+    (
+      await app.inject({
+        method: "GET",
+        url: `/api/v1/workspaces/${W}/search?q=a`,
+        headers: { authorization: `Bearer ${narrow.key}` },
+      })
+    ).statusCode,
+    403,
+    "search needs every kind of record it returns",
+  );
+
+  // The description and the reference page are public and hold no data.
+  const spec = await app.inject({ method: "GET", url: "/api/v1/openapi.json" });
+  assert.equal(spec.statusCode, 200);
+  assert.equal(spec.json().openapi, "3.1.0");
+  assert.ok(
+    spec.json().paths["/workspaces/{workspaceId}/deals/{dealId}/move"].post,
+  );
+  const page = await app.inject({ method: "GET", url: "/api/v1/docs" });
+  assert.equal(page.statusCode, 200);
+  assert.match(page.headers["content-type"], /text\/html/);
+  assert.match(page.body, /deals\.move/);
+  assert.ok(!page.body.includes(key), "the page never contains a key");
+
   // Retries: the same Idempotency-Key gives the same answer once; a different request under it is refused.
   const first = await call(
     "POST",
