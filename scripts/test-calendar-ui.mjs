@@ -4,7 +4,7 @@ import { startHarness } from "./browser-harness.mjs";
 
 // The calendar page: finding tasks by day, moving around with the keyboard, rescheduling and the private feed.
 const harness = await startHarness({
-  port: Number(process.env.CORECRM_CALENDAR_PORT ?? 43182),
+  port: Number(process.env.CORECRM_CALENDAR_PORT ?? 43191),
 });
 try {
   const { errors, workspaceId, ownerId } = harness;
