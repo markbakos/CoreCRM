@@ -32,6 +32,8 @@ export type Kind = "read" | "write" | "destructive";
 export type PublicRoute = {
   /** Stable name, such as `deals.move`; becomes the operation id and the assistant tool name. */
   id: string;
+  /** The name an assistant sees for this route, when `id` with dots made underscores is not clear enough. */
+  tool?: string;
   method: Method;
   /** The route as the server registers it, for example `/api/workspaces/:workspaceId/deals/:dealId`. */
   path: string;
