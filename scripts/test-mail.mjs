@@ -191,6 +191,121 @@ try {
   );
   assert.equal((await ok("GET", "mail/log")).items[0].status, "suppressed");
 
+  // Invitations are emailed when email is on, and the link is still returned.
+  await admin.query("delete from public.mail_log where kind = 'bulk'");
+  await ok("PUT", "mail", body());
+  smtp.messages.length = 0;
+  const invited = await ok(
+    "POST",
+    "invitations",
+    { email: "guest@person.test", role: "member" },
+    "owner",
+    201,
+  );
+  assert.equal(invited.emailed, "queued");
+  assert.match(invited.link, /#join=/);
+  await worker.tick();
+  assert.equal(smtp.messages.length, 1);
+  assert.deepEqual(smtp.messages[0].to, ["guest@person.test"]);
+  assert.ok(
+    smtp.messages[0].raw.includes("Workspace A"),
+    "names the workspace",
+  );
+  assert.ok(smtp.messages[0].raw.includes("#join="), "carries the link");
+  assert.ok(!smtp.messages[0].raw.includes(smtp.pass));
+
+  // Password reset: the same answer for known and unknown addresses, an email for the known one, a single-use link.
+  smtp.messages.length = 0;
+  const origin = { origin: "http://localhost:3000" };
+  const askReset = (email) =>
+    fx.app.inject({
+      method: "POST",
+      url: "/api/password-reset/request",
+      headers: origin,
+      payload: { email },
+    });
+  const known = await askReset("member@example.test");
+  const unknown = await askReset("nobody@example.test");
+  assert.equal(known.statusCode, 204, known.body);
+  assert.equal(unknown.statusCode, 204, unknown.body);
+  assert.equal(known.body, unknown.body, "no hint whether the account exists");
+  await worker.tick();
+  assert.equal(smtp.messages.length, 1);
+  assert.deepEqual(smtp.messages[0].to, ["member@example.test"]);
+  const token = /#reset=([A-Za-z0-9_-]{43})/.exec(
+    smtp.messages[0].raw.replaceAll("=\r\n", "").replaceAll("=3D", "="),
+  )?.[1];
+  assert.ok(token, "the email carries a reset link");
+  assert.equal(
+    (
+      await admin.query(
+        "select count(*)::int as n from public.password_resets where token_hash = $1",
+        [token],
+      )
+    ).rows[0].n,
+    0,
+    "only a hash is stored",
+  );
+  const reset = (t, password) =>
+    fx.app.inject({
+      method: "POST",
+      url: "/api/password-reset/complete",
+      headers: origin,
+      payload: { token: t, password },
+    });
+  assert.equal((await reset(token, "short")).statusCode, 400);
+  assert.equal(
+    (await reset("x".repeat(43), "a-new-long-password-1")).statusCode,
+    400,
+    "unknown token",
+  );
+  const done = await reset(token, "a-new-long-password-1");
+  assert.equal(done.statusCode, 204, done.body);
+  assert.equal(
+    (await reset(token, "another-long-password-2")).statusCode,
+    400,
+    "the link works once",
+  );
+  const signIn = (password) =>
+    fx.app.inject({
+      method: "POST",
+      url: "/api/auth/sign-in/email",
+      headers: origin,
+      payload: { email: "member@example.test", password },
+    });
+  assert.equal((await signIn("a-new-long-password-1")).statusCode, 200);
+  assert.notEqual((await signIn("a-different-password-9")).statusCode, 200);
+  // Every other session was ended by the reset.
+  assert.equal(
+    (
+      await fx.app.inject({
+        method: "GET",
+        url: "/api/session",
+        headers: { cookie: fx.cookies?.member ?? "" },
+      })
+    ).statusCode,
+    401,
+  );
+
+  // Asking too often for one address is refused, and an expired link no longer works.
+  await admin.query(
+    "update public.password_resets set expires_at = now() - interval '1 minute'",
+  );
+  const stale = await askReset("member@example.test");
+  assert.equal(stale.statusCode, 204);
+  assert.equal((await askReset("member@example.test")).statusCode, 204);
+  assert.equal(
+    (await askReset("member@example.test")).statusCode,
+    429,
+    "capped per address",
+  );
+
+  // The sign-in page can ask whether email is on, learning nothing else.
+  assert.deepEqual(
+    (await fx.app.inject({ method: "GET", url: "/api/email-status" })).json(),
+    { enabled: true },
+  );
+
   // Removing the workspace's settings turns it off again.
   assert.equal((await ok("DELETE", "mail")).enabled, false);
 

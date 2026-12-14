@@ -28,7 +28,12 @@ import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
 import { registerSetupRoutes } from "./setup.js";
 import { registerImportRoutes } from "./imports.js";
 import { registerJobRoutes } from "./jobs.js";
-import { registerMailRoutes, type MailConfig } from "./mail.js";
+import { registerPasswordResetRoutes } from "./password-reset.js";
+import {
+  registerEmailStatusRoute,
+  registerMailRoutes,
+  type MailConfig,
+} from "./mail.js";
 
 interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
@@ -94,7 +99,11 @@ export async function buildServer({
     registerImportRoutes(app, access);
     registerJobRoutes(app, access);
     if (mail) registerMailRoutes(app, access, mail);
-    registerTeamRoutes(app, access, identity.origin);
+    registerTeamRoutes(app, access, identity.origin, mail);
+    if (mail) {
+      registerEmailStatusRoute(app, identity.pool, mail);
+      registerPasswordResetRoutes(app, identity.pool, identity.origin, mail);
+    }
     registerInvitationRoutes(app, identity.auth, identity.pool);
     registerSetupRoutes(app, identity.pool, identity.setupCode);
   }

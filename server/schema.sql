@@ -653,10 +653,45 @@ create table public.mail_log (
 );
 create index mail_log_workspace_idx on public.mail_log (workspace_id, created_at desc);
 
+
+-- Password reset by email: the emailed token is stored only as a hash, works once, and the function that
+-- applies it is the only way for the app to change a password.
+create table public.password_resets (
+    token_hash text primary key,
+    user_id text not null references public.auth_users ("id") on delete cascade,
+    expires_at timestamptz not null,
+    used_at timestamptz,
+    created_at timestamptz not null default statement_timestamp()
+);
+create index password_resets_user_idx on public.password_resets (user_id);
+
+create function public.reset_password(p_token_hash text, p_password_hash text)
+returns text language plpgsql security definer set search_path = pg_catalog as $$
+declare
+    pending public.password_resets;
+begin
+    select * into pending from public.password_resets where token_hash = p_token_hash for update;
+    if not found or pending.used_at is not null or pending.expires_at <= statement_timestamp() then
+        raise exception 'reset_invalid' using errcode = 'P0001';
+    end if;
+    update public.auth_accounts set password = p_password_hash, "updatedAt" = now()
+    where "userId" = pending.user_id and "providerId" = 'credential';
+    if not found then
+        raise exception 'reset_invalid' using errcode = 'P0001';
+    end if;
+    update public.password_resets set used_at = statement_timestamp()
+    where user_id = pending.user_id and used_at is null;
+    -- A reset signs the person out everywhere.
+    delete from public.auth_sessions where "userId" = pending.user_id;
+    return pending.user_id;
+end;
+$$;
+
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
     public.pipelines, public.pipeline_stages, public.workspace_invitations,
     public.tasks, public.notes, public.activities, public.custom_fields, public.contact_methods,
-    public.tags, public.record_tags, public.views, public.merges, public.jobs, public.mail_settings, public.mail_log from public;
+    public.tags, public.record_tags, public.views, public.merges, public.jobs, public.mail_settings, public.mail_log, public.password_resets from public;
+revoke execute on function public.reset_password(text, text) from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
     public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text),
@@ -690,6 +725,8 @@ grant select, insert, update on public.tasks, public.notes, public.custom_fields
 grant select, insert, update, delete on public.contact_methods, public.tags to corecrm_runtime;
 grant select, insert, delete on public.record_tags to corecrm_runtime;
 grant select, insert, update, delete on public.jobs, public.mail_settings, public.mail_log to corecrm_runtime;
+grant select, insert on public.password_resets to corecrm_runtime;
+grant execute on function public.reset_password(text, text) to corecrm_runtime;
 -- The timeline is append-only for the application.
 grant select, insert on public.activities to corecrm_runtime;
 

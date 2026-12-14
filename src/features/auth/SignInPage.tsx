@@ -1,18 +1,25 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { RequestError } from "../../shared/lib/apiRequest";
 import { Button } from "../../shared/ui/Button";
 import { AuthPage, AuthPanel } from "../../shared/ui/AuthPage";
 import { Form, FormField } from "../../shared/ui/FormField";
 import { useAsyncSubmit } from "../../shared/hooks/useAsyncSubmit";
-import { signIn } from "./api";
+import { getEmailStatus, signIn } from "./api";
+import { ForgotPasswordForm } from "./PasswordReset";
 import { Hint, Notice } from "../../shared/ui/Notice";
 
 export type SignInFormProps = {
   onSignedIn: () => void;
   email?: string;
+  /** Shows "Forgot password?" when set. */
+  onForgotPassword?: () => void;
 };
 
-export function SignInForm({ onSignedIn, email }: SignInFormProps) {
+export function SignInForm({
+  onSignedIn,
+  email,
+  onForgotPassword,
+}: SignInFormProps) {
   const [draftEmail, setDraftEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +76,11 @@ export function SignInForm({ onSignedIn, email }: SignInFormProps) {
       <Button type="submit" variant="primary" size="lg" disabled={isPending}>
         {isPending ? "Signing in…" : "Sign in"}
       </Button>
+      {onForgotPassword && (
+        <Button variant="text" onClick={onForgotPassword}>
+          Forgot password?
+        </Button>
+      )}
     </Form>
   );
 }
@@ -78,11 +90,31 @@ export type SignInPageProps = {
 };
 
 export function SignInPage({ onSignedIn }: SignInPageProps) {
+  const [canReset, setCanReset] = useState(false);
+  const [view, setView] = useState<"signin" | "forgot">("signin");
+  // Offered only when the server can send email; if the check fails the page simply omits it.
+  useEffect(() => {
+    const controller = new AbortController();
+    getEmailStatus(controller.signal).then(
+      (status) => setCanReset(status.enabled),
+      () => undefined,
+    );
+    return () => controller.abort();
+  }, []);
   return (
     <AuthPage>
       <AuthPanel>
-        <h1>Sign in to CoreCRM</h1>
-        <SignInForm onSignedIn={onSignedIn} />
+        <h1>
+          {view === "forgot" ? "Reset your password" : "Sign in to CoreCRM"}
+        </h1>
+        {view === "forgot" ? (
+          <ForgotPasswordForm onBack={() => setView("signin")} />
+        ) : (
+          <SignInForm
+            onSignedIn={onSignedIn}
+            {...(canReset ? { onForgotPassword: () => setView("forgot") } : {})}
+          />
+        )}
       </AuthPanel>
     </AuthPage>
   );

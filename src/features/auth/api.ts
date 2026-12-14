@@ -36,3 +36,26 @@ export function signOut() {
     method: "POST",
   });
 }
+
+/** Whether the server can send email, which decides whether "Forgot password?" is offered. */
+export function getEmailStatus(signal?: AbortSignal) {
+  return apiRequest("/api/email-status", z.object({ enabled: z.boolean() }), {
+    signal,
+  });
+}
+
+export function requestPasswordReset(email: string) {
+  return apiRequest("/api/password-reset/request", z.undefined(), {
+    method: "POST",
+    body: { email },
+    trustServerMessage: "validation",
+  });
+}
+
+export function completePasswordReset(token: string, password: string) {
+  return apiRequest("/api/password-reset/complete", z.undefined(), {
+    method: "POST",
+    body: { token, password },
+    trustServerMessage: "validation",
+  });
+}

@@ -60,3 +60,41 @@ create index mail_log_workspace_idx on public.mail_log (workspace_id, created_at
 
 revoke all on table public.mail_settings, public.mail_log from public;
 grant select, insert, update, delete on public.mail_settings, public.mail_log to corecrm_runtime;
+
+-- Password reset by email: the emailed token is stored only as a hash, works once, and the function that
+-- applies it is the only way for the app to change a password.
+create table public.password_resets (
+    token_hash text primary key,
+    user_id text not null references public.auth_users ("id") on delete cascade,
+    expires_at timestamptz not null,
+    used_at timestamptz,
+    created_at timestamptz not null default statement_timestamp()
+);
+create index password_resets_user_idx on public.password_resets (user_id);
+
+create function public.reset_password(p_token_hash text, p_password_hash text)
+returns text language plpgsql security definer set search_path = pg_catalog as $$
+declare
+    pending public.password_resets;
+begin
+    select * into pending from public.password_resets where token_hash = p_token_hash for update;
+    if not found or pending.used_at is not null or pending.expires_at <= statement_timestamp() then
+        raise exception 'reset_invalid' using errcode = 'P0001';
+    end if;
+    update public.auth_accounts set password = p_password_hash, "updatedAt" = now()
+    where "userId" = pending.user_id and "providerId" = 'credential';
+    if not found then
+        raise exception 'reset_invalid' using errcode = 'P0001';
+    end if;
+    update public.password_resets set used_at = statement_timestamp()
+    where user_id = pending.user_id and used_at is null;
+    -- A reset signs the person out everywhere.
+    delete from public.auth_sessions where "userId" = pending.user_id;
+    return pending.user_id;
+end;
+$$;
+
+revoke all on table public.password_resets from public;
+revoke execute on function public.reset_password(text, text) from public;
+grant select, insert on public.password_resets to corecrm_runtime;
+grant execute on function public.reset_password(text, text) to corecrm_runtime;

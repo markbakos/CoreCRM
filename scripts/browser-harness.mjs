@@ -58,6 +58,7 @@ export async function startHarness({
     url.username = login;
     url.password = dbPassword;
     resources.runtime = new Pool({ connectionString: url.toString(), max: 5 });
+    const mailSecret = randomBytes(32).toString("hex");
     resources.app = await buildServer({
       checkDatabase: async () => undefined,
       staticRoot: fileURLToPath(new URL("../dist", import.meta.url)),
@@ -71,7 +72,7 @@ export async function startHarness({
         origin,
         setupCode,
       },
-      mail: { secret: randomBytes(32).toString("hex"), server: null },
+      mail: { secret: mailSecret, server: null },
     });
     await resources.app.listen({ host: "127.0.0.1", port });
     resources.browser = await chromium.launch({
@@ -136,6 +137,8 @@ export async function startHarness({
     };
     return {
       admin,
+      runtime: resources.runtime,
+      mailSecret,
       origin,
       post,
       password,

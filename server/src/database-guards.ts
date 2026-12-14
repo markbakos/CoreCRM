@@ -14,6 +14,11 @@ const databaseErrors: Record<string, [number, string, string]> = {
     "INVITATION_EMAIL",
     "Sign in with the email address this invitation was sent to.",
   ],
+  reset_invalid: [
+    400,
+    "RESET_INVALID",
+    "This reset link is no longer valid. Ask for a new one.",
+  ],
   account_exists: [
     409,
     "ACCOUNT_EXISTS",

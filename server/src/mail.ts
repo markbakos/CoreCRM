@@ -127,7 +127,8 @@ async function savedSettings(db: Db, workspaceId: string) {
   ).rows[0];
 }
 
-type Options = { secret: string; server: ServerMail | null };
+export type MailOptions = { secret: string; server: ServerMail | null };
+type Options = MailOptions;
 
 /** The settings a workspace sends with: its own if saved, otherwise the server's, otherwise none. */
 export async function loadMailConfig(
@@ -501,4 +502,38 @@ export function registerMailRoutes(
       return { items: result.rows };
     }),
   );
+}
+
+/** Queues an email to a person using the first of their workspaces that has email set up. Returns whether it was queued. */
+export async function queueMailForUser(
+  pool: Pool,
+  userId: string,
+  kind: string,
+  message: Message,
+  options: Pick<Options, "server">,
+) {
+  const spaces = await pool.query<{ workspace_id: string }>(
+    "select workspace_id from public.workspace_members where user_id = $1 order by workspace_id",
+    [userId],
+  );
+  for (const { workspace_id } of spaces.rows)
+    if (
+      (await queueMail(pool, workspace_id, kind, message, options)) === "queued"
+    )
+      return true;
+  return false;
+}
+
+/** Whether any email is set up, so the sign-in page knows to offer "Forgot password?". Reveals nothing else. */
+export function registerEmailStatusRoute(
+  app: FastifyInstance,
+  pool: Pool,
+  options: Pick<Options, "server">,
+) {
+  app.get("/api/email-status", async () => ({
+    enabled:
+      !!options.server ||
+      (await pool.query("select 1 from public.mail_settings limit 1"))
+        .rowCount! > 0,
+  }));
 }
