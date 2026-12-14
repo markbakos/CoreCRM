@@ -696,6 +696,23 @@ create table public.webhook_deliveries (
 create index webhook_deliveries_hook_idx on public.webhook_deliveries (webhook_id, created_at desc);
 create index webhook_deliveries_created_idx on public.webhook_deliveries (created_at);
 
+-- Who did what to the workspace's access and data-leaving settings: keys, webhooks, members, exports, mail.
+-- The application can add and (for retention) remove rows; nothing edits them.
+create table public.audit_events (
+    seq bigint generated always as identity primary key,
+    id uuid not null unique default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    actor_id text,
+    api_key_id uuid references public.api_keys (id),
+    kind text not null check (char_length(kind) <= 40),
+    subject text check (char_length(subject) <= 200),
+    detail jsonb not null default '{}' check (pg_column_size(detail) <= 4096),
+    occurred_at timestamptz not null default statement_timestamp()
+);
+create index audit_events_workspace_idx on public.audit_events (workspace_id, seq desc);
+create index audit_events_kind_idx on public.audit_events (workspace_id, kind, seq desc);
+create index audit_events_occurred_idx on public.audit_events (occurred_at);
+
 
 -- Email: optional. A workspace can have its own SMTP settings; without them the server's SMTP_URL is used, and without that nothing is sent.
 
@@ -928,6 +945,8 @@ revoke all on table public.api_keys from public;
 grant select, insert, update on public.api_keys to corecrm_runtime;
 revoke all on table public.webhooks, public.webhook_deliveries from public;
 grant select, insert, update, delete on public.webhooks, public.webhook_deliveries to corecrm_runtime;
+revoke all on table public.audit_events from public;
+grant select, insert, delete on public.audit_events to corecrm_runtime;
 revoke all on table public.idempotency_keys from public;
 grant select, insert, update, delete on public.idempotency_keys to corecrm_runtime;
 grant select, insert on public.instance_settings to corecrm_runtime;

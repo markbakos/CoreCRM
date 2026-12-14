@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { throttle } from "../database-guards.js";
+import { recordAudit } from "../audit.js";
 import { ApiError } from "../http-errors.js";
 import type { WorkspaceMember, WorkspaceRole } from "../roles.js";
 import { hashKey, looksLikeKey } from "./keys.js";
@@ -237,11 +238,25 @@ async function inTransaction<T>(
     await client.query("select set_config('corecrm.api_key_id', $1, true)", [
       identity.keyId,
     ]);
-    await client.query(
-      `update public.api_keys set last_used_at = statement_timestamp()
-       where id = $1 and (last_used_at is null or last_used_at < statement_timestamp() - interval '1 minute')`,
+    // Use is noted in the audit log about once an hour per key, not once per request.
+    const touched = await client.query<{
+      touched: number;
+      before: Date | null;
+    }>(
+      `with old as (select last_used_at from public.api_keys where id = $1),
+       upd as (update public.api_keys set last_used_at = statement_timestamp()
+         where id = $1 and (last_used_at is null or last_used_at < statement_timestamp() - interval '1 minute') returning id)
+       select (select count(*)::int from upd) as touched, (select last_used_at from old) as before`,
       [identity.keyId],
     );
+    const { touched: wrote, before } = touched.rows[0]!;
+    if (wrote && (!before || before.getTime() < Date.now() - 3_600_000))
+      await recordAudit(
+        client,
+        identity.workspaceId,
+        identity.userId,
+        "key.used",
+      );
     if (replayKey && idempotency) {
       // A second try of the same request waits here for the first to finish, then gets its answer.
       const reserved = await client.query(

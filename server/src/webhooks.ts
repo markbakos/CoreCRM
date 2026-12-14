@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { recordAudit } from "./audit.js";
 import { ApiError } from "./http-errors.js";
 import { enqueueJob, type JobHandler } from "./jobs.js";
 export { queueWebhookEvents } from "./webhook-events.js";
@@ -187,6 +188,14 @@ export function registerWebhookRoutes(
           member.userId,
         ],
       );
+      await recordAudit(
+        client,
+        request.params.workspaceId,
+        member.userId,
+        "webhook.created",
+        input.name,
+        { webhookId: result.rows[0].id, url: input.url, events: input.events },
+      );
       // The signing secret is shown here once.
       return { ...result.rows[0], secret };
     });
@@ -215,6 +224,14 @@ export function registerWebhookRoutes(
       );
       if (!result.rowCount)
         throw new ApiError(404, "NOT_FOUND", "Webhook not found.");
+      await recordAudit(
+        client,
+        request.params.workspaceId,
+        member.userId,
+        "webhook.updated",
+        result.rows[0].name,
+        { webhookId: result.rows[0].id, changed: Object.keys(input) },
+      );
       return result.rows[0];
     }),
   );
@@ -223,11 +240,19 @@ export function registerWebhookRoutes(
     await admin(request, async (client, member) => {
       requireAdmin(member);
       const result = await client.query(
-        "delete from public.webhooks where workspace_id = $1 and id = $2 returning id",
+        "delete from public.webhooks where workspace_id = $1 and id = $2 returning id, name",
         [request.params.workspaceId, z.uuid().parse(request.params.webhookId)],
       );
       if (!result.rowCount)
         throw new ApiError(404, "NOT_FOUND", "Webhook not found.");
+      await recordAudit(
+        client,
+        request.params.workspaceId,
+        member.userId,
+        "webhook.deleted",
+        result.rows[0].name,
+        { webhookId: result.rows[0].id },
+      );
     });
     return reply.code(204).send();
   });
@@ -270,6 +295,17 @@ export function registerWebhookRoutes(
           dedupeKey: `webhook:${result.rows[0]!.id}:replay:${randomUUID()}`,
           maxAttempts: 6,
         });
+        await recordAudit(
+          client,
+          request.params.workspaceId,
+          member.userId,
+          "webhook.replayed",
+          null,
+          {
+            webhookId: request.params.webhookId,
+            deliveryId: request.params.deliveryId,
+          },
+        );
         return { queued: true };
       });
       return reply.code(202).send(body);

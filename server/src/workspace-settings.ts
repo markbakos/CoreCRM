@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { recordAudit } from "./audit.js";
 import { z } from "zod";
 import { currencyCode } from "./currency.js";
 import { ApiError } from "./http-errors.js";
@@ -65,6 +66,14 @@ export function registerWorkspaceRoutes(
           input.timeZone ?? null,
           input.closeReasons ?? null,
         ],
+      );
+      await recordAudit(
+        client,
+        request.params.workspaceId,
+        member.userId,
+        "workspace.settings_changed",
+        input.name,
+        { currency: input.defaultCurrency, timeZone: input.timeZone ?? null },
       );
       return readSettings(client, request.params.workspaceId, member.role);
     }),

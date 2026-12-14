@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { recordAudit } from "./audit.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -214,6 +215,14 @@ export function registerTeamRoutes(
               new Date(Date.now() + inviteLifetimeMs),
             ],
           );
+          await recordAudit(
+            client,
+            workspaceId,
+            member.userId,
+            "member.invited",
+            input.email,
+            { role: input.role },
+          );
           const link = `${origin}/#join=${token}`;
           // Email is optional: when it is off the link shown to the inviter is all there is.
           let emailed: Awaited<ReturnType<typeof queueMail>> = "off";
@@ -276,6 +285,14 @@ export function registerTeamRoutes(
         );
         if (!result.rowCount)
           throw new ApiError(404, "NOT_FOUND", "Invitation not found.");
+        await recordAudit(
+          client,
+          request.params.workspaceId,
+          member.userId,
+          "invitation.revoked",
+          null,
+          { invitationId: request.params.invitationId },
+        );
         return { ok: true };
       }),
   );
@@ -292,6 +309,14 @@ export function registerTeamRoutes(
           request.params.userId,
           input.role,
         ]);
+        await recordAudit(
+          client,
+          request.params.workspaceId,
+          member.userId,
+          "member.role_changed",
+          request.params.userId,
+          { role: input.role },
+        );
         return { ok: true };
       }),
     ),
@@ -309,6 +334,14 @@ export function registerTeamRoutes(
           request.params.userId,
           input.reassignTo,
         ]);
+        await recordAudit(
+          client,
+          request.params.workspaceId,
+          member.userId,
+          "member.removed",
+          request.params.userId,
+          { reassignedTo: input.reassignTo },
+        );
         return { ok: true };
       }),
     ),

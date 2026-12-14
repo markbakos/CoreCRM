@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { recordAudit } from "./audit.js";
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -171,6 +172,12 @@ export function registerWorkspaceTransferRoutes(
             [request.params.workspaceId],
           )
         ).rows[0]!;
+        await recordAudit(
+          client,
+          request.params.workspaceId,
+          member.userId,
+          "workspace.exported",
+        );
         return JSON.stringify({
           format,
           version: formatVersion,
@@ -202,6 +209,12 @@ export function registerWorkspaceTransferRoutes(
       access(request, request.params.workspaceId, async (client, member) => {
         requireAdmin(member);
         const workspaceId = request.params.workspaceId;
+        await recordAudit(
+          client,
+          workspaceId,
+          member.userId,
+          "workspace.imported",
+        );
         const parsed = fileSchema.safeParse(request.body);
         if (!parsed.success)
           throw new ApiError(

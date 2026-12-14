@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { recordAudit } from "../audit.js";
 import { ApiError } from "../http-errors.js";
 import { requireAdmin, type WorkspaceAccess } from "../roles.js";
 import { allScopes } from "./registry.js";
@@ -99,6 +100,19 @@ export function registerApiKeyRoutes(
             input.rateLimitPerMin,
           ],
         );
+        await recordAudit(
+          client,
+          request.params.workspaceId,
+          member.userId,
+          "key.created",
+          input.name,
+          {
+            keyId: result.rows[0]!.id,
+            scopes: [...new Set(input.scopes)],
+            roleCeiling: input.roleCeiling,
+            expiresInDays: input.expiresInDays,
+          },
+        );
         const row = await client.query(
           `select ${select} from public.api_keys k join public.auth_users u on u.id = k.created_by where k.id = $1`,
           [result.rows[0]!.id],
@@ -118,11 +132,19 @@ export function registerApiKeyRoutes(
         requireAdmin(member);
         const result = await client.query(
           `update public.api_keys set revoked_at = statement_timestamp()
-           where workspace_id = $1 and id = $2 and revoked_at is null returning id`,
+           where workspace_id = $1 and id = $2 and revoked_at is null returning id, name`,
           [request.params.workspaceId, z.uuid().parse(request.params.keyId)],
         );
         if (!result.rowCount)
           throw new ApiError(404, "NOT_FOUND", "Key not found.");
+        await recordAudit(
+          client,
+          request.params.workspaceId,
+          member.userId,
+          "key.revoked",
+          result.rows[0].name,
+          { keyId: result.rows[0].id },
+        );
       },
     );
     return reply.code(204).send();

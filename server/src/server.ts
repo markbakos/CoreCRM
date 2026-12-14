@@ -3,6 +3,7 @@ import { isV1Request, rewriteV1 } from "./api/bearer.js";
 import { registerV1 } from "./api/v1.js";
 import { registerApiKeyRoutes } from "./api/keys.js";
 import { registerWebhookRoutes } from "./webhooks.js";
+import { registerAuditRoutes } from "./audit.js";
 import { registerWhoamiRoute } from "./api/whoami.js";
 import { buildOpenApi, renderDocs } from "./api/openapi.js";
 import { findPublicRoute } from "./api/registry.js";
@@ -135,6 +136,7 @@ export async function buildServer({
     registerRelationshipRoutes(app, access);
     registerApiKeyRoutes(app, access);
     registerWebhookRoutes(app, access);
+    registerAuditRoutes(app, access);
     registerWhoamiRoute(app, access);
     registerWorkspaceRoutes(app, access);
     registerPipelineRoutes(app, access);
