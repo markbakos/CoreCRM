@@ -28,7 +28,7 @@ try {
   await expect(repeats).toBeDisabled();
   await editor.getByLabel("What needs to be done").fill("Send the invoice");
   await editor.getByRole("button", { name: "Today", exact: true }).click();
-  await editor.getByLabel("Time (optional)").fill("18:00");
+  await editor.getByLabel("Time (optional)").fill("23:59");
   await remind.selectOption("60");
   await repeats.selectOption("week");
   await editor.getByLabel("Every how many weeks").fill("2");

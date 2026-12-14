@@ -74,7 +74,16 @@ export async function startHarness({
       },
       mail: { secret: mailSecret, server: null },
     });
-    await resources.app.listen({ host: "127.0.0.1", port });
+    // The fixed ports sit in the range the system hands out to outgoing connections, so one may be briefly taken.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await resources.app.listen({ host: "127.0.0.1", port });
+        break;
+      } catch (error) {
+        if (error?.code !== "EADDRINUSE" || attempt >= 20) throw error;
+        await delay(500);
+      }
+    }
     resources.browser = await chromium.launch({
       executablePath:
         process.env.CHROMIUM_PATH ||
