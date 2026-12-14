@@ -1,3 +1,4 @@
+import "./api/routes.js";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";

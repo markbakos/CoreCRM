@@ -85,6 +85,11 @@ const resources = [
   {
     table: "companies",
     fields: companyFields,
+    createDefaults: {
+      domain: companyFields.domain.default(""),
+      industry: companyFields.industry.default(""),
+      notes: companyFields.notes.default(""),
+    },
     columns: ["name", "domain", "industry", "notes", "archived_at", "custom"],
     keys: ["name", "domain", "industry", "notes", "archivedAt", "custom"],
     select: `id, name, coalesce(domain, '') as domain, coalesce(industry, '') as industry,
@@ -97,6 +102,13 @@ const resources = [
   {
     table: "contacts",
     fields: contactFields,
+    createDefaults: {
+      email: contactFields.email.default(""),
+      phone: contactFields.phone.default(""),
+      jobTitle: contactFields.jobTitle.default(""),
+      notes: contactFields.notes.default(""),
+      companyId: contactFields.companyId.default(null),
+    },
     columns: [
       "name",
       "email",
@@ -142,8 +154,10 @@ export function registerRelationshipRoutes(
 ) {
   for (const resource of resources) {
     const path = `/api/workspaces/:workspaceId/${resource.table}`;
+    // Text fields may be left out when creating; they start empty.
     const createSchema = z.strictObject({
       ...resource.fields,
+      ...resource.createDefaults,
       archivedAt: archivedAt.default(null),
       requestId: z.uuid().optional(),
     });
