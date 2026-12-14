@@ -35,6 +35,7 @@
     "test:db:jobs": "node scripts/test-jobs.mjs",
     "test:db:mail": "node scripts/test-mail.mjs",
     "test:db:notifications": "node scripts/test-notifications.mjs",
+    "test:db:reminders": "node scripts/test-reminders.mjs",
     "test:db:upgrade": "node scripts/test-upgrade.mjs",
     "test:db:team": "node scripts/test-team.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",

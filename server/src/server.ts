@@ -20,6 +20,7 @@ import { registerTagRoutes } from "./tags.js";
 import { registerViewRoutes } from "./views.js";
 import { registerHomeRoutes } from "./home.js";
 import { registerSearchRoutes } from "./search.js";
+import { enableReminders } from "./reminders.js";
 import { registerTaskRoutes } from "./tasks.js";
 import { registerTimelineRoutes } from "./timeline.js";
 import { registerWorkspaceRoutes } from "./workspace-settings.js";
@@ -103,6 +104,7 @@ export async function buildServer({
     registerSearchRoutes(app, access);
     registerImportRoutes(app, access);
     registerJobRoutes(app, access);
+    enableReminders();
     configureNotifications({
       origin: identity.origin,
       queueEmail: mail
