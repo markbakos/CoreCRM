@@ -566,7 +566,7 @@ declareRoutes(
     summary: "Set exactly which tags a record has",
     params: recordParams,
     body: z.object({ tagIds: z.array(id).max(20) }),
-    response: z.object({ tags: z.array(s.tag) }),
+    response: s.listOf(s.tag),
   },
   // Reference data
   {

@@ -75,6 +75,8 @@ jobs:
           npm run test:db:health
           npm run test:db:api-registry
           npm run test:db:api-keys
+          npm run test:db:api-key-isolation
+          npm run test:db:api-v1
       - name: Browser workflow tests
         run: |
           npm run test:signed-in

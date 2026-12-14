@@ -501,6 +501,17 @@ create table public.api_keys (
 create index api_keys_workspace_idx on public.api_keys (workspace_id, created_at desc);
 create index api_keys_creator_idx on public.api_keys (created_by);
 
+-- A retried request carries an Idempotency-Key; the answer to the first try is kept for a day and sent again.
+create table public.idempotency_keys (
+    -- a hash of the API key and the caller's Idempotency-Key, so keys cannot collide or be guessed across callers
+    key_hash bytea primary key check (octet_length(key_hash) = 32),
+    workspace_id uuid not null references public.workspaces (id),
+    request_hash bytea not null check (octet_length(request_hash) = 32),
+    response jsonb check (pg_column_size(response) <= 1048576),
+    created_at timestamptz not null default statement_timestamp()
+);
+create index idempotency_keys_created_idx on public.idempotency_keys (created_at);
+
 create table public.activities (
     seq bigint generated always as identity primary key,
     id uuid not null unique default gen_random_uuid(),
@@ -880,6 +891,8 @@ grant select, insert, delete on public.watches to corecrm_runtime;
 grant select, insert, update, delete on public.import_runs, public.import_parts to corecrm_runtime;
 revoke all on table public.api_keys from public;
 grant select, insert, update on public.api_keys to corecrm_runtime;
+revoke all on table public.idempotency_keys from public;
+grant select, insert, update, delete on public.idempotency_keys to corecrm_runtime;
 grant select, insert on public.instance_settings to corecrm_runtime;
 grant select, insert, update, delete on public.push_subscriptions to corecrm_runtime;
 grant select, insert, update, delete on public.notifications, public.notification_prefs, public.user_settings to corecrm_runtime;

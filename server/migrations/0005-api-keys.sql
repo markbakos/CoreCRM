@@ -25,3 +25,16 @@ grant select, insert, update on public.api_keys to corecrm_runtime;
 
 -- Changes made through a key say which key made them.
 alter table public.activities add column api_key_id uuid references public.api_keys (id);
+
+-- A retried request carries an Idempotency-Key; the answer to the first try is kept for a day and sent again.
+create table public.idempotency_keys (
+    -- a hash of the API key and the caller's Idempotency-Key, so keys cannot collide or be guessed across callers
+    key_hash bytea primary key check (octet_length(key_hash) = 32),
+    workspace_id uuid not null references public.workspaces (id),
+    request_hash bytea not null check (octet_length(request_hash) = 32),
+    response jsonb check (pg_column_size(response) <= 1048576),
+    created_at timestamptz not null default statement_timestamp()
+);
+create index idempotency_keys_created_idx on public.idempotency_keys (created_at);
+revoke all on table public.idempotency_keys from public;
+grant select, insert, update, delete on public.idempotency_keys to corecrm_runtime;

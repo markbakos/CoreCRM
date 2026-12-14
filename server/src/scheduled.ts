@@ -124,6 +124,9 @@ export function maintenanceHandler(pool: Pool): JobHandler {
       "delete from public.mail_log where created_at < statement_timestamp() - interval '90 days'",
     );
     await pool.query(
+      "delete from public.idempotency_keys where created_at < statement_timestamp() - interval '1 day'",
+    );
+    await pool.query(
       "delete from public.import_runs where created_at < statement_timestamp() - interval '30 days' and status <> 'running'",
     );
     await pool.query(
