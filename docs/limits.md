@@ -24,6 +24,8 @@ What CoreCRM covers, what it deliberately leaves out, and what has been checked.
 - A merge can be undone for 7 days. A record can have up to 20 tags. Extra emails and phones on a contact (up to 10 in all) are additional to the main email and phone; search, duplicate checks and import matching use all of them; the main ones are what lists, exports and the timeline show.
 - The workspace file moves a whole workspace from the browser edition into an empty server workspace. It carries records, fields, tags, shared views and history, not accounts or sign-in details; people in the file are mapped to the person loading it.
 
+- The public API is a preview. It covers companies, contacts, deals, tasks, notes, tags and reference data; managing keys, webhooks, people and settings, imports, merging and deleting stay in the app. Webhook deliveries can repeat or arrive out of order, and cannot reach private networks unless the operator allows it (see [webhooks](webhooks.md)).
+
 ## Things to keep in mind
 
 - **Security.** Passwords are stored as salted hashes, sessions are cookie based, invitation tokens are stored only as hashes, the web process uses a database login that cannot change the schema or edit memberships, and writes must come from your own address. The code has not had an independent security audit. Report problems as described in [SECURITY.md](../SECURITY.md).

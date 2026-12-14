@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased - Open platform
+
+An API, webhooks and an audit log, so other programs can work with your data safely. The upgrade is automatic (database version 5); take a backup first.
+
+- **API keys:** owners and admins make keys in Settings, Developers: a name, read only, read and write or chosen by kind of data, a ceiling on the role it acts as, and an expiry (one year by default). The key is shown once and only a fingerprint is stored. A key acts as the person who made it and stops when they lose access; its changes show in the timeline and audit log by key name.
+- **Public API (preview):** companies, contacts, deals, tasks, notes, tags, pipelines, custom fields, saved views, activity, My day, the calendar, search and filtered record queries under `/api/v1`. Partial updates, `ETag` and `If-Match`, `Idempotency-Key` for safe retries, `fields=` selection, per-key rate limits, and responses that carry only declared fields. An OpenAPI description and a reference page are served at `/api/v1/openapi.json` and `/api/v1/docs`. See [API](docs/api.md).
+- **Webhooks:** a signed message to an address of your choice when something changes, queued with the change, retried with growing waits, resendable from a delivery log, with a test button. Addresses on private networks are refused. See [webhooks](docs/webhooks.md).
+- **Audit log:** who made or revoked keys, changed webhooks, roles, invitations, workspace and email settings, and exported data, with filters and a spreadsheet download. Kept 400 days. See [security](docs/security.md).
+- **Fixes:** the settings tabs no longer collapse when the section below is tall. Creating a deal, company, contact or task needs only its essential fields.
+
 ## 1.3.0 - Stay in the loop
 
 Reminders, notifications, a calendar and optional email. The upgrade is automatic (database version 4); take a backup first.
