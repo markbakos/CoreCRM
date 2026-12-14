@@ -19,6 +19,7 @@ import {
 import { registerPipelineRoutes } from "../../server/src/pipelines";
 import { registerRelationshipRoutes } from "../../server/src/relationships";
 import { registerSearchRoutes } from "../../server/src/search";
+import { registerCalendarRoutes } from "../../server/src/calendar";
 import { registerTaskRoutes } from "../../server/src/tasks";
 import { registerWatchRoutes } from "../../server/src/watches";
 import { registerTimelineRoutes } from "../../server/src/timeline";
@@ -89,6 +90,7 @@ export function createLocalApi(db: PGlite) {
   registerDealRoutes(fastify, access);
   registerTaskRoutes(fastify, access);
   registerWatchRoutes(fastify, access);
+  registerCalendarRoutes(fastify, access);
   registerTimelineRoutes(fastify, access);
   registerHomeRoutes(fastify, access);
   registerNotificationRoutes(fastify, access, { stream: false });

@@ -10,6 +10,7 @@ Stay in the loop (in progress).
 - **Reminders and repeating tasks:** remind me 0 minutes, 15 minutes, an hour or a day before a task is due, snooze it, and repeat it daily, weekly on chosen days, or monthly by date or weekday, ending never, after a count or on a date. Finishing a repeating task late skips the dates that have passed.
 - **Stalled deals and daily digest:** set "stalled after N days" on a pipeline and the owner is told once when a deal with no activity and no planned task goes quiet. An opt-in morning email lists what is overdue, due today and stalled, and is skipped when empty.
 - **Mentions and watching:** mention teammates in a note and they are notified once, even if you edit the note; follow a company, contact or deal to hear when someone else adds a note, moves it or changes its owner.
+- **Calendar feed:** a calendar view of tasks and expected deal close dates (API in this step), and a private subscription link for Google, Apple or Outlook calendars. The link is shown once, replaceable and removable, and shows only your own tasks and deals.
 
 ## 1.2.0
 

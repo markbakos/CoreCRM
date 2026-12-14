@@ -21,6 +21,8 @@ import { registerViewRoutes } from "./views.js";
 import { registerHomeRoutes } from "./home.js";
 import { registerSearchRoutes } from "./search.js";
 import { enableReminders } from "./reminders.js";
+import { registerCalendarRoutes } from "./calendar.js";
+import { registerIcsRoutes } from "./ics-feed.js";
 import { registerTaskRoutes } from "./tasks.js";
 import { registerWatchRoutes } from "./watches.js";
 import { registerTimelineRoutes } from "./timeline.js";
@@ -101,6 +103,8 @@ export async function buildServer({
     registerDealRoutes(app, access);
     registerTaskRoutes(app, access);
     registerWatchRoutes(app, access);
+    registerCalendarRoutes(app, access);
+    registerIcsRoutes(app, access, identity.pool, identity.origin);
     registerTimelineRoutes(app, access);
     registerHomeRoutes(app, access);
     registerSearchRoutes(app, access);
