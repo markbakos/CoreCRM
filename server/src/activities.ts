@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { ApiError } from "./http-errors.js";
+import { isWatchedEvent, notifyWatchers } from "./watches.js";
 
 // The three kinds of record a timeline, note or task can belong to.
 export const subjectTypes = ["company", "contact", "deal"] as const;
@@ -34,6 +35,8 @@ export async function recordActivity(
       JSON.stringify(payload),
     ],
   );
+  if (isWatchedEvent(kind))
+    await notifyWatchers(client, workspaceId, actorId, subject, kind, payload);
 }
 
 export async function assertRecordExists(

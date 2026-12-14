@@ -22,6 +22,7 @@ import { registerHomeRoutes } from "./home.js";
 import { registerSearchRoutes } from "./search.js";
 import { enableReminders } from "./reminders.js";
 import { registerTaskRoutes } from "./tasks.js";
+import { registerWatchRoutes } from "./watches.js";
 import { registerTimelineRoutes } from "./timeline.js";
 import { registerWorkspaceRoutes } from "./workspace-settings.js";
 import { registerWorkspaceTransferRoutes } from "./workspace-transfer.js";
@@ -99,6 +100,7 @@ export async function buildServer({
     registerViewRoutes(app, access);
     registerDealRoutes(app, access);
     registerTaskRoutes(app, access);
+    registerWatchRoutes(app, access);
     registerTimelineRoutes(app, access);
     registerHomeRoutes(app, access);
     registerSearchRoutes(app, access);
