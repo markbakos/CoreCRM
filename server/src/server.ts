@@ -2,6 +2,7 @@ import "./api/routes.js";
 import { isV1Request, rewriteV1 } from "./api/bearer.js";
 import { registerV1 } from "./api/v1.js";
 import { registerApiKeyRoutes } from "./api/keys.js";
+import { registerWhoamiRoute } from "./api/whoami.js";
 import { findPublicRoute } from "./api/registry.js";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
@@ -115,6 +116,7 @@ export async function buildServer({
     const access = createWorkspaceAccess(identity.auth, identity.pool);
     registerRelationshipRoutes(app, access);
     registerApiKeyRoutes(app, access);
+    registerWhoamiRoute(app, access);
     registerWorkspaceRoutes(app, access);
     registerPipelineRoutes(app, access);
     registerCustomFieldRoutes(app, access);

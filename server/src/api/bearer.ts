@@ -6,7 +6,12 @@ import { throttle } from "../database-guards.js";
 import { ApiError } from "../http-errors.js";
 import type { WorkspaceMember, WorkspaceRole } from "../roles.js";
 import { hashKey, looksLikeKey } from "./keys.js";
-import { findPublicRoute, publicRoutes, type PublicRoute } from "./registry.js";
+import {
+  findPublicRoute,
+  publicRoutes,
+  scopesNeeded,
+  type PublicRoute,
+} from "./registry.js";
 
 // Requests under /api/v1 are rewritten to the route behind them; this remembers which ones came that way.
 const viaV1 = new WeakSet<object>();
@@ -159,8 +164,12 @@ export async function runWithKey<T>(
     throw refused(
       "The person who made this key no longer has access to this workspace.",
     );
-  if (!row.scopes.includes(route.scope))
-    throw refused(`This key does not allow ${route.scope}.`, 403, "FORBIDDEN");
+  for (const needed of scopesNeeded(
+    route,
+    request.params as Record<string, string>,
+  ))
+    if (!row.scopes.includes(needed))
+      throw refused(`This key does not allow ${needed}.`, 403, "FORBIDDEN");
 
   try {
     await throttle(pool, `key:${row.id}`, 60_000, row.rate_limit_per_min);
