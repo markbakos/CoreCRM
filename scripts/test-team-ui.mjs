@@ -87,6 +87,39 @@ try {
     .getByRole("button", { name: "Discard changes", exact: true })
     .click();
 
+  // Stalled deals: a number of days turns the flag on, and saving the stages again leaves it alone.
+  await owner.getByLabel("Flag deals with no activity after (days)").fill("14");
+  await owner
+    .getByRole("button", { name: "Save pipeline", exact: true })
+    .click();
+  await expect
+    .poll(
+      async () =>
+        (
+          await admin.query(
+            "select stalled_after_days as d from public.pipelines limit 1",
+          )
+        ).rows[0].d,
+    )
+    .toBe(14);
+  await expect(
+    owner.getByLabel("Flag deals with no activity after (days)"),
+  ).toHaveValue("14");
+  await owner.getByLabel("Flag deals with no activity after (days)").fill("");
+  await owner
+    .getByRole("button", { name: "Save pipeline", exact: true })
+    .click();
+  await expect
+    .poll(
+      async () =>
+        (
+          await admin.query(
+            "select stalled_after_days as d from public.pipelines limit 1",
+          )
+        ).rows[0].d,
+    )
+    .toBe(null);
+
   // Invite a teammate and share the link.
   await settingsTab(owner, "Team");
   await owner.getByLabel("Email address").fill("sam@example.test");

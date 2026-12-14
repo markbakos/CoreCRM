@@ -16,6 +16,8 @@ export const pipelineSchema = z.object({
   name: z.string(),
   position: z.number().int(),
   archivedAt: timestamp,
+  /** Days without activity after which an open deal with no upcoming task is flagged; null turns it off. */
+  stalledAfterDays: z.number().int().positive().nullable(),
   version: z.number().int().positive(),
   stages: z.array(stageSchema),
 });

@@ -5,6 +5,7 @@ import { useUnsavedGuard } from "../../shared/hooks/useUnsavedGuard";
 import { RequestError } from "../../shared/lib/apiRequest";
 import { Button, IconButton } from "../../shared/ui/Button";
 import { Form, FormField, FormRow } from "../../shared/ui/FormField";
+import { isLocalMode } from "../../shared/lib/appMode";
 import type { DealsApi, Pipeline, StageDraft } from "../deals";
 import { Hint, Notice, StatusMessage } from "../../shared/ui/Notice";
 import { Actions, Stack } from "../../shared/ui/Stack";
@@ -27,10 +28,13 @@ function toRows(pipeline: Pipeline): Row[] {
       kind: stage.kind,
     }));
 }
-function rowsFingerprint(name: string, rows: readonly Row[]) {
+const stalledText = (days: number | null) =>
+  days === null ? "" : String(days);
+function rowsFingerprint(name: string, rows: readonly Row[], stalled = "") {
   return JSON.stringify([
     name,
     rows.map(({ id, name, kind }) => [id, name, kind]),
+    stalled,
   ]);
 }
 
@@ -87,8 +91,16 @@ function PipelineEditor({
   const [hasConflict, setHasConflict] = useState(false);
   const [newName, setNewName] = useState("");
   const { isPending, submit } = useAsyncSubmit();
+  const [stalled, setStalled] = useState(
+    stalledText(pipeline.stalledAfterDays),
+  );
   const isDirty =
-    rowsFingerprint(name, rows) !== rowsFingerprint(pipeline.name, initialRows);
+    rowsFingerprint(name, rows, stalled) !==
+    rowsFingerprint(
+      pipeline.name,
+      initialRows,
+      stalledText(pipeline.stalledAfterDays),
+    );
   useUnsavedGuard(isDirty, isPending);
 
   function move(index: number, by: -1 | 1) {
@@ -163,6 +175,9 @@ function PipelineEditor({
               name: name.trim(),
               archivedAt: null,
               expectedVersion: pipeline.version,
+              ...(isLocalMode
+                ? {}
+                : { stalledAfterDays: stalled ? Number(stalled) : null }),
               stages: rows.map(({ id, name, kind }) => ({
                 ...(id ? { id } : {}),
                 name: name.trim(),
@@ -181,6 +196,21 @@ function PipelineEditor({
             onChange={(event) => setName(event.target.value)}
           />
         </FormField>
+        {!isLocalMode && (
+          <FormField
+            label="Flag deals with no activity after (days)"
+            hint="Leave empty to turn off. The owner of an open deal with no activity for this long and no upcoming task is told once."
+          >
+            <input
+              type="number"
+              min={1}
+              max={365}
+              disabled={!canEdit || isPending}
+              value={stalled}
+              onChange={(event) => setStalled(event.target.value)}
+            />
+          </FormField>
+        )}
         <FieldGroup legend="Stages, in order" disabled={!canEdit || isPending}>
           <ControlList isOrdered>
             {rows.map((row, index) => (
