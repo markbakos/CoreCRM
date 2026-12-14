@@ -15,7 +15,7 @@ try {
   );
 
   let report = await ok("GET", "health", undefined, "owner");
-  assert.equal(report.schemaVersion, 4);
+  assert.equal(report.schemaVersion, 5);
   assert.deepEqual(report.jobs, {
     queued: 0,
     running: 0,

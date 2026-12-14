@@ -478,6 +478,29 @@ create table public.notes (
 create index notes_subject_idx on public.notes (workspace_id, subject_type, subject_id);
 create index notes_body_trgm_idx on public.notes using gin (lower(body) gin_trgm_ops);
 
+-- API keys: a script, an automation tool or an AI assistant acts as the person who made the key, never with more than they can do.
+create table public.api_keys (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    name text not null check (char_length(name) between 1 and 80),
+    -- the first characters of the key, shown in lists so a key can be recognised without revealing it
+    prefix text not null check (char_length(prefix) between 8 and 20),
+    key_hash bytea not null unique check (octet_length(key_hash) = 32),
+    scopes text[] not null check (cardinality(scopes) between 1 and 60),
+    -- the highest role the key may act with; the person's own role still applies on top
+    role_ceiling text not null check (role_ceiling in ('admin', 'member')),
+    created_by text not null references public.auth_users (id),
+    created_at timestamptz not null default statement_timestamp(),
+    expires_at timestamptz,
+    last_used_at timestamptz,
+    revoked_at timestamptz,
+    -- writes become suggested changes that a person approves (used by the assistant connector)
+    approval_mode boolean not null default false,
+    rate_limit_per_min integer not null default 120 check (rate_limit_per_min between 1 and 6000)
+);
+create index api_keys_workspace_idx on public.api_keys (workspace_id, created_at desc);
+create index api_keys_creator_idx on public.api_keys (created_by);
+
 create table public.activities (
     seq bigint generated always as identity primary key,
     id uuid not null unique default gen_random_uuid(),
@@ -487,7 +510,8 @@ create table public.activities (
     subject_id uuid not null,
     kind text not null check (char_length(kind) <= 40),
     payload jsonb not null default '{}' check (pg_column_size(payload) <= 16384),
-    occurred_at timestamptz not null default statement_timestamp()
+    occurred_at timestamptz not null default statement_timestamp(),
+    api_key_id uuid references public.api_keys (id)
 );
 create index activities_subject_idx on public.activities
     (workspace_id, subject_type, subject_id, occurred_at desc, seq desc);
@@ -854,6 +878,8 @@ grant select, insert, delete on public.password_resets to corecrm_runtime;
 grant select, insert, update, delete on public.health_reports to corecrm_runtime;
 grant select, insert, delete on public.watches to corecrm_runtime;
 grant select, insert, update, delete on public.import_runs, public.import_parts to corecrm_runtime;
+revoke all on table public.api_keys from public;
+grant select, insert, update on public.api_keys to corecrm_runtime;
 grant select, insert on public.instance_settings to corecrm_runtime;
 grant select, insert, update, delete on public.push_subscriptions to corecrm_runtime;
 grant select, insert, update, delete on public.notifications, public.notification_prefs, public.user_settings to corecrm_runtime;
@@ -864,7 +890,7 @@ grant select, insert on public.activities to corecrm_runtime;
 -- Which schema version this database is at. Migrations move it forward.
 create table public.schema_version (version integer not null);
 create unique index schema_version_single_row on public.schema_version ((true));
-insert into public.schema_version (version) values (4);
+insert into public.schema_version (version) values (5);
 revoke all on table public.schema_version from public;
 grant select on public.schema_version to corecrm_runtime;
 

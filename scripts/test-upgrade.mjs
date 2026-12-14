@@ -60,6 +60,7 @@ try {
   for (const name of Object.values(names))
     await installer.query(`create database ${name}`);
   const old = new Pool({ connectionString: urlFor(names.old) });
+  old.on("error", () => {});
   const fresh = new Pool({ connectionString: urlFor(names.fresh) });
   await fresh.query(currentSchema);
   await fresh.end();
@@ -128,10 +129,12 @@ try {
     if (!ready) await delay(100);
   }
   assert.ok(ready, `Server did not start after the upgrade.\n${output}`);
-  assert.match(output, /Upgraded the database to version 4/);
+  assert.match(output, /Upgraded the database to version 5/);
 
   const upgraded = new Pool({ connectionString: urlFor(names.old) });
+  upgraded.on("error", () => {}); // the databases are dropped while idle connections remain
   const fresh2 = new Pool({ connectionString: urlFor(names.fresh) });
+  fresh2.on("error", () => {});
   const [a, b] = [await shape(upgraded), await shape(fresh2)];
   for (const key of Object.keys(a))
     assert.deepEqual(
@@ -165,7 +168,7 @@ try {
   assert.equal(
     (await upgraded.query("select version from public.schema_version")).rows[0]
       .version,
-    4,
+    5,
   );
   await upgraded.end();
   await fresh2.end();
