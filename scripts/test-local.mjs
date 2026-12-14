@@ -199,12 +199,19 @@ try {
   });
   await taskEditor.getByLabel("What needs to be done").fill("Call the studio");
   await taskEditor.getByRole("button", { name: "Today", exact: true }).click();
+  // Due at midnight with a reminder at that time, so it has already come up.
+  await taskEditor.getByLabel("Time (optional)").fill("00:00");
+  await taskEditor.getByLabel("Remind the assignee").selectOption("0");
   await taskEditor
     .getByRole("button", { name: "Save task", exact: true })
     .click();
   await expect(
-    page.getByRole("region", { name: "Today", exact: true }),
+    page.getByRole("region", { name: "Overdue", exact: true }),
   ).toContainText("Call the studio");
+  // There is no background worker in this edition, so the reminder shows in the tab, once.
+  await expect(page.getByText("Task due: Call the studio")).toBeVisible();
+  await page.getByRole("button", { name: "Snooze 1 hour" }).click();
+  await expect(page.getByText("Task due: Call the studio")).not.toBeVisible();
   await page.getByRole("link", { name: "Pipeline", exact: true }).click();
   await page
     .locator("button.action-card", { hasText: "First local deal" })
