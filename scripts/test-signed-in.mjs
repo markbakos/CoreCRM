@@ -23,6 +23,7 @@ const password = randomBytes(24).toString("hex"),
 const port = Number(process.env.CORECRM_BROWSER_PORT ?? 43175),
   origin = `http://127.0.0.1:${port}`;
 let admin, runtime, app, browser;
+let passed = false;
 try {
   await installer.query(`create database ${database}`);
   const url = new URL(process.env.DATABASE_URL);
@@ -371,10 +372,13 @@ try {
     page.getByRole("heading", { name: "Sign in to CoreCRM" }),
   ).toBeVisible();
   assert.deepEqual(errors, []);
+  passed = true;
   console.log(
     "Signed-in browser workflow passed: login, empty workspace, durable records/reload, pending guard, conflicts, lost-response retry, server search/pagination, company picker, session recovery with retained draft, mobile layout and logout.",
   );
 } finally {
+  // Shutting down can occasionally hang on an open connection; a passed run must not wait for it forever.
+  setTimeout(() => process.exit(passed ? 0 : 1), 60_000).unref();
   await browser?.close();
   await app?.close();
   await runtime?.end();

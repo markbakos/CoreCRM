@@ -16,6 +16,7 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
@@ -29,6 +30,9 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/corecrm
     steps:
+      # The browser tests listen on fixed ports around 43000; keep the system's own outgoing ports clear of them.
+      - name: Keep test ports free
+        run: sudo sysctl -w net.ipv4.ip_local_port_range="49152 65535"
       - uses: actions/checkout@v4
         with:
           # The upgrade test reads the schema of an earlier release from its tag.
@@ -81,6 +85,7 @@ jobs:
           npm run test:db:audit
           npm run test:db:mcp
           npm run test:db:suggestions
+          npm run test:db:examples
       - name: Browser workflow tests
         run: |
           npm run test:signed-in

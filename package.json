@@ -51,6 +51,7 @@
     "test:db:audit": "node scripts/test-audit.mjs",
     "test:db:mcp": "node scripts/test-mcp.mjs",
     "test:db:suggestions": "node scripts/test-suggestions.mjs",
+    "test:db:examples": "node scripts/test-examples.mjs",
     "test:db:upgrade": "node scripts/test-upgrade.mjs",
     "test:db:team": "node scripts/test-team.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",

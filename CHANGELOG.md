@@ -10,6 +10,7 @@ An API, webhooks and an audit log, so other programs can work with your data saf
 - **Audit log:** who made or revoked keys, changed webhooks, roles, invitations, workspace and email settings, and exported data, with filters and a spreadsheet download. Kept 400 days. See [security](docs/security.md).
 - **Assistant connector (MCP):** a key can also be used by an AI assistant at `/mcp`: one tool per API route, reference data and single records as resources, and ready-made prompts, all limited by the key's access, with results marked as data so text inside records is not taken as instructions.
 - **Approval for assistants:** a key can be set so its changes wait as suggestions. People approve (optionally after editing) or reject them in Suggestions, which shows what would change; an approved change is made as that key and recorded in the audit log with who approved it.
+- **Examples:** runnable curl, Node and Python programs and a webhook signature checker in `examples`, checked against the server in tests, and guides for [assistants](docs/mcp.md) and [other tools](docs/integrations.md).
 - **Fixes:** the settings tabs no longer collapse when the section below is tall. Creating a deal, company, contact or task needs only its essential fields.
 
 ## 1.3.0 - Stay in the loop
