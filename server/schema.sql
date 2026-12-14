@@ -723,6 +723,7 @@ create table public.notification_prefs (
     kind text not null check (char_length(kind) between 1 and 40),
     in_app boolean not null default true,
     email boolean not null default false,
+    push boolean not null default false,
     primary key (workspace_id, user_id, kind),
     constraint notification_prefs_member_fk foreign key (workspace_id, user_id)
         references public.workspace_members (workspace_id, user_id) on delete cascade
@@ -796,12 +797,25 @@ create table public.import_parts (
     rows jsonb not null check (pg_column_size(rows) <= 16777216),
     primary key (run_id, seq)
 );
+create table public.instance_settings (
+    key text primary key check (char_length(key) <= 60),
+    value jsonb not null check (pg_column_size(value) <= 8192)
+);
+create table public.push_subscriptions (
+    id uuid primary key default gen_random_uuid(),
+    user_id text not null references public.auth_users (id) on delete cascade,
+    endpoint text not null unique check (char_length(endpoint) <= 1000),
+    p256dh text not null check (char_length(p256dh) <= 200),
+    auth text not null check (char_length(auth) <= 100),
+    created_at timestamptz not null default statement_timestamp()
+);
+create index push_subscriptions_user_idx on public.push_subscriptions (user_id);
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
     public.pipelines, public.pipeline_stages, public.workspace_invitations,
     public.tasks, public.notes, public.activities, public.custom_fields, public.contact_methods,
     public.tags, public.record_tags, public.views, public.merges, public.jobs, public.mail_settings, public.mail_log, public.password_resets,
     public.notifications, public.notification_prefs, public.user_settings, public.health_reports, public.watches,
-    public.import_runs, public.import_parts from public;
+    public.import_runs, public.import_parts, public.instance_settings, public.push_subscriptions from public;
 revoke execute on function public.reset_password(text, text) from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
@@ -840,6 +854,8 @@ grant select, insert, delete on public.password_resets to corecrm_runtime;
 grant select, insert, update, delete on public.health_reports to corecrm_runtime;
 grant select, insert, delete on public.watches to corecrm_runtime;
 grant select, insert, update, delete on public.import_runs, public.import_parts to corecrm_runtime;
+grant select, insert on public.instance_settings to corecrm_runtime;
+grant select, insert, update, delete on public.push_subscriptions to corecrm_runtime;
 grant select, insert, update, delete on public.notifications, public.notification_prefs, public.user_settings to corecrm_runtime;
 grant execute on function public.reset_password(text, text) to corecrm_runtime;
 -- The timeline is append-only for the application.

@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { buildServer, MissingStaticIndexError } from "./server.js";
 import { createAuth } from "./auth.js";
 import { importRunHandler } from "./import-runs.js";
+import { pushJobHandler, webPushSender } from "./push.js";
 import { createJobWorker } from "./jobs.js";
 import { taskReminderHandler } from "./reminders.js";
 import {
@@ -177,6 +178,10 @@ async function start(): Promise<void> {
     schedules,
     handlers: {
       "import.run": importRunHandler(pool),
+      "push.send": pushJobHandler(
+        pool,
+        webPushSender(pool, config.secret, config.origin),
+      ),
       "task.remind": taskReminderHandler(pool),
       "deals.stalled": stalledDealsHandler(pool),
       "digest.send": digestHandler(pool),

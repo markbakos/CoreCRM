@@ -12,6 +12,7 @@ Stay in the loop (in progress).
 - **Mentions and watching:** mention teammates in a note and they are notified once, even if you edit the note; follow a company, contact or deal to hear when someone else adds a note, moves it or changes its owner.
 - **Calendar feed:** a calendar view of tasks and expected deal close dates (API in this step), and a private subscription link for Google, Apple or Outlook calendars. The link is shown once, replaceable and removable, and shows only your own tasks and deals.
 - **Large imports:** files of more than 10,000 rows (up to 100,000) can be uploaded in parts and imported in the background with progress and a row-numbered report. A stopped server carries on where it left off, and an import can be cancelled; what was already imported stays. (The import page uses this in a later step.)
+- **Push notifications and installable app:** phones and browsers can subscribe to push (needs the site to be served over HTTPS), reminders and mentions are pushed by default and every kind is switchable. CoreCRM can be installed to a home screen. Keys are made automatically and kept encrypted.
 
 ## 1.2.0
 
