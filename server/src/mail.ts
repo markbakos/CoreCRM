@@ -4,6 +4,7 @@ import {
   hkdfSync,
   randomBytes,
 } from "node:crypto";
+import { recordAudit } from "./audit.js";
 import type { FastifyInstance } from "fastify";
 import nodemailer from "nodemailer";
 import type { Pool } from "pg";
@@ -434,6 +435,14 @@ export function registerMailRoutes(
           input.fromAddress,
         ],
       );
+      await recordAudit(
+        client,
+        workspaceId,
+        member.userId,
+        "mail.settings_changed",
+        input.host,
+        { passwordChanged: input.password !== undefined },
+      );
       return status(client, workspaceId);
     }),
   );
@@ -445,6 +454,12 @@ export function registerMailRoutes(
       await client.query(
         "delete from public.mail_settings where workspace_id = $1",
         [request.params.workspaceId],
+      );
+      await recordAudit(
+        client,
+        request.params.workspaceId,
+        member.userId,
+        "mail.settings_removed",
       );
       return status(client, request.params.workspaceId);
     }),

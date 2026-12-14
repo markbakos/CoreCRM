@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { ApiError } from "./http-errors.js";
 import { isWatchedEvent, notifyWatchers } from "./watches.js";
+import { queueWebhookEvents } from "./webhook-events.js";
 
 // The three kinds of record a timeline, note or task can belong to.
 export const subjectTypes = ["company", "contact", "deal"] as const;
@@ -23,10 +24,14 @@ export async function recordActivity(
   kind: string,
   payload: Record<string, unknown> = {},
 ) {
-  await client.query(
+  const inserted = await client.query<{
+    id: string;
+    api_key_id: string | null;
+  }>(
     // A request made with an API key says which one (set by the key's access check; empty otherwise).
     `insert into public.activities (workspace_id, actor_id, subject_type, subject_id, kind, payload, api_key_id)
-     values ($1, $2, $3, $4, $5, $6, nullif(current_setting('corecrm.api_key_id', true), '')::uuid)`,
+     values ($1, $2, $3, $4, $5, $6, nullif(current_setting('corecrm.api_key_id', true), '')::uuid)
+     returning id, api_key_id`,
     [
       workspaceId,
       actorId,
@@ -36,6 +41,15 @@ export async function recordActivity(
       JSON.stringify(payload),
     ],
   );
+  await queueWebhookEvents(client, {
+    id: inserted.rows[0]!.id,
+    workspaceId,
+    kind,
+    actorId,
+    subject,
+    payload,
+    viaApiKey: inserted.rows[0]!.api_key_id !== null,
+  });
   if (isWatchedEvent(kind))
     await notifyWatchers(client, workspaceId, actorId, subject, kind, payload);
 }

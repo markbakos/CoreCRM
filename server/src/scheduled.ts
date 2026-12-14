@@ -2,6 +2,8 @@ import type { Pool } from "pg";
 import type { JobHandler } from "./jobs.js";
 import { loadFieldDefs, normaliseValue } from "./custom-values.js";
 import { emailPerson, notify } from "./notifications.js";
+import { cleanOldDeliveries } from "./webhooks.js";
+import { cleanOldAudit } from "./audit.js";
 
 // What runs on a schedule: stalled deals, the daily digest, tidying old rows and the nightly data check.
 export const schedules = [
@@ -123,6 +125,8 @@ export function maintenanceHandler(pool: Pool): JobHandler {
     await pool.query(
       "delete from public.mail_log where created_at < statement_timestamp() - interval '90 days'",
     );
+    await cleanOldDeliveries(pool);
+    await cleanOldAudit(pool);
     await pool.query(
       "delete from public.idempotency_keys where created_at < statement_timestamp() - interval '1 day'",
     );
