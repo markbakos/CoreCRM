@@ -6,7 +6,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -33,7 +33,7 @@ jobs:
       # The browser tests listen on fixed ports around 43000; keep the system's own outgoing ports clear of them.
       - name: Keep test ports free
         run: sudo sysctl -w net.ipv4.ip_local_port_range="49152 65535"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The upgrade test reads the schema of an earlier release from its tag.
           fetch-depth: 0
@@ -107,7 +107,7 @@ jobs:
   install:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install from source with the installer
         run: ./install.sh
       - name: Health, backup and restore round trip
