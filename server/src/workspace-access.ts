@@ -2,6 +2,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { Pool } from "pg";
 import { z } from "zod";
 import type { Auth } from "./auth.js";
+import { bearerOf, runWithKey } from "./api/bearer.js";
 import { ApiError } from "./http-errors.js";
 
 export { requireAdmin } from "./roles.js";
@@ -14,6 +15,9 @@ import type { WorkspaceAccess, WorkspaceRole } from "./roles.js";
 
 export function createWorkspaceAccess(auth: Auth, pool: Pool): WorkspaceAccess {
   return async (request, workspaceId, work) => {
+    // A request that brings an API key is judged by the key alone; a cookie sent with it is ignored.
+    if (bearerOf(request) !== undefined)
+      return runWithKey(pool, request, workspaceId, work);
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
     });

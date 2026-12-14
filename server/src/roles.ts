@@ -3,7 +3,12 @@ import type { PoolClient } from "pg";
 import { ApiError } from "./http-errors.js";
 
 export type WorkspaceRole = "owner" | "admin" | "member";
-export type WorkspaceMember = { userId: string; role: WorkspaceRole };
+export type WorkspaceMember = {
+  userId: string;
+  role: WorkspaceRole;
+  /** Set when the request used an API key. */
+  apiKeyId?: string;
+};
 
 export type WorkspaceAccess = <T>(
   request: FastifyRequest,

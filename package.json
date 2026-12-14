@@ -42,6 +42,8 @@
     "test:db:import-runs": "node scripts/test-import-runs.mjs",
     "test:db:push": "node scripts/test-push.mjs",
     "test:db:health": "node scripts/test-health.mjs",
+    "test:db:api-registry": "node scripts/test-api-registry.mjs",
+    "test:db:api-keys": "node scripts/test-api-keys.mjs",
     "test:db:upgrade": "node scripts/test-upgrade.mjs",
     "test:db:team": "node scripts/test-team.mjs",
     "test:signed-in": "node scripts/test-signed-in.mjs",

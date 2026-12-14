@@ -61,6 +61,10 @@ const withTimeNeedsDate = (task: {
 const createSchema = z
   .strictObject({
     ...taskFields,
+    // Left out, a new task has no assignee and no date.
+    assigneeId: taskFields.assigneeId.default(null),
+    dueOn: dueFields.dueOn.default(null),
+    dueTime: dueFields.dueTime.default(null),
     companyId: z.uuid().nullable().default(null),
     contactId: z.uuid().nullable().default(null),
     dealId: z.uuid().nullable().default(null),
@@ -213,6 +217,16 @@ export function registerTaskRoutes(
           truncated: result.rows.length > maxListed,
         };
       }),
+  );
+
+  app.get<Params>(`${path}/:taskId`, async (request) =>
+    access(request, request.params.workspaceId, (client) =>
+      readTask(
+        client,
+        request.params.workspaceId,
+        z.uuid().parse(request.params.taskId),
+      ),
+    ),
   );
 
   app.post<{ Params: { workspaceId: string } }>(
