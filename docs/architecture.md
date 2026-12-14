@@ -28,7 +28,7 @@ A small `isLocalMode` flag (`src/shared/lib/appMode.ts`) hides what the browser-
 
 ## Service
 
-`server/src/server.ts` builds a testable Fastify app; `main.ts` owns configuration, one bounded connection pool, startup and shutdown. Routes live in focused modules: `relationships`, `pipelines`, `deals`, `workspace-settings`, `team`, `imports`, `setup` and the auth routes. All workspace routes go through one access wrapper that checks the session and live membership, then runs the work in a single transaction. `roles.ts` holds the role types and `http-errors.ts` the single mapping from errors to responses, so the server and the browser-only edition behave identically.
+`server/src/server.ts` builds a testable Fastify app; `main.ts` owns configuration, one bounded connection pool, startup and shutdown. Routes live in focused modules: `relationships`, `pipelines`, `deals`, `workspace-settings`, `team`, `imports`, `setup`, `jobs` (the queue, its worker and its admin routes) and the auth routes. All workspace routes go through one access wrapper that checks the session and live membership, then runs the work in a single transaction. `roles.ts` holds the role types and `http-errors.ts` the single mapping from errors to responses, so the server and the browser-only edition behave identically.
 
 `bootstrap.ts` lets the service start from an empty database given only the owner connection and `AUTH_SECRET`: it applies the schema, creates a restricted login whose password is derived from the secret, and the service then connects as that login. A setup code derived from the same secret guards first-run setup. `GET /api/health/ready` reports whether setup is pending or complete.
 

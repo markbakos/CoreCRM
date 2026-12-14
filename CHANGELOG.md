@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Stay in the loop (in progress).
+
+- **Background jobs:** the server now works through a queue of background jobs stored in the database. Jobs survive restarts, retry with increasing waits, and cannot run twice at once, even with several servers. Owners and admins can list, retry and cancel their workspace's jobs. Nothing uses the queue yet; reminders, email and notifications build on it in this release. The upgrade is automatic (database version 4).
+
 ## 1.2.0
 
 Fit your business.

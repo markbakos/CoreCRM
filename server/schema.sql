@@ -597,10 +597,33 @@ create table public.merges (
 );
 create index merges_survivor_idx on public.merges (workspace_id, entity, survivor_id);
 
+create table public.jobs (
+    id uuid primary key default gen_random_uuid(),
+    -- null for work that belongs to the whole installation
+    workspace_id uuid references public.workspaces (id),
+    kind text not null check (char_length(kind) between 1 and 60),
+    payload jsonb not null default '{}' check (pg_column_size(payload) <= 65536),
+    -- at most one job per key, ever; enqueueing the same key again does nothing
+    dedupe_key text check (char_length(dedupe_key) <= 200),
+    status text not null default 'queued' check (status in ('queued', 'running', 'done', 'failed', 'cancelled')),
+    run_at timestamptz not null default statement_timestamp(),
+    attempts integer not null default 0 check (attempts >= 0),
+    max_attempts integer not null default 5 check (max_attempts between 1 and 20),
+    -- a running job whose lease has passed was left behind by a stopped worker
+    locked_until timestamptz,
+    last_error text check (char_length(last_error) <= 500),
+    created_at timestamptz not null default statement_timestamp(),
+    finished_at timestamptz
+);
+create unique index jobs_dedupe_idx on public.jobs (dedupe_key) where dedupe_key is not null;
+create index jobs_due_idx on public.jobs (run_at) where status = 'queued';
+create index jobs_lease_idx on public.jobs (locked_until) where status = 'running';
+create index jobs_workspace_idx on public.jobs (workspace_id, created_at desc);
+
 revoke all on table public.workspaces, public.companies, public.contacts, public.deals,
     public.pipelines, public.pipeline_stages, public.workspace_invitations,
     public.tasks, public.notes, public.activities, public.custom_fields, public.contact_methods,
-    public.tags, public.record_tags, public.views, public.merges from public;
+    public.tags, public.record_tags, public.views, public.merges, public.jobs from public;
 revoke execute on function public.accept_invitation(text, text, text, text),
     public.accept_invitation_existing(text, text), public.change_member_role(uuid, text, text, text),
     public.remove_member(uuid, text, text, text), public.transfer_ownership(uuid, text, text),
@@ -633,13 +656,14 @@ grant select, insert, update on public.tasks, public.notes, public.custom_fields
     public.merges to corecrm_runtime;
 grant select, insert, update, delete on public.contact_methods, public.tags to corecrm_runtime;
 grant select, insert, delete on public.record_tags to corecrm_runtime;
+grant select, insert, update, delete on public.jobs to corecrm_runtime;
 -- The timeline is append-only for the application.
 grant select, insert on public.activities to corecrm_runtime;
 
 -- Which schema version this database is at. Migrations move it forward.
 create table public.schema_version (version integer not null);
 create unique index schema_version_single_row on public.schema_version ((true));
-insert into public.schema_version (version) values (3);
+insert into public.schema_version (version) values (4);
 revoke all on table public.schema_version from public;
 
 commit;

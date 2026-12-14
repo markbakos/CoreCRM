@@ -21,6 +21,10 @@ The app refuses to prepare a database that already holds other tables, so give C
 
 The web process uses a restricted database login with no permission to change the schema, create accounts directly or edit memberships. Those operations run through narrowly scoped database functions. Schema changes arrive as numbered migrations that the server applies on start (see [deploy.md](deploy.md#updating)); with a plain `DATABASE_URL` and no `DATABASE_ADMIN_URL` the server does not change the schema, so apply the files in `server/migrations` yourself.
 
+## Background jobs
+
+The server runs a worker inside the same process. It takes jobs from the `jobs` table in order, one worker per job even with several servers on the same database, and gives a job up to five attempts with waits of 30 seconds doubling to an hour. A job left running by a server that stopped is picked up again after two minutes. Handlers can run more than once, so each one is written to be safe to repeat. Finished jobs are removed after 14 days. Owners and admins can list, retry and cancel a workspace's jobs at `GET /api/workspaces/<id>/jobs`, `POST .../jobs/<jobId>/retry` and `.../cancel`. The browser-only edition has no worker.
+
 ## Backups
 
 `./backup.sh` writes a compressed copy of the whole database to `backups/`, and `./restore.sh <file>` replaces the database with it after asking for confirmation. Backups contain accounts, password hashes and all records, so store them privately and away from the server. They do not include `.env`; keep your `AUTH_SECRET` and `POSTGRES_PASSWORD` somewhere safe as well. Restoring into a freshly installed copy on another machine works the same way.

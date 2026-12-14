@@ -27,6 +27,7 @@ import { registerWorkspaceTransferRoutes } from "./workspace-transfer.js";
 import { registerInvitationRoutes, registerTeamRoutes } from "./team.js";
 import { registerSetupRoutes } from "./setup.js";
 import { registerImportRoutes } from "./imports.js";
+import { registerJobRoutes } from "./jobs.js";
 
 interface BuildServerOptions {
   checkDatabase: () => Promise<void>;
@@ -87,6 +88,7 @@ export async function buildServer({
     registerHomeRoutes(app, access);
     registerSearchRoutes(app, access);
     registerImportRoutes(app, access);
+    registerJobRoutes(app, access);
     registerTeamRoutes(app, access, identity.origin);
     registerInvitationRoutes(app, identity.auth, identity.pool);
     registerSetupRoutes(app, identity.pool, identity.setupCode);

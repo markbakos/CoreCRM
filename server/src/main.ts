@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import type { FastifyInstance } from "fastify";
 import { buildServer, MissingStaticIndexError } from "./server.js";
 import { createAuth } from "./auth.js";
+import { createJobWorker } from "./jobs.js";
 import {
   BootstrapError,
   bootstrapDatabase,
@@ -151,6 +152,10 @@ async function start(): Promise<void> {
     );
   }
 
+  // No job kinds exist yet; later releases register their handlers here.
+  const worker = createJobWorker({ pool, handlers: {} });
+  worker.start();
+
   let shuttingDown = false;
   const shutdown = (signal: NodeJS.Signals) => {
     if (shuttingDown) return;
@@ -165,6 +170,7 @@ async function start(): Promise<void> {
     void (async () => {
       try {
         await app.close();
+        await worker.stop();
         await pool.end();
         clearTimeout(timeout);
       } catch {
