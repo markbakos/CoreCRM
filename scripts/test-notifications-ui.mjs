@@ -5,7 +5,7 @@ import { notify } from "../server/dist/notifications.js";
 
 // The notifications page: live arrival, reading, links and settings, as the owner would use them.
 const harness = await startHarness({
-  port: Number(process.env.CORECRM_NOTIFY_PORT ?? 43181),
+  port: Number(process.env.CORECRM_NOTIFY_PORT ?? 43192),
 });
 try {
   const { errors, runtime, workspaceId, ownerId } = harness;
