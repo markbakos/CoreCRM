@@ -38,3 +38,40 @@ create table public.idempotency_keys (
 create index idempotency_keys_created_idx on public.idempotency_keys (created_at);
 revoke all on table public.idempotency_keys from public;
 grant select, insert, update, delete on public.idempotency_keys to corecrm_runtime;
+
+-- Webhooks: where to tell other systems when something changes. Each change is queued per matching webhook in
+-- the same transaction as the change itself, so nothing is missed and nothing is sent for a change that rolled back.
+create table public.webhooks (
+    id uuid primary key default gen_random_uuid(),
+    workspace_id uuid not null references public.workspaces (id),
+    name text not null check (char_length(name) between 1 and 80),
+    url text not null check (char_length(url) <= 2000),
+    -- used to sign each delivery; shown once when the webhook is made
+    secret text not null check (char_length(secret) between 20 and 100),
+    -- activity kinds to send, or '*' for all
+    events text[] not null check (cardinality(events) between 1 and 60),
+    active boolean not null default true,
+    disabled_reason text check (char_length(disabled_reason) <= 200),
+    consecutive_failures integer not null default 0,
+    created_by text not null references public.auth_users (id),
+    created_at timestamptz not null default statement_timestamp()
+);
+create index webhooks_workspace_idx on public.webhooks (workspace_id, created_at desc);
+create table public.webhook_deliveries (
+    id uuid primary key default gen_random_uuid(),
+    webhook_id uuid not null references public.webhooks (id) on delete cascade,
+    workspace_id uuid not null references public.workspaces (id),
+    event_id uuid not null,
+    kind text not null check (char_length(kind) <= 40),
+    event jsonb not null check (pg_column_size(event) <= 32768),
+    status text not null default 'pending' check (status in ('pending', 'success', 'failed', 'cancelled')),
+    attempts integer not null default 0,
+    response_status integer,
+    error text check (char_length(error) <= 500),
+    created_at timestamptz not null default statement_timestamp(),
+    delivered_at timestamptz
+);
+create index webhook_deliveries_hook_idx on public.webhook_deliveries (webhook_id, created_at desc);
+create index webhook_deliveries_created_idx on public.webhook_deliveries (created_at);
+revoke all on table public.webhooks, public.webhook_deliveries from public;
+grant select, insert, update, delete on public.webhooks, public.webhook_deliveries to corecrm_runtime;

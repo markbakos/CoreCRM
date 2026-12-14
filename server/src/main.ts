@@ -6,6 +6,7 @@ import { createAuth } from "./auth.js";
 import { importRunHandler } from "./import-runs.js";
 import { pushJobHandler, webPushSender } from "./push.js";
 import { createJobWorker } from "./jobs.js";
+import { webhookDeliveryHandler } from "./webhooks.js";
 import { taskReminderHandler } from "./reminders.js";
 import {
   consistencyHandler,
@@ -182,6 +183,7 @@ async function start(): Promise<void> {
         pool,
         webPushSender(pool, config.secret, config.origin),
       ),
+      "webhook.deliver": webhookDeliveryHandler(pool),
       "task.remind": taskReminderHandler(pool),
       "deals.stalled": stalledDealsHandler(pool),
       "digest.send": digestHandler(pool),
